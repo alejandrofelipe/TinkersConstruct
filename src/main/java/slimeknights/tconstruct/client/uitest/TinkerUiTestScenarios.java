@@ -2206,6 +2206,11 @@ public class TinkerUiTestScenarios {
     return matching;
   }
 
+  /** A GUI rectangle as fractions of the frame */
+  private static float[] guiRegion(int x0, int y0, int x1, int y1, int guiWidth, int guiHeight) {
+    return new float[] {x0 / (float) guiWidth, y0 / (float) guiHeight, x1 / (float) guiWidth, y1 / (float) guiHeight};
+  }
+
   /** Missing texture magenta (the purple and black checker of a missing model or sprite) */
   private static final IntPredicate MISSING_MAGENTA = color -> ARGB.red(color) > 200 && ARGB.blue(color) > 200 && ARGB.green(color) < 60;
 
@@ -2803,13 +2808,30 @@ public class TinkerUiTestScenarios {
 
     @Override
     public void prepare(UiTestContext ctx) {
-      ctx.sendCommand("tp @s " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
-      // 40 max HP -> a full extra heart row, so the custom multi-color rows render; heal to full so all show filled
-      ctx.sendCommand("effect give @s minecraft:health_boost 600 4 true");
-      ctx.sendCommand("effect give @s minecraft:instant_health 1 20 true");
+      prepareRig(ctx);
       // survival, so the vanilla armor row draws (the uitest player is in creative, where only Mantle's hearts draw), with armor to show
       ctx.sendCommand("gamemode survival");
       ctx.sendCommand("item replace entity @s armor.chest with minecraft:iron_chestplate");
+    }
+
+    /** Wall, fixed camera and 40 max health at full health */
+    protected void prepareRig(UiTestContext ctx) {
+      // a fixed camera facing a black concrete wall the scenario builds itself, so nothing behind the HUD (clouds, light terrain, the previous
+      // scenario's view) can pass for the grey armor icons
+      ctx.runOnServer(() -> {
+        ServerLevel level = ctx.serverLevel();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState black = Blocks.BLACK_CONCRETE.defaultBlockState();
+        for (BlockPos block : BlockPos.betweenClosed(pos.offset(-3, -1, -2), pos.offset(3, 4, 1))) {
+          int dz = block.getZ() - pos.getZ();
+          level.setBlockAndUpdate(block, dz == -2 || block.getY() < pos.getY() ? black : air);
+        }
+      });
+      // yaw 180 faces north, onto the wall 1.5 blocks in front of the eyes; pitch 0 so it fills the whole view
+      ctx.sendCommand("tp @s " + (pos.getX() + 0.5) + " " + pos.getY() + " " + (pos.getZ() + 0.5) + " 180 0");
+      // 40 max HP -> a full extra heart row, so the custom multi-color rows render; heal to full so all show filled
+      ctx.sendCommand("effect give @s minecraft:health_boost 600 4 true");
+      ctx.sendCommand("effect give @s minecraft:instant_health 1 20 true");
     }
 
     @Override
@@ -2828,29 +2850,40 @@ public class TinkerUiTestScenarios {
     /**
      * M8 plan R1 guard S7 (26.2 moves the HUD cursor {@code leftHeight} from {@code Gui} to {@code Hud}): the custom hearts take two rows (40 max
      * health, the container overflow row) and advance the cursor, so the vanilla armor row draws above them. A cursor left behind draws the armor
-     * over the hearts. Checks in GUI coordinates: orange extra hearts in the health row, grey armor icons one row above the two heart rows.
+     * over the hearts. Checks in GUI coordinates, with the camera on the scenario's black wall: orange extra hearts in the health row, grey armor
+     * icons one row above the two heart rows, and (negative controls) no grey armor pixels where the row lands with the cursor not advanced (over
+     * the hearts) or advanced by one row only. Measured on 26.1.2: about 800 grey frame pixels for the three full iron armor icons, none in either
+     * control row.
      */
     @Override
     public void close(UiTestContext ctx) {
       int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
       int left = guiWidth / 2 - 91;
+      List<String> problems = new ArrayList<>();
       try (NativeImage image = ctx.captureFrame()) {
         float[] hearts = guiRegion(left, guiHeight - 39, left + 80, guiHeight - 30, guiWidth, guiHeight);
         float[] armor = guiRegion(left, guiHeight - 59, left + 24, guiHeight - 50, guiWidth, guiHeight);
+        float[] oneRow = guiRegion(left, guiHeight - 49, left + 80, guiHeight - 40, guiWidth, guiHeight);
         int orange = countFrameRegion(image, hearts, "extra_hearts: orange hearts in the health row", hued(10, 45, 0.5f, 150));
         int grey = countFrameRegion(image, armor, "extra_hearts: armor icons above the heart rows", NEUTRAL);
+        int overHearts = countFrameRegion(image, hearts, "extra_hearts: control, armor icons over the hearts (cursor not advanced)", NEUTRAL);
+        int overOneRow = countFrameRegion(image, oneRow, "extra_hearts: control, armor icons one row above the hearts (cursor advanced by one row)", NEUTRAL);
         if (orange < 150) {
-          throw new IllegalStateException("extra_hearts: only " + orange + " orange heart pixels in the health row");
+          problems.add("only " + orange + " orange heart pixels in the health row");
         }
-        if (grey < 30) {
-          throw new IllegalStateException("extra_hearts: only " + grey + " armor pixels above the two heart rows, the armor row did not move up (HUD cursor not advanced)");
+        if (grey < 300) {
+          problems.add("only " + grey + " armor pixels above the two heart rows, the armor row is not drawn there (HUD cursor not advanced, or no armor row)");
+        }
+        if (overHearts >= 30) {
+          problems.add(overHearts + " armor pixels over the heart row, the armor row draws over the hearts (HUD cursor not advanced)");
+        }
+        if (overOneRow >= 30) {
+          problems.add(overOneRow + " armor pixels right above the heart row, the cursor skipped the container overflow row");
         }
       }
-    }
-
-    /** A GUI rectangle as fractions of the frame */
-    private static float[] guiRegion(int x0, int y0, int x1, int y1, int guiWidth, int guiHeight) {
-      return new float[] {x0 / (float) guiWidth, y0 / (float) guiHeight, x1 / (float) guiWidth, y1 / (float) guiHeight};
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException("extra_hearts: " + String.join("; ", problems));
+      }
     }
 
     @Override
