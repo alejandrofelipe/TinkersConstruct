@@ -964,6 +964,10 @@ public class TinkerUiTestScenarios {
       if (!(ctx.screen() instanceof IRecipesGui)) {
         throw new IllegalStateException(id().getPath() + " expected the JEI recipes GUI at capture, found " + ctx.screen());
       }
+      // an entity ingredient that throws while drawing only logs and turns into the fallback egg (26.2: entities without an id)
+      if (!EntityIngredientRenderer.failedEntities().isEmpty()) {
+        throw new IllegalStateException(id().getPath() + ": JEI entity ingredients failed to draw (fallback egg shown): " + EntityIngredientRenderer.failedEntities());
+      }
     }
 
     @Override
