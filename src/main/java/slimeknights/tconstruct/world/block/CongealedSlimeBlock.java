@@ -45,12 +45,26 @@ public class CongealedSlimeBlock extends Block {
 
   /**
    * 26.2: {@code Block#updateEntityMovementAfterFallOn} is gone, {@code Entity#move} bounces off the block's restitution instead (non-living
-   * entities × 0.8, nothing while {@link Entity#isSuppressingBounce()}). Same factors as before: living 1.0, items 0.8, every other entity none
-   * (XP orbs bouncing breaks the game).
+   * entities × 0.8, nothing while {@link Entity#isSuppressingBounce()}). Same factors as before: living 1.0, items 1.0 here × 0.8 from
+   * {@code IEntityExtension#getBlockBounciness} = 0.8, every other entity none (XP orbs bouncing breaks the game). Items also need
+   * {@link #stepOn} to leave the ground after the bounce.
    */
   @Override
   public float getBounceRestitution(Level level, BlockPos pos, BlockState state, Entity entity) {
     return entity instanceof LivingEntity || entity instanceof ItemEntity ? 1.0f : 0.0f;
+  }
+
+  /**
+   * {@code Entity#move} leaves a bounced item on the ground, and {@code ItemEntity#tick} then skips moving it 3 ticks out of 4 while gravity
+   * drains the rebound (the item ends near vanilla slime's height). 26.1's {@code updateEntityMovementAfterFallOn} took the item off the ground,
+   * so do that here: {@code Entity#applyEffectsFromBlocks} calls this right after the move while the entity is on the ground.
+   */
+  @Override
+  public void stepOn(Level level, BlockPos pos, BlockState state, Entity entity) {
+    super.stepOn(level, pos, state, entity);
+    if (entity instanceof ItemEntity && entity.getDeltaMovement().y > 0 && !entity.isSuppressingBounce()) {
+      entity.setOnGround(false);
+    }
   }
 
   @Override

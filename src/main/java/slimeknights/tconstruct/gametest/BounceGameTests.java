@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.world.entity.EntityTypes;
@@ -110,6 +111,11 @@ public class BounceGameTests {
 
   /** Builds the pads, drops one entity of the kind above each and checks the rebound apexes once all are measured */
   private static void dropOnPads(GameTestHelper helper, String kind, Function<Vec3, Entity> spawner, boolean tickManually) {
+    dropOnPads(helper, kind, spawner, tickManually, drops -> checkApexes(helper, drops));
+  }
+
+  /** Builds the pads, drops one entity of the kind above each and runs the check once all apexes are measured */
+  private static void dropOnPads(GameTestHelper helper, String kind, Function<Vec3, Entity> spawner, boolean tickManually, Consumer<List<Drop>> check) {
     List<Drop> drops = new ArrayList<>();
     int i = 0;
     for (Map.Entry<String, Supplier<BlockState>> pad : pads().entrySet()) {
@@ -129,7 +135,7 @@ public class BounceGameTests {
         drop.update();
       }
       if (drops.stream().allMatch(drop -> drop.apex != null)) {
-        checkApexes(helper, drops);
+        check.accept(drops);
       }
     });
     helper.runBeforeTestEnd(() -> helper.fail(Component.literal("not every drop rebounded: " + drops)));
@@ -170,17 +176,47 @@ public class BounceGameTests {
     }, true);
   }
 
+  /** An item for the drop tests */
+  private static Entity dropItem(GameTestHelper helper, Vec3 pos) {
+    var item = helper.spawnItem(Items.STONE, pos);
+    item.setNeverPickUp();
+    // an item on the ground only moves on ticks where (tickCount + id) % 4 == 0, which delays the rebound off a block that leaves it on the ground by
+    // up to 3 ticks depending on the entity id; start every item in the same phase so the apex is reproducible
+    item.tickCount = Math.floorMod(-item.getId(), 4);
+    return item;
+  }
+
   /** An item falls onto each pad */
   @TinkerGameTest(template = "gametest/empty_9x9x9", timeoutTicks = 200)
   public static void slime_bounce_heights_item(GameTestHelper helper) {
-    dropOnPads(helper, "item", pos -> {
-      var item = helper.spawnItem(Items.STONE, pos);
-      item.setNeverPickUp();
-      // an item on the ground only moves on ticks where (tickCount + id) % 4 == 0, which delays the rebound off a block that leaves it on the ground by
-      // up to 3 ticks depending on the entity id; start every item in the same phase so the apex is reproducible
-      item.tickCount = Math.floorMod(-item.getId(), 4);
-      return item;
-    }, false);
+    dropOnPads(helper, "item", pos -> dropItem(helper, pos), false);
+  }
+
+  /** Minimum difference between an item's rebound off congealed slime and off the vanilla slime block, in blocks (26.1.2: 2.299 vs 1.934) */
+  private static final double ITEM_LIFT_MARGIN = 0.15;
+
+  /**
+   * Congealed slime takes a bounced item off the ground ({@code CongealedSlimeBlock#stepOn}), so it rises higher than from the vanilla slime block,
+   * which leaves it on the ground where {@code ItemEntity#tick} skips most moves. Relative to the vanilla block, so it holds whatever 26.2's
+   * restitution does to the absolute heights.
+   */
+  @TinkerGameTest(template = "gametest/empty_9x9x9", timeoutTicks = 200)
+  public static void slime_bounce_item_lifted_off_congealed(GameTestHelper helper) {
+    dropOnPads(helper, "item", pos -> dropItem(helper, pos), false, drops -> {
+      TConstruct.LOG.info("Item bounce apexes: {}", drops);
+      double slimeBlock = drops.stream().filter(drop -> drop.key.equals("item/slime_block")).findFirst().orElseThrow().apex;
+      List<String> problems = new ArrayList<>();
+      for (Drop drop : drops) {
+        if (drop.key.startsWith("item/congealed_") && drop.apex < slimeBlock + ITEM_LIFT_MARGIN) {
+          problems.add(String.format(Locale.ROOT, "%s not above item/slime_block=%.3f + %.2f", drop, slimeBlock, ITEM_LIFT_MARGIN));
+        }
+      }
+      if (problems.isEmpty()) {
+        helper.succeed();
+      } else {
+        helper.fail(Component.literal("items do not leave congealed slime: " + String.join("; ", problems)));
+      }
+    });
   }
 
   /** A mob without AI goals falls onto each pad */
