@@ -1,5 +1,7 @@
 package slimeknights.mantle.client.uitest;
 
+import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
+import net.minecraft.client.gui.screens.BackupConfirmScreen;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.storage.LevelSummary;
 import net.neoforged.fml.ModLoadingIssue;
@@ -76,6 +78,34 @@ class UiTestSuiteTest {
     assertThat(UiTestSuite.isUpgradeDonePrompt("upgradeWorld.canceled.title")).isFalse();
     assertThat(UiTestSuite.isUpgradeDonePrompt("selectWorld.backupQuestion.file_fixing_required")).isFalse();
     assertThat(UiTestSuite.isUpgradeDonePrompt("")).isFalse();
+  }
+
+  /**
+   * The suite answers both world prompts through private vanilla fields; a rename or type change would only show when the committed world
+   * next needs an upgrade (the run then stalls on the prompt). Constructing the screens needs a running client, so the lookups are checked.
+   */
+  @Test
+  void worldPromptCallbacksResolve() {
+    assertThat(UiTestSuite.CONFIRM_CALLBACK.get().getType()).isEqualTo(BooleanConsumer.class);
+    assertThat(UiTestSuite.BACKUP_PROCEED.get().getType()).isEqualTo(BackupConfirmScreen.Listener.class);
+  }
+
+  /** A forced backend that fails to start makes vanilla fall back to the other one ({@code Minecraft} catches {@code BackendCreationException}) */
+  @Test
+  void backendMismatchOnlyWhenAForcedBackendDiffers() {
+    // positive control: the fallback the check exists for
+    assertThat(UiTestSuite.backendMismatch("vulkan", "OpenGL")).isTrue();
+    assertThat(UiTestSuite.backendMismatch("opengl", "Vulkan")).isTrue();
+    // the forced backend started; property values are lower case, DeviceInfo#backendName is capitalized
+    assertThat(UiTestSuite.backendMismatch("vulkan", "Vulkan")).isFalse();
+    assertThat(UiTestSuite.backendMismatch("OpenGL", "OpenGL")).isFalse();
+    assertThat(UiTestSuite.backendMismatch(" vulkan ", "Vulkan")).isFalse();
+    // nothing forced
+    assertThat(UiTestSuite.backendMismatch(null, "OpenGL")).isFalse();
+    assertThat(UiTestSuite.backendMismatch("", "Vulkan")).isFalse();
+    assertThat(UiTestSuite.backendMismatch("  ", "Vulkan")).isFalse();
+    assertThat(UiTestSuite.backendMismatch("default", "Vulkan")).isFalse();
+    assertThat(UiTestSuite.backendMismatch("DEFAULT", "OpenGL")).isFalse();
   }
 
   @Test
