@@ -4,7 +4,7 @@ import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.tags.TagEntry;
-import net.minecraft.data.tags.KeyTagProvider;
+import net.minecraft.data.tags.TagsProvider;
 import net.minecraft.data.tags.TagAppender;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
@@ -17,7 +17,7 @@ import slimeknights.tconstruct.tools.data.ModifierIds;
 
 import java.util.concurrent.CompletableFuture;
 
-public class EnchantmentTagProvider extends KeyTagProvider<Enchantment> {
+public class EnchantmentTagProvider extends TagsProvider<Enchantment> {
   public EnchantmentTagProvider(PackOutput packOutput, CompletableFuture<Provider> lookupProvider) {
     super(packOutput, Registries.ENCHANTMENT, lookupProvider, TConstruct.MOD_ID);
   }
@@ -55,7 +55,7 @@ public class EnchantmentTagProvider extends KeyTagProvider<Enchantment> {
   /** Creates a builder for a tag for the given modifier */
   @SuppressWarnings("removal")
   private void modifierTag(ModifierId modifier, String... ids) {
-    TagAppender<ResourceKey<Enchantment>,Enchantment> appender = tag(TagKey.create(Registries.ENCHANTMENT, TConstruct.getResource("modifier_like/" + modifier.getPath())));
+    TagAppender<Enchantment> appender = tag(TagKey.create(Registries.ENCHANTMENT, TConstruct.getResource("modifier_like/" + modifier.getPath())));
     for (String id : ids) {
       appender.add(TagEntry.optionalElement(Identifier.parse(id)));
     }

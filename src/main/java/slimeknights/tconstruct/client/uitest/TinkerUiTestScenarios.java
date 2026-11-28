@@ -28,6 +28,7 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.inventory.SignEditScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -352,6 +353,9 @@ public class TinkerUiTestScenarios {
     register.accept(new BookExportScenario());
     register.accept(new FluidDepthTestScenario());
     register.accept(new WoodSignsScenario());
+    for (int i = 0; i < WoodSignsScenario.WOODS.size(); i++) {
+      register.accept(new SignEditScreenScenario(i));
+    }
     if (craftingTweaks) {
       register.accept(new CraftingTweaksRotateScenario());
     }
@@ -3068,7 +3072,7 @@ public class TinkerUiTestScenarios {
           }
         }
       }
-      ctx.mc().options.hideGui = true;
+      ctx.setHudHidden(true);
       ctx.player().lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, new net.minecraft.world.phys.Vec3(origin.getX() + 7.5, origin.getY() + 3, origin.getZ() + 1.5));
     }
 
@@ -3117,7 +3121,96 @@ public class TinkerUiTestScenarios {
 
     @Override
     public void cleanup(UiTestContext ctx) {
-      ctx.mc().options.hideGui = false;
+      ctx.setHudHidden(false);
+    }
+  }
+
+  /**
+   * The sign edit screen of one Tinkers wood type (26.2: {@code SignEditScreen} blits {@code <ns>:textures/gui/signs/<wood>.png} instead of
+   * drawing the sign model). Places a standing sign next to the player and opens its edit screen; asserts the board shows the wood color and no
+   * missing texture magenta anywhere in the frame.
+   * @param index  Wood type, index into {@link WoodSignsScenario#WOODS}
+   */
+  private record SignEditScreenScenario(int index) implements UiTestScenario {
+    private static final BlockPos SIGN = SITE.offset(345, 1, 0);
+
+    private String wood() {
+      return WoodSignsScenario.WOODS.get(index);
+    }
+
+    @Override
+    public Identifier id() {
+      return TConstruct.getResource("sign_edit_screen_" + wood());
+    }
+
+    @Override
+    public Set<String> tags() {
+      return Set.of(GUI, RENDER);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      ctx.sendCommand("tp @s " + (SIGN.getX() + 0.5) + " " + SIGN.getY() + " " + (SIGN.getZ() + 2.5) + " 180 0");
+      ctx.runOnServer(() -> {
+        ServerLevel level = ctx.serverLevel();
+        BlockState concrete = Blocks.CONCRETE.pick(DyeColor.WHITE).defaultBlockState();
+        for (BlockPos pos : BlockPos.betweenClosed(SIGN.offset(-2, 0, -2), SIGN.offset(2, 3, 4))) {
+          level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        }
+        for (BlockPos pos : BlockPos.betweenClosed(SIGN.offset(-2, -1, -2), SIGN.offset(2, -1, 4))) {
+          level.setBlockAndUpdate(pos, concrete);
+        }
+        level.setBlockAndUpdate(SIGN, WoodSignsScenario.woods().get(index).getSign().defaultBlockState().setValue(StandingSignBlock.ROTATION, 8));
+      });
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      return 20;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      if (!(Objects.requireNonNull(ctx.mc().level).getBlockEntity(SIGN) instanceof SignBlockEntity sign)) {
+        throw new IllegalStateException("sign_edit_screen: no " + wood() + " sign on the client at " + SIGN);
+      }
+      ctx.setScreen(new SignEditScreen(sign, true, false));
+    }
+
+    @Override
+    public int settleTicks() {
+      return 10;
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      String name = "sign_edit_screen_" + wood();
+      if (!(ctx.screen() instanceof SignEditScreen)) {
+        throw new IllegalStateException(name + ": the sign edit screen closed on its own, found " + ctx.screen());
+      }
+      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+      List<String> problems = new ArrayList<>();
+      try (NativeImage image = ctx.captureFrame()) {
+        int magenta = countFrameRegion(image, new float[] {0, 0, 1, 1}, name + ": missing texture magenta", MISSING_MAGENTA);
+        if (magenta > 0) {
+          problems.add(magenta + " missing texture pixels in the frame");
+        }
+        // the board: 24x12 texture pixels scaled by 3.9 around (width / 2, 90 + 27 - 13 * 3.9), sampled inside its frame
+        float[] board = guiRegion(guiWidth / 2 - 40, 72, guiWidth / 2 + 40, 108, guiWidth, guiHeight);
+        int woodPixels = countFrameRegion(image, board, name + ": board wood", WoodSignsScenario.WOOD_COLORS.get(index));
+        int total = Math.round((board[2] - board[0]) * image.getWidth()) * Math.round((board[3] - board[1]) * image.getHeight());
+        if (woodPixels * 2 < total) {
+          problems.add("the board shows its wood in only " + woodPixels + " of " + total + " pixels");
+        }
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(name + ": " + String.join("; ", problems));
+      }
+    }
+
+    @Override
+    public void cleanup(UiTestContext ctx) {
+      ctx.setScreen(null);
     }
   }
 

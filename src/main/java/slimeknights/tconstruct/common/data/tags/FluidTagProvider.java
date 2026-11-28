@@ -1,5 +1,7 @@
 package slimeknights.tconstruct.common.data.tags;
 
+import net.minecraft.core.registries.BuiltInRegistries;
+import slimeknights.mantle.data.IntrinsicTagAppender;
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.tags.FluidTagsProvider;
@@ -19,6 +21,18 @@ import java.util.concurrent.CompletableFuture;
 
 @SuppressWarnings("unchecked")
 public class FluidTagProvider extends FluidTagsProvider {
+  /* 26.2: the intrinsic appender is gone, objects go through Mantle's IntrinsicTagAppender (D-TAGS) */
+
+  @Override
+  protected IntrinsicTagAppender<Fluid> tag(TagKey<Fluid> tag) {
+    return IntrinsicTagAppender.of(super.tag(tag), BuiltInRegistries.FLUID);
+  }
+
+  @Override
+  protected IntrinsicTagAppender<Fluid> tag(TagKey<Fluid> tag, boolean replace) {
+    return IntrinsicTagAppender.of(super.tag(tag, replace), BuiltInRegistries.FLUID);
+  }
+
 
   public FluidTagProvider(PackOutput packOutput, CompletableFuture<Provider> lookupProvider) {
     super(packOutput, lookupProvider, TConstruct.MOD_ID);

@@ -1,5 +1,6 @@
 package slimeknights.tconstruct.common.data.tags;
 
+import slimeknights.mantle.data.IntrinsicTagAppender;
 import net.minecraft.world.item.equipment.ArmorType;
 
 import net.minecraft.core.HolderLookup;
@@ -9,6 +10,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.tags.TagAppender;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.BlockItemTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagEntry;
@@ -131,11 +133,23 @@ import static slimeknights.tconstruct.common.TinkerTags.Items.WORN_ARMOR;
 
 @SuppressWarnings({"unchecked", "removal"})
 public class ItemTagProvider extends BlockTagCopyingItemTagProvider {
+  /* 26.2: the intrinsic appender is gone, objects go through Mantle's IntrinsicTagAppender (D-TAGS) */
+
+  @Override
+  protected IntrinsicTagAppender<Item> tag(TagKey<Item> tag) {
+    return IntrinsicTagAppender.of(super.tag(tag), BuiltInRegistries.ITEM);
+  }
+
+  @Override
+  protected IntrinsicTagAppender<Item> tag(TagKey<Item> tag, boolean replace) {
+    return IntrinsicTagAppender.of(super.tag(tag, replace), BuiltInRegistries.ITEM);
+  }
+
   /** Twlight forest uncrafting table blacklist */
   private static final TagKey<Item> BANNED_UNCRAFTABLE = ItemTags.create(Identifier.fromNamespaceAndPath("twilightforest", "banned_uncraftables"));
   /** 26.1: NeoForge dropped {@code Tags.Items.TOOLS_SPEAR}; keep filling the same common tag */
   private static final TagKey<Item> TOOLS_SPEAR = ItemTags.create(Identifier.fromNamespaceAndPath("c", "tools/spear"));
-  private final Function<Identifier,TagAppender<Item,Item>> MAKE_TAG = tag -> tag(ItemTags.create(tag));
+  private final Function<Identifier,IntrinsicTagAppender<Item>> MAKE_TAG = tag -> tag(ItemTags.create(tag));
 
   public ItemTagProvider(PackOutput output, CompletableFuture<Provider> lookupProvider, CompletableFuture<TagLookup<Block>> blockTagProvider) {
     super(output, lookupProvider, blockTagProvider, TConstruct.MOD_ID);
@@ -160,8 +174,8 @@ public class ItemTagProvider extends BlockTagCopyingItemTagProvider {
     this.tag(TinkerTags.Items.GUIDEBOOKS).addTag(TinkerTags.Items.TINKERS_GUIDES);
     this.tag(TinkerTags.Items.BOOKS).addTag(TinkerTags.Items.GUIDEBOOKS);
 
-    TagAppender<Item,Item> slimeballs = this.tag(Tags.Items.SLIME_BALLS);
-    TagAppender<Item,Item> slimeballAmmo = this.tag(TinkerTags.Items.SLIMEBALL_AMMO);
+    IntrinsicTagAppender<Item> slimeballs = this.tag(Tags.Items.SLIME_BALLS);
+    IntrinsicTagAppender<Item> slimeballAmmo = this.tag(TinkerTags.Items.SLIMEBALL_AMMO);
     for (SlimeType type : SlimeType.values()) {
       slimeballs.addTag(type.getSlimeballTag());
       slimeballAmmo.addTag(type.getSlimeballTag());
@@ -186,7 +200,7 @@ public class ItemTagProvider extends BlockTagCopyingItemTagProvider {
 
     // Vanilla no longer groups armor-trim smithing templates under an item tag (minecraft:trim_templates was removed in
     // 1.21.4 with the equipment.trim rework), so gather the templates by registry id for the diamond melting/casting recipes.
-    TagAppender<Item,Item> smithingTemplates = this.tag(TinkerTags.Items.SMITHING_TEMPLATES);
+    IntrinsicTagAppender<Item> smithingTemplates = this.tag(TinkerTags.Items.SMITHING_TEMPLATES);
     BuiltInRegistries.ITEM.keySet().stream()
                           .filter(id -> "minecraft".equals(id.getNamespace()) && id.getPath().endsWith("_armor_trim_smithing_template"))
                           .sorted(Comparator.comparing(Identifier::toString))
@@ -261,7 +275,7 @@ public class ItemTagProvider extends BlockTagCopyingItemTagProvider {
     );
 
     // items to fully hide from JEI
-    TagAppender<Item,Item> hidden = tag(HIDDEN_IN_RECIPE_VIEWERS);
+    IntrinsicTagAppender<Item> hidden = tag(HIDDEN_IN_RECIPE_VIEWERS);
     hidden.add(
       // internal item for modifiers
       TinkerTools.crystalshotItem.asItem(),
@@ -284,7 +298,7 @@ public class ItemTagProvider extends BlockTagCopyingItemTagProvider {
   }
 
   private void addWorld() {
-    TagAppender<Item,Item> heads = this.tag(ItemTags.SKULLS);
+    IntrinsicTagAppender<Item> heads = this.tag(ItemTags.SKULLS);
     heads.add(Items.PIGLIN_HEAD);
     TinkerWorld.heads.forEach(head -> heads.add(head.asItem()));
 
@@ -297,7 +311,7 @@ public class ItemTagProvider extends BlockTagCopyingItemTagProvider {
     this.copy(TinkerTags.Blocks.SLIMY_SAPLINGS, TinkerTags.Items.SLIMY_SAPLINGS);
     this.copy(TinkerTags.Blocks.ENDERBARK_ROOTS, TinkerTags.Items.ENDERBARK_ROOTS);
     this.copy(BlockTags.LEAVES, ItemTags.LEAVES);
-    this.copy(BlockTags.SAPLINGS, ItemTags.SAPLINGS);
+    this.copy(BlockItemTags.SAPLINGS.block(), ItemTags.SAPLINGS);
 
     this.copy(Tags.Blocks.ORES, Tags.Items.ORES);
     this.copy(Tags.Blocks.ORE_RATES_SINGULAR, Tags.Items.ORE_RATES_SINGULAR);
@@ -391,7 +405,7 @@ public class ItemTagProvider extends BlockTagCopyingItemTagProvider {
 
     // care about order for armor in the book
     tag(BASIC_ARMOR);
-    TagAppender<Item,Item> bookArmor = tag(PUNY_ARMOR);
+    IntrinsicTagAppender<Item> bookArmor = tag(PUNY_ARMOR);
     for (ArmorType slotType : ModifiableArmorMaterial.ARMOR_SLOTS) {
       bookArmor.add(TinkerTools.travelersGear.get(slotType));
     }
@@ -496,7 +510,7 @@ public class ItemTagProvider extends BlockTagCopyingItemTagProvider {
     // tag for the part chest items
     this.tag(TinkerTags.Items.CHEST_PARTS).addTag(TinkerTags.Items.TOOL_PARTS).add(TinkerSmeltery.dummyPlating.values().toArray(new Item[0]));
 
-    TagAppender<Item,Item> slimySeeds = this.tag(TinkerTags.Items.SLIMY_SEEDS);
+    IntrinsicTagAppender<Item> slimySeeds = this.tag(TinkerTags.Items.SLIMY_SEEDS);
     TinkerWorld.slimeGrassSeeds.values().forEach(slimySeeds::add);
 
     // contains any ground stones
@@ -598,11 +612,11 @@ public class ItemTagProvider extends BlockTagCopyingItemTagProvider {
     this.tag(TinkerTags.Items.FOUNDRY_DEBUG).addTag(TinkerTags.Items.GENERAL_STRUCTURE_DEBUG).addTag(TinkerTags.Items.FOUNDRY);
 
     // tag each type of cast
-    TagAppender<Item,Item> goldCasts = this.tag(TinkerTags.Items.GOLD_CASTS);
-    TagAppender<Item,Item> sandCasts = this.tag(TinkerTags.Items.SAND_CASTS);
-    TagAppender<Item,Item> redSandCasts = this.tag(TinkerTags.Items.RED_SAND_CASTS);
-    TagAppender<Item,Item> singleUseCasts = this.tag(TinkerTags.Items.SINGLE_USE_CASTS);
-    TagAppender<Item,Item> multiUseCasts = this.tag(TinkerTags.Items.MULTI_USE_CASTS);
+    IntrinsicTagAppender<Item> goldCasts = this.tag(TinkerTags.Items.GOLD_CASTS);
+    IntrinsicTagAppender<Item> sandCasts = this.tag(TinkerTags.Items.SAND_CASTS);
+    IntrinsicTagAppender<Item> redSandCasts = this.tag(TinkerTags.Items.RED_SAND_CASTS);
+    IntrinsicTagAppender<Item> singleUseCasts = this.tag(TinkerTags.Items.SINGLE_USE_CASTS);
+    IntrinsicTagAppender<Item> multiUseCasts = this.tag(TinkerTags.Items.MULTI_USE_CASTS);
     Consumer<CastItemObject> addCast = cast -> {
       // tag based on material
       goldCasts.add(cast.get());

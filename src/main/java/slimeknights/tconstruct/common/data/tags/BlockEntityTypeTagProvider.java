@@ -2,10 +2,10 @@ package slimeknights.tconstruct.common.data.tags;
 
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.tags.TagEntry;
-import net.minecraft.data.tags.IntrinsicHolderTagsProvider;
+import slimeknights.mantle.data.BuiltinRegistryTagProvider;
+import slimeknights.mantle.data.IntrinsicTagAppender;
 import net.minecraft.data.tags.TagAppender;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -18,17 +18,13 @@ import java.util.concurrent.CompletableFuture;
 import net.minecraft.world.level.block.entity.BlockEntityTypes;
 
 @SuppressWarnings("removal")
-public class BlockEntityTypeTagProvider extends IntrinsicHolderTagsProvider<BlockEntityType<?>> {
-  @SuppressWarnings("deprecation")
+public class BlockEntityTypeTagProvider extends BuiltinRegistryTagProvider<BlockEntityType<?>> {
   public BlockEntityTypeTagProvider(PackOutput packOutput, CompletableFuture<Provider> lookupProvider) {
-    super(packOutput, Registries.BLOCK_ENTITY_TYPE, lookupProvider,
-          // not sure why fetching the resource key from the object is such a pain
-          type -> BuiltInRegistries.BLOCK_ENTITY_TYPE.getResourceKey(type).orElseThrow(),
-          TConstruct.MOD_ID);
+    super(packOutput, BuiltInRegistries.BLOCK_ENTITY_TYPE, lookupProvider, TConstruct.MOD_ID);
   }
 
   /** Creates a RL for iron chests */
-  private static void ironchest(TagAppender<BlockEntityType<?>,BlockEntityType<?>> appender, String name) {
+  private static void ironchest(TagAppender<BlockEntityType<?>> appender, String name) {
     Identifier chest = Identifier.fromNamespaceAndPath("ironchest", name + "_chest");
     appender.add(TagEntry.optionalElement(chest)).add(TagEntry.optionalElement(chest.withPrefix("trapped_")));
     if (!"dirt".equals(name)) {
@@ -38,7 +34,7 @@ public class BlockEntityTypeTagProvider extends IntrinsicHolderTagsProvider<Bloc
 
   @Override
   protected void addTags(Provider provider) {
-    TagAppender<BlockEntityType<?>,BlockEntityType<?>> sideInventories = tag(TinkerTags.TileEntityTypes.SIDE_INVENTORIES);
+    IntrinsicTagAppender<BlockEntityType<?>> sideInventories = tag(TinkerTags.TileEntityTypes.SIDE_INVENTORIES);
     sideInventories.add(
       BlockEntityTypes.CHEST, BlockEntityTypes.TRAPPED_CHEST, BlockEntityTypes.BARREL, BlockEntityTypes.SHULKER_BOX,
       BlockEntityTypes.DISPENSER, BlockEntityTypes.DROPPER, BlockEntityTypes.HOPPER);

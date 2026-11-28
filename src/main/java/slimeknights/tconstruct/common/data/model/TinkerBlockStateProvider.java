@@ -9,6 +9,11 @@ import net.minecraft.client.data.models.MultiVariant;
 import net.minecraft.client.data.models.blockstates.BlockModelDefinitionGenerator;
 import net.minecraft.client.data.models.blockstates.MultiPartGenerator;
 import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
+import net.minecraft.client.data.models.model.ModelTemplate;
+import net.minecraft.client.data.models.model.ModelTemplates;
+import net.minecraft.client.data.models.model.TextureMapping;
+import net.minecraft.client.data.models.model.TextureSlot;
+import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -313,24 +318,28 @@ public class TinkerBlockStateProvider extends ModelProvider {
     // redstone
     pressurePlate(wood.getPressurePlate(), folder + "pressure_plate", planks);
     button(wood.getButton(), folder + "button", planks);
-    // signs - particle-only models, item reuses the sign texture flat
-    Identifier sign = signModel(folder + "sign", planks);
-    simpleBlock(wood.getSign(), sign);
-    simpleBlock(wood.getWallSign(), sign);
+    // signs - 26.2: signs are block models (vanilla BlockFamilyProvider#sign/#hangingSign shape), the block entity only draws the text
+    TextureMapping sign = new TextureMapping().put(TextureSlot.ALL, new Material(texture.apply("sign"))).put(TextureSlot.PARTICLE, new Material(planks));
+    blockState(BlockModelGenerators.createSign(wood.getSign(),
+      signVariant(ModelTemplates.SIGN_ROT_0, folder + "sign_rot_0", sign), signVariant(ModelTemplates.SIGN_ROT_1, folder + "sign_rot_1", sign),
+      signVariant(ModelTemplates.SIGN_ROT_2, folder + "sign_rot_2", sign), signVariant(ModelTemplates.SIGN_ROT_3, folder + "sign_rot_3", sign)));
+    blockState(MultiVariantGenerator.dispatch(wood.getWallSign(), signVariant(ModelTemplates.WALL_SIGN, folder + "wall_sign", sign))
+      .with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING_ALT));
     basicItem(wood.getSign(), "wood/");
-    Identifier hangingSign = signModel(folder + "hanging_sign", stripped);
-    simpleBlock(wood.getHangingSign(), hangingSign);
-    simpleBlock(wood.getWallHangingSign(), hangingSign);
+    TextureMapping hanging = new TextureMapping().put(TextureSlot.ALL, new Material(texture.apply("hanging_sign"))).put(TextureSlot.PARTICLE, new Material(stripped));
+    blockState(BlockModelGenerators.createHangingSign(wood.getHangingSign(),
+      signVariant(ModelTemplates.HANGING_SIGN_ROT_0, folder + "hanging_sign_rot_0", hanging), signVariant(ModelTemplates.HANGING_SIGN_ROT_1, folder + "hanging_sign_rot_1", hanging),
+      signVariant(ModelTemplates.HANGING_SIGN_ROT_2, folder + "hanging_sign_rot_2", hanging), signVariant(ModelTemplates.HANGING_SIGN_ROT_3, folder + "hanging_sign_rot_3", hanging),
+      signVariant(ModelTemplates.ATTACHED_HANGING_SIGN_ROT_0, folder + "hanging_sign_attached_rot_0", hanging), signVariant(ModelTemplates.ATTACHED_HANGING_SIGN_ROT_1, folder + "hanging_sign_attached_rot_1", hanging),
+      signVariant(ModelTemplates.ATTACHED_HANGING_SIGN_ROT_2, folder + "hanging_sign_attached_rot_2", hanging), signVariant(ModelTemplates.ATTACHED_HANGING_SIGN_ROT_3, folder + "hanging_sign_attached_rot_3", hanging)));
+    blockState(MultiVariantGenerator.dispatch(wood.getWallHangingSign(), signVariant(ModelTemplates.WALL_HANGING_SIGN, folder + "wall_hanging_sign", hanging))
+      .with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING_ALT));
     basicItem(wood.getHangingSign(), "wood/");
   }
 
-  /** Particle-only model used for sign blocks */
-  private Identifier signModel(String path, Identifier particle) {
-    Identifier id = getResource(path);
-    JsonObject json = new JsonObject();
-    json.add("textures", texture("particle", particle));
-    blocks.modelOutput.accept(id, () -> json);
-    return id;
+  /** Writes one sign model from a vanilla sign template */
+  private MultiVariant signVariant(ModelTemplate template, String path, TextureMapping textures) {
+    return plainVariant(template.create(getResource(path), textures, blocks.modelOutput));
   }
 
 

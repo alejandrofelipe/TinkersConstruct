@@ -206,8 +206,8 @@ public class WorldgenProvider {
                                                                 .slimyRoots(TinkerWorld.slimyEnderbarkRoots)
                                                                 .buildOptional(),
                                           new TwoLayersFeatureSize(2, 0, 2),
-                                          // 26.1: the root placer constructor takes the below-trunk provider (vanilla mangrove passes its default)
-                                          TreeConfiguration.PLACE_BELOW_OVERWORLD_TRUNKS)
+                                          // 26.2: the vanilla default below-trunk provider (same dirt rule as 26.1's PLACE_BELOW_OVERWORLD_TRUNKS)
+                                          TreeConfiguration.defaultPlaceBelowTreeTrunkProvider(context.lookup(Registries.BIOME)))
                .decorators(List.of(new LeaveVineDecorator(TinkerWorld.enderSlimeVine.get(), 0.125F), new AttachedToLeavesDecorator(0.14F, 1, 0, new RandomizedIntStateProvider(BlockStateProvider.simple(TinkerWorld.slimeSapling.get(FoliageType.ENDER).defaultBlockState().setValue(BlockStateProperties.HANGING, true)), MangrovePropaguleBlock.AGE, UniformInt.of(0, 4)), 2, List.of(Direction.DOWN))))
                .ignoreVines()
                .build());
@@ -223,8 +223,8 @@ public class WorldgenProvider {
                                                                 .slimyRoots(TinkerWorld.slimyEnderbarkRoots)
                                                                 .buildOptional(),
                                           new TwoLayersFeatureSize(3, 0, 2),
-                                          // 26.1: the root placer constructor takes the below-trunk provider (vanilla mangrove passes its default)
-                                          TreeConfiguration.PLACE_BELOW_OVERWORLD_TRUNKS)
+                                          // 26.2: the vanilla default below-trunk provider (same dirt rule as 26.1's PLACE_BELOW_OVERWORLD_TRUNKS)
+                                          TreeConfiguration.defaultPlaceBelowTreeTrunkProvider(context.lookup(Registries.BIOME)))
                .decorators(List.of(new LeaveVineDecorator(TinkerWorld.enderSlimeVine.get(), 0.125F), new AttachedToLeavesDecorator(0.14F, 1, 0, new RandomizedIntStateProvider(BlockStateProvider.simple(TinkerWorld.slimeSapling.get(FoliageType.ENDER).defaultBlockState().setValue(BlockStateProperties.HANGING, true)), MangrovePropaguleBlock.AGE, UniformInt.of(0, 4)), 2, List.of(Direction.DOWN))))
                .ignoreVines()
                .build());
@@ -414,6 +414,8 @@ public class WorldgenProvider {
   private static void configureGeode(BootstrapContext<ConfiguredFeature<?,?>> context, ResourceKey<ConfiguredFeature<?,?>> key, GeodeItemObject geode,
                                      BlockStateProvider middleLayer, BlockStateProvider outerLayer, @Nullable Supplier<? extends Block> extraCluster, GeodeLayerSettings layerSettings, GeodeCrackSettings crackSettings,
                                      IntProvider outerWall, IntProvider distributionPoints, IntProvider pointOffset, int genOffset, int invalidBlocks) {
+    // 26.2: the replace/invalid block lists are holder sets
+    HolderGetter<Block> blocks = context.lookup(Registries.BLOCK);
     // allow adding in an extra cluster type to the geode
     Stream<BlockState> buds = Arrays.stream(BudSize.values()).map(type -> geode.getBud(type).defaultBlockState());
     if (extraCluster != null) {
@@ -425,7 +427,7 @@ public class WorldgenProvider {
                              BlockStateProvider.simple(geode.getBudding()),
                              middleLayer, outerLayer,
                              buds.toList(),
-                             BlockTags.FEATURES_CANNOT_REPLACE, BlockTags.GEODE_INVALID_BLOCKS),
+                             blocks.getOrThrow(BlockTags.FEATURES_CANNOT_REPLACE), blocks.getOrThrow(BlockTags.GEODE_INVALID_BLOCKS)),
       layerSettings, crackSettings, 0.335, 0.083, true, outerWall, distributionPoints, pointOffset, -genOffset, genOffset, 0.05D, invalidBlocks)
     );
   }

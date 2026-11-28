@@ -1,5 +1,8 @@
 package slimeknights.tconstruct.common.data.tags;
 
+import net.minecraft.tags.TagKey;
+import net.minecraft.core.registries.BuiltInRegistries;
+import slimeknights.mantle.data.IntrinsicTagAppender;
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.data.PackOutput;
 import net.minecraft.tags.TagEntry;
@@ -25,6 +28,18 @@ import net.minecraft.world.entity.EntityTypes;
 
 @SuppressWarnings("unchecked")
 public class EntityTypeTagProvider extends EntityTypeTagsProvider {
+  /* 26.2: the intrinsic appender is gone, objects go through Mantle's IntrinsicTagAppender (D-TAGS) */
+
+  @Override
+  protected IntrinsicTagAppender<EntityType<?>> tag(TagKey<EntityType<?>> tag) {
+    return IntrinsicTagAppender.of(super.tag(tag), BuiltInRegistries.ENTITY_TYPE);
+  }
+
+  @Override
+  protected IntrinsicTagAppender<EntityType<?>> tag(TagKey<EntityType<?>> tag, boolean replace) {
+    return IntrinsicTagAppender.of(super.tag(tag, replace), BuiltInRegistries.ENTITY_TYPE);
+  }
+
 
   public EntityTypeTagProvider(PackOutput packOutput, CompletableFuture<Provider> lookupProvider) {
     super(packOutput, lookupProvider, TConstruct.MOD_ID);
