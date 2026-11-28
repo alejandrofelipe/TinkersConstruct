@@ -69,6 +69,7 @@ import slimeknights.tconstruct.tools.menu.ToolContainerMenu;
 import slimeknights.tconstruct.tools.recipe.EnchantmentConvertingRecipe;
 import slimeknights.tconstruct.common.recipe.RecipeCacheInvalidator;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
@@ -543,15 +544,19 @@ public class ToolGameTests {
     ItemStack held = buildPickaxe();
     player.setItemSlot(EquipmentSlot.MAINHAND, held);
     Method detect = LivingEntity.class.getDeclaredMethod("detectEquipmentUpdates");
-    Method collect = LivingEntity.class.getDeclaredMethod("collectEquipmentChanges");
+    // 26.2: collectEquipmentChanges takes the snapshot to compare against (the entity's own lastEquipmentItems)
+    Method collect = LivingEntity.class.getDeclaredMethod("collectEquipmentChanges", Map.class);
+    Field last = LivingEntity.class.getDeclaredField("lastEquipmentItems");
     detect.setAccessible(true);
     collect.setAccessible(true);
+    last.setAccessible(true);
     detect.invoke(player);
-    helper.assertTrue(collect.invoke(player) == null, Component.literal("equipment changed without a change"));
+    Object snapshot = last.get(player);
+    helper.assertTrue(collect.invoke(player, snapshot) == null, Component.literal("equipment changed without a change"));
     ToolStack tool = ToolStack.from(held);
     tool.setDamage(tool.getStats().getInt(ToolStats.DURABILITY));
     helper.assertTrue(ToolDamageUtil.isBroken(held), Component.literal("held tool did not break"));
-    Object changes = collect.invoke(player);
+    Object changes = collect.invoke(player, snapshot);
     helper.assertTrue(changes instanceof Map<?,?> map && map.containsKey(EquipmentSlot.MAINHAND), Component.literal("breaking the held tool in place was not seen as an equipment change"));
     helper.succeed();
   }
