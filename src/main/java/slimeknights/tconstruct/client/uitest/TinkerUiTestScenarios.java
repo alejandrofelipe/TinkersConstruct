@@ -891,6 +891,8 @@ public class TinkerUiTestScenarios {
     private boolean smoke = false;
     /** Re-parks every tick: a recentering cursor event from opening the screen may land after open() */
     private final Consumer<ClientTickEvent.Post> mouseParker = event -> new UiTestContext(Minecraft.getInstance()).parkMouse();
+    /** Entity ingredients that had failed to draw before {@link #open}, failures of earlier scenes */
+    private Set<EntityType<?>> failedBefore = Set.of();
 
     private JeiCategoryScenario(String name, IRecipeType<T> type, String mustShowDescription, Predicate<T> mustShow, boolean allMustLayOut,
                                 @Nullable Function<T, List<FluidStack>> castingFluids, int minVisible) {
@@ -940,6 +942,7 @@ public class TinkerUiTestScenarios {
 
     @Override
     public void open(UiTestContext ctx) {
+      failedBefore = Set.copyOf(EntityIngredientRenderer.failedEntities());
       IJeiRuntime runtime = JEIPlugin.runtime;
       if (runtime == null) {
         throw new IllegalStateException("JEI runtime not captured - onRuntimeAvailable never fired");
@@ -999,9 +1002,11 @@ public class TinkerUiTestScenarios {
       if (!(ctx.screen() instanceof IRecipesGui)) {
         throw new IllegalStateException(id().getPath() + " expected the JEI recipes GUI at capture, found " + ctx.screen());
       }
-      // an entity ingredient that throws while drawing only logs and turns into the fallback egg (26.2: entities without an id)
-      if (!EntityIngredientRenderer.failedEntities().isEmpty()) {
-        throw new IllegalStateException(id().getPath() + ": JEI entity ingredients failed to draw (fallback egg shown): " + EntityIngredientRenderer.failedEntities());
+      // an entity ingredient that throws while drawing only logs and turns into the fallback egg (26.2: entities without an id); the set
+      // only grows (a failed type is never drawn again), so the types added since open() are the ones this category failed to draw
+      List<EntityType<?>> failed = EntityIngredientRenderer.failedEntities().stream().filter(type -> !failedBefore.contains(type)).toList();
+      if (!failed.isEmpty()) {
+        throw new IllegalStateException(id().getPath() + ": JEI entity ingredients failed to draw (fallback egg shown): " + failed);
       }
     }
 
@@ -1852,7 +1857,11 @@ public class TinkerUiTestScenarios {
         ToolStack tool = ToolStack.from(worn);
         String material = tool.getPersistentData().getString(TrimModule.materialKey(trimModifier));
         if (!worn.is(TinkerTools.plateArmor.get(trim.type)) || tool.getModifierLevel(trimModifier) != 1 || !trim.trimMaterial.equals(material)) {
-          throw new IllegalStateException("trimmed_armor: worn " + trim.type + " lacks its trim, found " + worn + " with material '" + material + "'");
+          ServerPlayer server = ctx.serverLevel().getServer().getPlayerList().getPlayers().getFirst();
+          throw new IllegalStateException("trimmed_armor: worn " + trim.type + " lacks its trim, found " + worn + " with material '" + material + "'"
+            // a sync problem rather than a data one when the server has it: the server only syncs its open menu, armor lives in the inventory menu
+            + " (server: worn " + server.getItemBySlot(trim.type.getSlot()) + ", open menu " + server.containerMenu.getClass().getSimpleName()
+            + "; client open menu " + player.containerMenu.getClass().getSimpleName() + ")");
         }
         TrimMaterial trimMaterial = materials.getValue(Identifier.parse(trim.trimMaterial));
         TrimPattern pattern = patterns.getValue(Identifier.parse(trim.pattern));
