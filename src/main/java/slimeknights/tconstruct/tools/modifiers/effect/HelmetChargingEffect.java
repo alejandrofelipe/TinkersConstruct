@@ -1,7 +1,7 @@
 package slimeknights.tconstruct.tools.modifiers.effect;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
@@ -42,9 +42,9 @@ public class HelmetChargingEffect extends MobEffect {
       }
 
       @Override
-      public boolean renderGuiIcon(MobEffectInstance instance, Gui gui, GuiGraphicsExtractor graphics, int x, int y, float z, float alpha) {
+      public boolean renderGuiIcon(MobEffectInstance instance, Hud gui, GuiGraphicsExtractor graphics, int x, int y, float z, float alpha) {
         // start by drawing the original texture, skip alpha
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Gui.getMobEffectSprite(instance.getEffect()), x + 3, y + 3, 18, 18);
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Hud.getMobEffectSprite(instance.getEffect()), x + 3, y + 3, 18, 18);
 
         // if the helmet has a drawtime, render the extra bar
         if (mc.player != null) {

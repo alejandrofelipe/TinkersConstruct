@@ -14,13 +14,14 @@ import slimeknights.mantle.recipe.helper.ItemOutput;
 import slimeknights.mantle.recipe.ingredient.EntityIngredient;
 import slimeknights.tconstruct.library.recipe.modifiers.severing.SeveringRecipe;
 import slimeknights.tconstruct.tools.TinkerModifiers;
+import net.minecraft.world.entity.EntityTypes;
 
 /** Beheading recipe to drop pumpkins only if equipped */
 public class SnowGolemBeheadingRecipe extends SeveringRecipe {
   public static final RecordLoadable<SnowGolemBeheadingRecipe> LOADER = RecordLoadable.create(ContextKey.ID.nullableField(), BASE_CHANCE_FIELD, LOOTING_BONUS_FIELD, SnowGolemBeheadingRecipe::new);
 
   public SnowGolemBeheadingRecipe(Identifier id, float baseChance, float lootingBonus) {
-    super(id, EntityIngredient.of(EntityType.SNOW_GOLEM), ItemOutput.fromItem(Items.CARVED_PUMPKIN), baseChance, lootingBonus);
+    super(id, EntityIngredient.of(EntityTypes.SNOW_GOLEM), ItemOutput.fromItem(Items.CARVED_PUMPKIN), baseChance, lootingBonus);
   }
 
   @Override

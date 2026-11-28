@@ -12,6 +12,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import slimeknights.mantle.registration.deferred.AttributeDeferredRegister;
 import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.common.config.Config;
+import net.minecraft.world.entity.EntityTypes;
 
 public class TinkerAttributes {
   private static final AttributeDeferredRegister ATTRIBUTES = new AttributeDeferredRegister(TConstruct.MOD_ID);
@@ -59,11 +60,11 @@ public class TinkerAttributes {
   @SubscribeEvent
   void addAttributes(EntityAttributeModificationEvent event) {
     // player attributes
-    event.add(EntityType.PLAYER, USE_ITEM_SPEED);
-    event.add(EntityType.PLAYER, CRITICAL_DAMAGE);
-    event.add(EntityType.PLAYER, MINING_SPEED_MULTIPLIER);
-    event.add(EntityType.PLAYER, EXPERIENCE_MULTIPLIER);
-    event.add(EntityType.PLAYER, JUMP_COUNT);
+    event.add(EntityTypes.PLAYER, USE_ITEM_SPEED);
+    event.add(EntityTypes.PLAYER, CRITICAL_DAMAGE);
+    event.add(EntityTypes.PLAYER, MINING_SPEED_MULTIPLIER);
+    event.add(EntityTypes.PLAYER, EXPERIENCE_MULTIPLIER);
+    event.add(EntityTypes.PLAYER, JUMP_COUNT);
     // general attributes
     addToAll(event, BOUNCY);
     addToAll(event, PROTECTION_CAP);

@@ -25,6 +25,7 @@ import slimeknights.tconstruct.plugin.jsonthings.block.FlexMobEffectLiquidBlock;
 import slimeknights.tconstruct.plugin.jsonthings.item.FlexPartCastItem;
 import slimeknights.tconstruct.tools.item.RepairKitItem;
 import slimeknights.tconstruct.tools.stats.HeadMaterialStats;
+import net.minecraft.world.entity.EntityTypes;
 
 /**
  * Gametests for the JSON Things plugin: the thingpack {@code src/gametest/thingpacks/tconstruct_gametest} (copied into the
@@ -105,7 +106,7 @@ public class JsonThingsGameTests {
   public static void jsonthings_burning_liquid(GameTestHelper helper) {
     BlockPos pos = new BlockPos(2, 1, 2);
     placeLiquid(helper, pos, fluid(helper, "burning_liquid"), FlexBurningLiquidBlock.class);
-    Pig pig = helper.spawnWithNoFreeWill(EntityType.PIG, pos);
+    Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, pos);
     float health = pig.getHealth();
     helper.succeedWhen(() -> {
       helper.assertTrue(pig.isOnFire(), Component.literal("pig in the burning liquid is not on fire"));
@@ -117,7 +118,7 @@ public class JsonThingsGameTests {
   private static void assertSlowingLiquid(GameTestHelper helper, String fluid, int amplifier, String source) {
     BlockPos pos = new BlockPos(2, 1, 2);
     placeLiquid(helper, pos, fluid(helper, fluid), FlexMobEffectLiquidBlock.class);
-    Pig pig = helper.spawnWithNoFreeWill(EntityType.PIG, pos);
+    Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, pos);
     helper.succeedWhen(() -> {
       MobEffectInstance effect = pig.getEffect(MobEffects.SLOWNESS);
       helper.assertTrue(effect != null, Component.literal("pig in " + fluid + " has no slowness"));

@@ -119,6 +119,8 @@ import static slimeknights.tconstruct.library.data.recipe.SmelteryRecipeBuilder.
 import static slimeknights.tconstruct.library.data.recipe.SmelteryRecipeBuilder.SHOVEL_PLUS;
 import static slimeknights.tconstruct.library.data.recipe.SmelteryRecipeBuilder.SWORD;
 import static slimeknights.tconstruct.library.data.recipe.SmelteryRecipeBuilder.TOOLS;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.DyeColor;
 
 @SuppressWarnings("removal")
 public class SmelteryRecipeProvider extends BaseRecipeProvider implements ISmelteryRecipeHelper, ICommonRecipeHelper {
@@ -1231,22 +1233,22 @@ public class SmelteryRecipeProvider extends BaseRecipeProvider implements ISmelt
                               .setFluidAndTime(Fluids.WATER, FluidType.BUCKET_VOLUME / 10)
                               .setCast(powder, true)
                               .save(consumer, prefix(id(block), waterFolder));
-    concreteCasting.accept(Blocks.WHITE_CONCRETE_POWDER,      Blocks.WHITE_CONCRETE);
-    concreteCasting.accept(Blocks.ORANGE_CONCRETE_POWDER,     Blocks.ORANGE_CONCRETE);
-    concreteCasting.accept(Blocks.MAGENTA_CONCRETE_POWDER,    Blocks.MAGENTA_CONCRETE);
-    concreteCasting.accept(Blocks.LIGHT_BLUE_CONCRETE_POWDER, Blocks.LIGHT_BLUE_CONCRETE);
-    concreteCasting.accept(Blocks.YELLOW_CONCRETE_POWDER,     Blocks.YELLOW_CONCRETE);
-    concreteCasting.accept(Blocks.LIME_CONCRETE_POWDER,       Blocks.LIME_CONCRETE);
-    concreteCasting.accept(Blocks.PINK_CONCRETE_POWDER,       Blocks.PINK_CONCRETE);
-    concreteCasting.accept(Blocks.GRAY_CONCRETE_POWDER,       Blocks.GRAY_CONCRETE);
-    concreteCasting.accept(Blocks.LIGHT_GRAY_CONCRETE_POWDER, Blocks.LIGHT_GRAY_CONCRETE);
-    concreteCasting.accept(Blocks.CYAN_CONCRETE_POWDER,       Blocks.CYAN_CONCRETE);
-    concreteCasting.accept(Blocks.PURPLE_CONCRETE_POWDER,     Blocks.PURPLE_CONCRETE);
-    concreteCasting.accept(Blocks.BLUE_CONCRETE_POWDER,       Blocks.BLUE_CONCRETE);
-    concreteCasting.accept(Blocks.BROWN_CONCRETE_POWDER,      Blocks.BROWN_CONCRETE);
-    concreteCasting.accept(Blocks.GREEN_CONCRETE_POWDER,      Blocks.GREEN_CONCRETE);
-    concreteCasting.accept(Blocks.RED_CONCRETE_POWDER,        Blocks.RED_CONCRETE);
-    concreteCasting.accept(Blocks.BLACK_CONCRETE_POWDER,      Blocks.BLACK_CONCRETE);
+    concreteCasting.accept(Blocks.CONCRETE_POWDER.pick(DyeColor.WHITE),      Blocks.CONCRETE.pick(DyeColor.WHITE));
+    concreteCasting.accept(Blocks.CONCRETE_POWDER.pick(DyeColor.ORANGE),     Blocks.CONCRETE.pick(DyeColor.ORANGE));
+    concreteCasting.accept(Blocks.CONCRETE_POWDER.pick(DyeColor.MAGENTA),    Blocks.CONCRETE.pick(DyeColor.MAGENTA));
+    concreteCasting.accept(Blocks.CONCRETE_POWDER.pick(DyeColor.LIGHT_BLUE), Blocks.CONCRETE.pick(DyeColor.LIGHT_BLUE));
+    concreteCasting.accept(Blocks.CONCRETE_POWDER.pick(DyeColor.YELLOW),     Blocks.CONCRETE.pick(DyeColor.YELLOW));
+    concreteCasting.accept(Blocks.CONCRETE_POWDER.pick(DyeColor.LIME),       Blocks.CONCRETE.pick(DyeColor.LIME));
+    concreteCasting.accept(Blocks.CONCRETE_POWDER.pick(DyeColor.PINK),       Blocks.CONCRETE.pick(DyeColor.PINK));
+    concreteCasting.accept(Blocks.CONCRETE_POWDER.pick(DyeColor.GRAY),       Blocks.CONCRETE.pick(DyeColor.GRAY));
+    concreteCasting.accept(Blocks.CONCRETE_POWDER.pick(DyeColor.LIGHT_GRAY), Blocks.CONCRETE.pick(DyeColor.LIGHT_GRAY));
+    concreteCasting.accept(Blocks.CONCRETE_POWDER.pick(DyeColor.CYAN),       Blocks.CONCRETE.pick(DyeColor.CYAN));
+    concreteCasting.accept(Blocks.CONCRETE_POWDER.pick(DyeColor.PURPLE),     Blocks.CONCRETE.pick(DyeColor.PURPLE));
+    concreteCasting.accept(Blocks.CONCRETE_POWDER.pick(DyeColor.BLUE),       Blocks.CONCRETE.pick(DyeColor.BLUE));
+    concreteCasting.accept(Blocks.CONCRETE_POWDER.pick(DyeColor.BROWN),      Blocks.CONCRETE.pick(DyeColor.BROWN));
+    concreteCasting.accept(Blocks.CONCRETE_POWDER.pick(DyeColor.GREEN),      Blocks.CONCRETE.pick(DyeColor.GREEN));
+    concreteCasting.accept(Blocks.CONCRETE_POWDER.pick(DyeColor.RED),        Blocks.CONCRETE.pick(DyeColor.RED));
+    concreteCasting.accept(Blocks.CONCRETE_POWDER.pick(DyeColor.BLACK),      Blocks.CONCRETE.pick(DyeColor.BLACK));
 
     // blazewood
     ItemCastingRecipeBuilder.basinRecipe(TinkerMaterials.blazewood)
@@ -1508,14 +1510,14 @@ public class SmelteryRecipeProvider extends BaseRecipeProvider implements ISmelt
     // terracotta
     Ingredient terracottaBlock = Ingredient.of(
       Blocks.TERRACOTTA, Blocks.BRICKS, Blocks.BRICK_WALL, Blocks.BRICK_STAIRS,
-      Blocks.WHITE_TERRACOTTA, Blocks.ORANGE_TERRACOTTA, Blocks.MAGENTA_TERRACOTTA, Blocks.LIGHT_BLUE_TERRACOTTA,
-      Blocks.YELLOW_TERRACOTTA, Blocks.LIME_TERRACOTTA, Blocks.PINK_TERRACOTTA, Blocks.GRAY_TERRACOTTA,
-      Blocks.LIGHT_GRAY_TERRACOTTA, Blocks.CYAN_TERRACOTTA, Blocks.PURPLE_TERRACOTTA, Blocks.BLUE_TERRACOTTA,
-      Blocks.BROWN_TERRACOTTA, Blocks.GREEN_TERRACOTTA, Blocks.RED_TERRACOTTA, Blocks.BLACK_TERRACOTTA,
-      Blocks.WHITE_GLAZED_TERRACOTTA, Blocks.ORANGE_GLAZED_TERRACOTTA, Blocks.MAGENTA_GLAZED_TERRACOTTA, Blocks.LIGHT_BLUE_GLAZED_TERRACOTTA,
-      Blocks.YELLOW_GLAZED_TERRACOTTA, Blocks.LIME_GLAZED_TERRACOTTA, Blocks.PINK_GLAZED_TERRACOTTA, Blocks.GRAY_GLAZED_TERRACOTTA,
-      Blocks.LIGHT_GRAY_GLAZED_TERRACOTTA, Blocks.CYAN_GLAZED_TERRACOTTA, Blocks.PURPLE_GLAZED_TERRACOTTA, Blocks.BLUE_GLAZED_TERRACOTTA,
-      Blocks.BROWN_GLAZED_TERRACOTTA, Blocks.GREEN_GLAZED_TERRACOTTA, Blocks.RED_GLAZED_TERRACOTTA, Blocks.BLACK_GLAZED_TERRACOTTA, Blocks.DECORATED_POT);
+      Blocks.DYED_TERRACOTTA.pick(DyeColor.WHITE), Blocks.DYED_TERRACOTTA.pick(DyeColor.ORANGE), Blocks.DYED_TERRACOTTA.pick(DyeColor.MAGENTA), Blocks.DYED_TERRACOTTA.pick(DyeColor.LIGHT_BLUE),
+      Blocks.DYED_TERRACOTTA.pick(DyeColor.YELLOW), Blocks.DYED_TERRACOTTA.pick(DyeColor.LIME), Blocks.DYED_TERRACOTTA.pick(DyeColor.PINK), Blocks.DYED_TERRACOTTA.pick(DyeColor.GRAY),
+      Blocks.DYED_TERRACOTTA.pick(DyeColor.LIGHT_GRAY), Blocks.DYED_TERRACOTTA.pick(DyeColor.CYAN), Blocks.DYED_TERRACOTTA.pick(DyeColor.PURPLE), Blocks.DYED_TERRACOTTA.pick(DyeColor.BLUE),
+      Blocks.DYED_TERRACOTTA.pick(DyeColor.BROWN), Blocks.DYED_TERRACOTTA.pick(DyeColor.GREEN), Blocks.DYED_TERRACOTTA.pick(DyeColor.RED), Blocks.DYED_TERRACOTTA.pick(DyeColor.BLACK),
+      Blocks.GLAZED_TERRACOTTA.pick(DyeColor.WHITE), Blocks.GLAZED_TERRACOTTA.pick(DyeColor.ORANGE), Blocks.GLAZED_TERRACOTTA.pick(DyeColor.MAGENTA), Blocks.GLAZED_TERRACOTTA.pick(DyeColor.LIGHT_BLUE),
+      Blocks.GLAZED_TERRACOTTA.pick(DyeColor.YELLOW), Blocks.GLAZED_TERRACOTTA.pick(DyeColor.LIME), Blocks.GLAZED_TERRACOTTA.pick(DyeColor.PINK), Blocks.GLAZED_TERRACOTTA.pick(DyeColor.GRAY),
+      Blocks.GLAZED_TERRACOTTA.pick(DyeColor.LIGHT_GRAY), Blocks.GLAZED_TERRACOTTA.pick(DyeColor.CYAN), Blocks.GLAZED_TERRACOTTA.pick(DyeColor.PURPLE), Blocks.GLAZED_TERRACOTTA.pick(DyeColor.BLUE),
+      Blocks.GLAZED_TERRACOTTA.pick(DyeColor.BROWN), Blocks.GLAZED_TERRACOTTA.pick(DyeColor.GREEN), Blocks.GLAZED_TERRACOTTA.pick(DyeColor.RED), Blocks.GLAZED_TERRACOTTA.pick(DyeColor.BLACK), Blocks.DECORATED_POT);
     MeltingRecipeBuilder.melting(terracottaBlock, TinkerFluids.moltenClay, FluidValues.BRICK_BLOCK, 2.0f)
                         .save(consumer, location(folder + "clay/terracotta"));
     MeltingRecipeBuilder.melting(CompoundIngredient.of(Ingredient.of(Items.BRICK), LazyTagIngredient.of(ItemTags.DECORATED_POT_SHERDS)), TinkerFluids.moltenClay, FluidValues.BRICK, 1.0f)
@@ -1693,23 +1695,23 @@ public class SmelteryRecipeProvider extends BaseRecipeProvider implements ISmelt
 
     // copper melting
     MeltingRecipeBuilder.melting(Ingredient.of(
-      Blocks.EXPOSED_COPPER, Blocks.WEATHERED_COPPER, Blocks.OXIDIZED_COPPER,
-      Blocks.WAXED_COPPER_BLOCK, Blocks.WAXED_EXPOSED_COPPER, Blocks.WAXED_WEATHERED_COPPER, Blocks.WAXED_OXIDIZED_COPPER),
+      Blocks.COPPER_BLOCK.weathering().exposed(), Blocks.COPPER_BLOCK.weathering().weathered(), Blocks.COPPER_BLOCK.weathering().oxidized(),
+      Blocks.COPPER_BLOCK.waxed().unaffected(), Blocks.COPPER_BLOCK.waxed().exposed(), Blocks.COPPER_BLOCK.waxed().weathered(), Blocks.COPPER_BLOCK.waxed().oxidized()),
                                  TinkerFluids.moltenCopper, FluidValues.METAL_BLOCK)
                         .save(consumer, location(metalFolder + "copper/decorative_block"));
     MeltingRecipeBuilder.melting(Ingredient.of(
-                                   Blocks.CUT_COPPER, Blocks.EXPOSED_CUT_COPPER, Blocks.WEATHERED_CUT_COPPER, Blocks.OXIDIZED_CUT_COPPER,
-                                   Blocks.CUT_COPPER_STAIRS, Blocks.EXPOSED_CUT_COPPER_STAIRS, Blocks.WEATHERED_CUT_COPPER_STAIRS, Blocks.OXIDIZED_CUT_COPPER_STAIRS,
-                                   Blocks.WAXED_CUT_COPPER, Blocks.WAXED_EXPOSED_CUT_COPPER, Blocks.WAXED_WEATHERED_CUT_COPPER, Blocks.WAXED_OXIDIZED_CUT_COPPER,
-                                   Blocks.WAXED_CUT_COPPER_STAIRS, Blocks.WAXED_EXPOSED_CUT_COPPER_STAIRS, Blocks.WAXED_WEATHERED_CUT_COPPER_STAIRS, Blocks.WAXED_OXIDIZED_CUT_COPPER_STAIRS),
+                                   Blocks.CUT_COPPER.weathering().unaffected(), Blocks.CUT_COPPER.weathering().exposed(), Blocks.CUT_COPPER.weathering().weathered(), Blocks.CUT_COPPER.weathering().oxidized(),
+                                   Blocks.CUT_COPPER_STAIRS.weathering().unaffected(), Blocks.CUT_COPPER_STAIRS.weathering().exposed(), Blocks.CUT_COPPER_STAIRS.weathering().weathered(), Blocks.CUT_COPPER_STAIRS.weathering().oxidized(),
+                                   Blocks.CUT_COPPER.waxed().unaffected(), Blocks.CUT_COPPER.waxed().exposed(), Blocks.CUT_COPPER.waxed().weathered(), Blocks.CUT_COPPER.waxed().oxidized(),
+                                   Blocks.CUT_COPPER_STAIRS.waxed().unaffected(), Blocks.CUT_COPPER_STAIRS.waxed().exposed(), Blocks.CUT_COPPER_STAIRS.waxed().weathered(), Blocks.CUT_COPPER_STAIRS.waxed().oxidized()),
                                  TinkerFluids.moltenCopper, FluidValues.NUGGET * 20)
                         .save(consumer, location(metalFolder + "copper/cut_block"));
     MeltingRecipeBuilder.melting(Ingredient.of(
-                                   Blocks.CUT_COPPER_SLAB, Blocks.EXPOSED_CUT_COPPER_SLAB, Blocks.WEATHERED_CUT_COPPER_SLAB, Blocks.OXIDIZED_CUT_COPPER_SLAB,
-                                   Blocks.WAXED_CUT_COPPER_SLAB, Blocks.WAXED_EXPOSED_CUT_COPPER_SLAB, Blocks.WAXED_WEATHERED_CUT_COPPER_SLAB, Blocks.WAXED_OXIDIZED_CUT_COPPER_SLAB),
+                                   Blocks.CUT_COPPER_SLAB.weathering().unaffected(), Blocks.CUT_COPPER_SLAB.weathering().exposed(), Blocks.CUT_COPPER_SLAB.weathering().weathered(), Blocks.CUT_COPPER_SLAB.weathering().oxidized(),
+                                   Blocks.CUT_COPPER_SLAB.waxed().unaffected(), Blocks.CUT_COPPER_SLAB.waxed().exposed(), Blocks.CUT_COPPER_SLAB.waxed().weathered(), Blocks.CUT_COPPER_SLAB.waxed().oxidized()),
                                  TinkerFluids.moltenCopper, FluidValues.NUGGET * 10)
                         .save(consumer, location(metalFolder + "copper/cut_slab"));
-    MeltingRecipeBuilder.melting(Ingredient.of(Blocks.LIGHTNING_ROD), TinkerFluids.moltenCopper, FluidValues.INGOT * 3)
+    MeltingRecipeBuilder.melting(Ingredient.of(Blocks.LIGHTNING_ROD.weathering().unaffected()), TinkerFluids.moltenCopper, FluidValues.INGOT * 3)
                         .save(consumer, location(metalFolder + "copper/lightning_rod"));
     MeltingRecipeBuilder.melting(LazyTagIngredient.of(TinkerTags.Items.COPPER_PLATFORMS), TinkerFluids.moltenCopper, FluidValues.NUGGET * 10)
                         .save(consumer, location(metalFolder + "copper/platform"));
@@ -2104,74 +2106,74 @@ public class SmelteryRecipeProvider extends BaseRecipeProvider implements ISmelt
     String headFolder = "smeltery/entity_melting/heads/";
 
     // meat soup just comes from edible creatures
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.CHICKEN, EntityType.COW, EntityType.MOOSHROOM, EntityType.PIG, EntityType.RABBIT, EntityType.SHEEP, EntityType.GOAT, EntityType.COD, EntityType.HOGLIN, EntityType.SALMON, EntityType.TROPICAL_FISH),
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.CHICKEN, EntityTypes.COW, EntityTypes.MOOSHROOM, EntityTypes.PIG, EntityTypes.RABBIT, EntityTypes.SHEEP, EntityTypes.GOAT, EntityTypes.COD, EntityTypes.HOGLIN, EntityTypes.SALMON, EntityTypes.TROPICAL_FISH),
                                        TinkerFluids.meatSoup.result(FluidValues.BOWL / 5)).save(consumer, location(folder + "meat_soup"));
 
     // zombies give iron, they drop it sometimes
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.ZOMBIE, EntityType.HUSK, EntityType.ZOMBIE_HORSE), TinkerFluids.moltenIron.result(FluidValues.NUGGET), 4)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.ZOMBIE, EntityTypes.HUSK, EntityTypes.ZOMBIE_HORSE), TinkerFluids.moltenIron.result(FluidValues.NUGGET), 4)
                               .save(consumer, location(folder + "zombie"));
     MeltingRecipeBuilder.melting(Ingredient.of(Items.ZOMBIE_HEAD, TinkerWorld.heads.get(TinkerHeadType.HUSK)), TinkerFluids.moltenIron, FluidValues.INGOT)
                         .save(consumer, location(headFolder + "zombie"));
     // drowned drop copper instead
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.DROWNED), TinkerFluids.moltenCopper.result(FluidValues.NUGGET), 4)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.DROWNED), TinkerFluids.moltenCopper.result(FluidValues.NUGGET), 4)
                               .save(consumer, location(folder + "drowned"));
     MeltingRecipeBuilder.melting(Ingredient.of(TinkerWorld.heads.get(TinkerHeadType.DROWNED)), TinkerFluids.moltenCopper, FluidValues.INGOT)
                         .save(consumer, location(headFolder + "drowned"));
     // and piglins gold
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.PIGLIN, EntityType.PIGLIN_BRUTE, EntityType.ZOMBIFIED_PIGLIN), TinkerFluids.moltenGold.result(FluidValues.NUGGET), 4)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.PIGLIN, EntityTypes.PIGLIN_BRUTE, EntityTypes.ZOMBIFIED_PIGLIN), TinkerFluids.moltenGold.result(FluidValues.NUGGET), 4)
                               .save(consumer, location(folder + "piglin"));
     MeltingRecipeBuilder.melting(Ingredient.of(Items.PIGLIN_HEAD, TinkerWorld.heads.get(TinkerHeadType.PIGLIN_BRUTE), TinkerWorld.heads.get(TinkerHeadType.ZOMBIFIED_PIGLIN)), TinkerFluids.moltenGold, FluidValues.INGOT)
                         .save(consumer, location(headFolder + "piglin"));
 
     // melt spiders into venom
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.SPIDER, EntityType.CAVE_SPIDER), TinkerFluids.venom.result(FluidValues.BOTTLE / 10), 2)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.SPIDER, EntityTypes.CAVE_SPIDER), TinkerFluids.venom.result(FluidValues.BOTTLE / 10), 2)
                               .save(consumer, location(folder + "spider"));
     MeltingRecipeBuilder.melting(Ingredient.of(TinkerWorld.heads.get(TinkerHeadType.SPIDER), TinkerWorld.heads.get(TinkerHeadType.CAVE_SPIDER)), TinkerFluids.venom, FluidValues.SLIMEBALL * 2)
                         .save(consumer, location(headFolder + "spider"));
 
     // creepers are based on explosives, tnt is explosive, tnt is made from sand, sand melts into glass. therefore, creepers melt into glass
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.CREEPER), TinkerFluids.moltenGlass.result(FluidValues.GLASS_BLOCK / 20), 2)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.CREEPER), TinkerFluids.moltenGlass.result(FluidValues.GLASS_BLOCK / 20), 2)
                               .save(consumer, location(folder + "creeper"));
     MeltingRecipeBuilder.melting(Ingredient.of(Items.CREEPER_HEAD), TinkerFluids.moltenGlass, FluidType.BUCKET_VOLUME / 4)
                         .save(consumer, location(headFolder + "creeper"));
 
     // ghasts melt into potions, because ghast tears or something, idk
     // axolotls like regen too, you monster!
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.GHAST, EntityType.AXOLOTL), PotionFluidType.potionResult(Potions.REGENERATION, FluidValues.BOTTLE / 5).get(), 2)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.GHAST, EntityTypes.AXOLOTL), PotionFluidType.potionResult(Potions.REGENERATION, FluidValues.BOTTLE / 5).get(), 2)
                               .save(consumer, location(folder + "regeneration"));
     // likewise, phantoms give slow falling
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.PHANTOM), PotionFluidType.potionResult(Potions.SLOW_FALLING, FluidValues.BOTTLE / 5).get(), 4)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.PHANTOM), PotionFluidType.potionResult(Potions.SLOW_FALLING, FluidValues.BOTTLE / 5).get(), 4)
                               .save(consumer, location(folder + "phantom"));
     // its not quite levitation, but close enough
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.SHULKER), PotionFluidType.potionResult(Potions.LEAPING, FluidValues.BOTTLE / 10).get(), 3)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.SHULKER), PotionFluidType.potionResult(Potions.LEAPING, FluidValues.BOTTLE / 10).get(), 3)
                               .save(consumer, location(folder + "shulker"));
     // frogs leap too
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.FROG), PotionFluidType.potionResult(Potions.LEAPING, FluidValues.BOTTLE / 5).get(), 2)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.FROG), PotionFluidType.potionResult(Potions.LEAPING, FluidValues.BOTTLE / 5).get(), 2)
                               .save(consumer, location(folder + "frog"));
     // just making brewing recipes now
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.SQUID, EntityType.PUFFERFISH), PotionFluidType.potionResult(Potions.WATER_BREATHING, FluidValues.BOTTLE / 5).get(), 2)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.SQUID, EntityTypes.PUFFERFISH), PotionFluidType.potionResult(Potions.WATER_BREATHING, FluidValues.BOTTLE / 5).get(), 2)
                               .save(consumer, location(folder + "water_breathing"));
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.BAT, EntityType.GLOW_SQUID), PotionFluidType.potionResult(Potions.NIGHT_VISION, FluidValues.BOTTLE / 5).get(), 2)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.BAT, EntityTypes.GLOW_SQUID), PotionFluidType.potionResult(Potions.NIGHT_VISION, FluidValues.BOTTLE / 5).get(), 2)
                               .save(consumer, location(folder + "night_vision"));
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.TURTLE), PotionFluidType.potionResult(Potions.TURTLE_MASTER, FluidValues.BOTTLE / 10).get(), 3)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.TURTLE), PotionFluidType.potionResult(Potions.TURTLE_MASTER, FluidValues.BOTTLE / 10).get(), 3)
                               .save(consumer, location(folder + "turtle"));
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.DOLPHIN, EntityType.FOX, EntityType.HORSE, EntityType.DONKEY, EntityType.MULE, EntityType.LLAMA, EntityType.TRADER_LLAMA, EntityType.OCELOT),
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.DOLPHIN, EntityTypes.FOX, EntityTypes.HORSE, EntityTypes.DONKEY, EntityTypes.MULE, EntityTypes.LLAMA, EntityTypes.TRADER_LLAMA, EntityTypes.OCELOT),
                                        PotionFluidType.potionResult(Potions.SWIFTNESS, FluidValues.BOTTLE / 5).get(), 2)
                               .save(consumer, location(folder + "swiftness"));
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.STRIDER), PotionFluidType.potionResult(Potions.FIRE_RESISTANCE, FluidValues.BOTTLE / 5).get(), 4)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.STRIDER), PotionFluidType.potionResult(Potions.FIRE_RESISTANCE, FluidValues.BOTTLE / 5).get(), 4)
                               .save(consumer, location(folder + "strider"));
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.POLAR_BEAR, EntityType.PANDA, EntityType.RAVAGER, EntityType.ZOGLIN), PotionFluidType.potionResult(Potions.STRENGTH, FluidValues.BOTTLE / 5).get(), 4)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.POLAR_BEAR, EntityTypes.PANDA, EntityTypes.RAVAGER, EntityTypes.ZOGLIN), PotionFluidType.potionResult(Potions.STRENGTH, FluidValues.BOTTLE / 5).get(), 4)
                               .save(consumer, location(folder + "strength"));
 
     // melt skeletons to get the milk out
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityIngredient.of(EntityTypeTags.SKELETONS), EntityIngredient.of(EntityType.SKELETON_HORSE)),
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityIngredient.of(EntityTypeTags.SKELETONS), EntityIngredient.of(EntityTypes.SKELETON_HORSE)),
                                        FluidOutput.fromFluid(NeoForgeMod.MILK.value(), FluidType.BUCKET_VOLUME / 10))
                               .save(consumer, location(folder + "skeletons"));
     MeltingRecipeBuilder.melting(Ingredient.of(Items.SKELETON_SKULL, Items.WITHER_SKELETON_SKULL, TinkerWorld.heads.get(TinkerHeadType.STRAY)), NeoForgeMod.MILK.value(), FluidType.BUCKET_VOLUME / 4)
                         .save(consumer, location(headFolder + "skeleton"));
 
     // slimes melt into slime, shocker
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.SLIME), TinkerFluids.earthSlime.result(FluidValues.SLIMEBALL / 10))
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.SLIME), TinkerFluids.earthSlime.result(FluidValues.SLIMEBALL / 10))
                               .save(consumer, location(folder + "slime"));
     EntityMeltingRecipeBuilder.melting(EntityIngredient.of(TinkerWorld.skySlimeEntity.get()), TinkerFluids.skySlime.result(FluidValues.SLIMEBALL / 10))
                               .save(consumer, prefix(TinkerWorld.skySlimeEntity, folder));
@@ -2179,29 +2181,29 @@ public class SmelteryRecipeProvider extends BaseRecipeProvider implements ISmelt
                               .save(consumer, prefix(TinkerWorld.enderSlimeEntity, folder));
     EntityMeltingRecipeBuilder.melting(EntityIngredient.of(TinkerWorld.terracubeEntity.get()), TinkerFluids.moltenClay.result(FluidValues.SLIMEBALL / 10))
                               .save(consumer, prefix(TinkerWorld.terracubeEntity, folder));
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.MAGMA_CUBE), TinkerFluids.magma.result(FluidValues.SLIMEBALL / 10))
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.MAGMA_CUBE), TinkerFluids.magma.result(FluidValues.SLIMEBALL / 10))
                               .save(consumer, location(folder + "magma_cube"));
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.BEE), TinkerFluids.honey.result(FluidValues.BOTTLE / 10))
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.BEE), TinkerFluids.honey.result(FluidValues.BOTTLE / 10))
                               .save(consumer, location(folder + "bee"));
 
     // iron golems can be healed using an iron ingot 25 health
     // 4 * 9 gives 36, which is larger
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.IRON_GOLEM), TinkerFluids.moltenIron.result(FluidValues.NUGGET), 4)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.IRON_GOLEM), TinkerFluids.moltenIron.result(FluidValues.NUGGET), 4)
                               .save(consumer, location(folder + "iron_golem"));
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.SNOW_GOLEM), FluidOutput.fromFluid(Fluids.WATER, FluidType.BUCKET_VOLUME / 10))
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.SNOW_GOLEM), FluidOutput.fromFluid(Fluids.WATER, FluidType.BUCKET_VOLUME / 10))
                               .save(consumer, location(folder + "snow_golem"));
 
     // "melt" blazes to get fuel
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.BLAZE), TinkerFluids.blazingBlood.result(FluidType.BUCKET_VOLUME / 50), 2)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.BLAZE), TinkerFluids.blazingBlood.result(FluidType.BUCKET_VOLUME / 50), 2)
                               .save(consumer, location(folder + "blaze"));
     MeltingRecipeBuilder.melting(Ingredient.of(TinkerWorld.heads.get(TinkerHeadType.BLAZE)), TinkerFluids.blazingBlood.result(FluidType.BUCKET_VOLUME / 10), 1000, IMeltingRecipe.calcTime(1500, 1.0f))
                         .save(consumer, location(headFolder + "blaze"));
 
     // guardians are rock, seared stone is rock, don't think about it too hard
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.GUARDIAN, EntityType.ELDER_GUARDIAN), TinkerFluids.searedStone.result(FluidValues.BRICK / 5), 4)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.GUARDIAN, EntityTypes.ELDER_GUARDIAN), TinkerFluids.searedStone.result(FluidValues.BRICK / 5), 4)
                               .save(consumer, location(folder + "guardian"));
     // silverfish also seem like rock, sorta?
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.SILVERFISH), TinkerFluids.searedStone.result(FluidValues.BRICK / 5), 2)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.SILVERFISH), TinkerFluids.searedStone.result(FluidValues.BRICK / 5), 2)
                               .save(consumer, location(folder + "silverfish"));
 
     // villagers melt into emerald, but they die quite quick
@@ -2212,7 +2214,7 @@ public class SmelteryRecipeProvider extends BaseRecipeProvider implements ISmelt
                               .save(consumer, location(folder + "illager"));
 
     // melt ender for the molten ender
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.ENDERMAN, EntityType.ENDERMITE, EntityType.ENDER_DRAGON),
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.ENDERMAN, EntityTypes.ENDERMITE, EntityTypes.ENDER_DRAGON),
                                        TinkerFluids.moltenEnder.result(FluidValues.SLIMEBALL / 10), 2)
                               .save(consumer, location(folder + "ender"));
     MeltingRecipeBuilder.melting(Ingredient.of(TinkerWorld.heads.get(TinkerHeadType.ENDERMAN)), TinkerFluids.moltenEnder, FluidValues.SLIMEBALL * 2)
@@ -2221,7 +2223,7 @@ public class SmelteryRecipeProvider extends BaseRecipeProvider implements ISmelt
                         .save(consumer, location(headFolder + "ender_dragon"));
 
     // if you can get him to stay, wither is a source of free liquid soul
-    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityType.WITHER), TinkerFluids.liquidSoul.result(FluidValues.GLASS_BLOCK / 20), 2)
+    EntityMeltingRecipeBuilder.melting(EntityIngredient.of(EntityTypes.WITHER), TinkerFluids.liquidSoul.result(FluidValues.GLASS_BLOCK / 20), 2)
                               .save(consumer, location(folder + "wither"));
   }
 

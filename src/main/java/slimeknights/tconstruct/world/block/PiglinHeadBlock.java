@@ -14,6 +14,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import org.jspecify.annotations.Nullable;
+import net.minecraft.world.level.block.entity.BlockEntityTypes;
 
 public class PiglinHeadBlock extends SkullBlock {
   protected static final VoxelShape PIGLIN_SHAPE = Block.box(3, 0, 3, 13, 8, 13);
@@ -30,7 +31,7 @@ public class PiglinHeadBlock extends SkullBlock {
   @Nullable
   public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level pLevel, BlockState pState, BlockEntityType<T> pBlockEntityType) {
     if (pLevel.isClientSide()) {
-      return createTickerHelper(pBlockEntityType, BlockEntityType.SKULL, SkullBlockEntity::animation);
+      return createTickerHelper(pBlockEntityType, BlockEntityTypes.SKULL, SkullBlockEntity::animation);
     }
     return null;
   }

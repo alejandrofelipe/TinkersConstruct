@@ -21,6 +21,7 @@ import slimeknights.tconstruct.test.BaseMcTest;
 import org.jspecify.annotations.Nullable;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import net.minecraft.world.level.block.entity.BlockEntityTypes;
 
 /**
  * The native item handler {@link InventoryBlockEntity} exposes as its capability (M5 transfer step 1, D-T1/D-T3):
@@ -37,7 +38,7 @@ class InventoryBlockEntityItemHandlerTest extends BaseMcTest {
     int changes = 0;
 
     TestInventory(int size, int maxStackSize) {
-      super(BlockEntityType.CHEST, BlockPos.ZERO, Blocks.CHEST.defaultBlockState(), Component.empty(), false, size, maxStackSize);
+      super(BlockEntityTypes.CHEST, BlockPos.ZERO, Blocks.CHEST.defaultBlockState(), Component.empty(), false, size, maxStackSize);
     }
 
     @Override

@@ -57,6 +57,7 @@ import static net.neoforged.neoforge.common.Tags.Blocks.NEEDS_WOOD_TOOL;
 import static slimeknights.mantle.Mantle.commonResource;
 import static slimeknights.tconstruct.common.TinkerTags.Blocks.MINEABLE_MELTING_BLACKLIST;
 import static slimeknights.tconstruct.common.TinkerTags.Blocks.UNREPLACABLE_BY_LIQUID;
+import net.minecraft.world.item.DyeColor;
 
 @SuppressWarnings({"unchecked", "SameParameterValue", "removal"})
 public class BlockTagProvider extends BlockTagsProvider {
@@ -112,10 +113,10 @@ public class BlockTagProvider extends BlockTagsProvider {
     TagAppender<Block,Block> silicaPanes = tag(TinkerTags.Blocks.GLASS_PANES_SILICA);
     silicaPanes.add(
       Blocks.GLASS_PANE, TinkerCommons.clearGlassPane.get(),
-      Blocks.BLACK_STAINED_GLASS_PANE, Blocks.BLUE_STAINED_GLASS_PANE, Blocks.BROWN_STAINED_GLASS_PANE, Blocks.CYAN_STAINED_GLASS_PANE,
-      Blocks.GRAY_STAINED_GLASS_PANE, Blocks.GREEN_STAINED_GLASS_PANE, Blocks.LIGHT_BLUE_STAINED_GLASS_PANE, Blocks.LIGHT_GRAY_STAINED_GLASS_PANE,
-      Blocks.LIME_STAINED_GLASS_PANE, Blocks.MAGENTA_STAINED_GLASS_PANE, Blocks.ORANGE_STAINED_GLASS_PANE, Blocks.PINK_STAINED_GLASS_PANE,
-      Blocks.PURPLE_STAINED_GLASS_PANE, Blocks.RED_STAINED_GLASS_PANE, Blocks.WHITE_STAINED_GLASS_PANE, Blocks.YELLOW_STAINED_GLASS_PANE);
+      Blocks.STAINED_GLASS_PANE.pick(DyeColor.BLACK), Blocks.STAINED_GLASS_PANE.pick(DyeColor.BLUE), Blocks.STAINED_GLASS_PANE.pick(DyeColor.BROWN), Blocks.STAINED_GLASS_PANE.pick(DyeColor.CYAN),
+      Blocks.STAINED_GLASS_PANE.pick(DyeColor.GRAY), Blocks.STAINED_GLASS_PANE.pick(DyeColor.GREEN), Blocks.STAINED_GLASS_PANE.pick(DyeColor.LIGHT_BLUE), Blocks.STAINED_GLASS_PANE.pick(DyeColor.LIGHT_GRAY),
+      Blocks.STAINED_GLASS_PANE.pick(DyeColor.LIME), Blocks.STAINED_GLASS_PANE.pick(DyeColor.MAGENTA), Blocks.STAINED_GLASS_PANE.pick(DyeColor.ORANGE), Blocks.STAINED_GLASS_PANE.pick(DyeColor.PINK),
+      Blocks.STAINED_GLASS_PANE.pick(DyeColor.PURPLE), Blocks.STAINED_GLASS_PANE.pick(DyeColor.RED), Blocks.STAINED_GLASS_PANE.pick(DyeColor.WHITE), Blocks.STAINED_GLASS_PANE.pick(DyeColor.YELLOW));
     this.tag(Tags.Blocks.GLASS_BLOCKS_COLORLESS).add(TinkerCommons.clearGlass.get());
     this.tag(Tags.Blocks.GLASS_PANES_COLORLESS).add(TinkerCommons.clearGlassPane.get());
     // PORT M3: NeoForge removed c:stained_glass(_panes) tags; group all glass under c:glass_blocks / c:glass_panes instead.

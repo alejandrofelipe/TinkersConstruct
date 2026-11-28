@@ -34,6 +34,7 @@ import slimeknights.tconstruct.tools.item.ModifierCrystalItem;
 
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.world.entity.EntityTypes;
 
 /**
  * Permission gates of the Mantle and Tinkers commands and of the op-only item clicks. 1.21.11 replaced the integer op levels
@@ -126,7 +127,7 @@ public class PermissionGameTests {
   /** {@code /tconstruct durability} is gated on {@link MantleCommand#PERMISSION_GAME_COMMANDS}: it changes a held tool at op 2, and is hidden at op 1 and 0. */
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 100)
   public static void tconstruct_game_command_needs_op_2(GameTestHelper helper) {
-    Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(2, 1, 2));
+    Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, new BlockPos(2, 1, 2));
     zombie.setItemInHand(InteractionHand.MAIN_HAND, pickaxe(0));
     String command = "tconstruct durability " + zombie.getStringUUID() + " set 5";
     try {

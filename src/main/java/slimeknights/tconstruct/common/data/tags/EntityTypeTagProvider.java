@@ -21,6 +21,7 @@ import static slimeknights.tconstruct.common.TinkerTags.EntityTypes.NECROTIC_BLA
 import static slimeknights.tconstruct.common.TinkerTags.EntityTypes.REFLECTING_BLACKLIST;
 import static slimeknights.tconstruct.common.TinkerTags.EntityTypes.REFLECTING_PRESERVE_OWNER;
 import static slimeknights.tconstruct.common.TinkerTags.EntityTypes.TRIDENTS;
+import net.minecraft.world.entity.EntityTypes;
 
 @SuppressWarnings("unchecked")
 public class EntityTypeTagProvider extends EntityTypeTagsProvider {
@@ -34,11 +35,11 @@ public class EntityTypeTagProvider extends EntityTypeTagsProvider {
   protected void addTags(Provider provider) {
     // mob classes
     this.tag(TinkerTags.EntityTypes.SLIMES)
-        .add(EntityType.SLIME, TinkerWorld.skySlimeEntity.get(), TinkerWorld.enderSlimeEntity.get(), TinkerWorld.terracubeEntity.get());
-    this.tag(TinkerTags.EntityTypes.CREEPERS).add(EntityType.CREEPER);
-    this.tag(TinkerTags.EntityTypes.VILLAGERS).add(EntityType.VILLAGER, EntityType.WANDERING_TRADER, EntityType.ZOMBIE_VILLAGER);
-    this.tag(TinkerTags.EntityTypes.ILLAGERS).add(EntityType.EVOKER, EntityType.ILLUSIONER, EntityType.PILLAGER, EntityType.VINDICATOR, EntityType.WITCH);
-    this.tag(TinkerTags.EntityTypes.PIGLINS).add(EntityType.PIGLIN, EntityType.PIGLIN_BRUTE, EntityType.ZOMBIFIED_PIGLIN);
+        .add(EntityTypes.SLIME, TinkerWorld.skySlimeEntity.get(), TinkerWorld.enderSlimeEntity.get(), TinkerWorld.terracubeEntity.get());
+    this.tag(TinkerTags.EntityTypes.CREEPERS).add(EntityTypes.CREEPER);
+    this.tag(TinkerTags.EntityTypes.VILLAGERS).add(EntityTypes.VILLAGER, EntityTypes.WANDERING_TRADER, EntityTypes.ZOMBIE_VILLAGER);
+    this.tag(TinkerTags.EntityTypes.ILLAGERS).add(EntityTypes.EVOKER, EntityTypes.ILLUSIONER, EntityTypes.PILLAGER, EntityTypes.VINDICATOR, EntityTypes.WITCH);
+    this.tag(TinkerTags.EntityTypes.PIGLINS).add(EntityTypes.PIGLIN, EntityTypes.PIGLIN_BRUTE, EntityTypes.ZOMBIFIED_PIGLIN);
 
     // behavior
     this.tag(EntityTypeTags.FROG_FOOD).add(TinkerWorld.skySlimeEntity.get(), TinkerWorld.enderSlimeEntity.get(), TinkerWorld.terracubeEntity.get());
@@ -49,18 +50,18 @@ public class EntityTypeTagProvider extends EntityTypeTagsProvider {
 
     // tool logic
     // players use tool daamge util
-    this.tag(TinkerTags.EntityTypes.DAMAGE_MODIFIER_BLACKLIST).add(EntityType.PLAYER);
+    this.tag(TinkerTags.EntityTypes.DAMAGE_MODIFIER_BLACKLIST).add(EntityTypes.PLAYER);
     this.tag(TinkerTags.EntityTypes.PIGGYBACKPACK_BLACKLIST);
     this.tag(TinkerTags.EntityTypes.SMALL_ARMOR).addTag(TinkerTags.EntityTypes.SLIMES);
 
     // projectile logic
-    this.tag(TRIDENTS).add(EntityType.TRIDENT, TinkerTools.thrownTool.get());
+    this.tag(TRIDENTS).add(EntityTypes.TRIDENT, TinkerTools.thrownTool.get());
     this.tag(TinkerTags.EntityTypes.REUSABLE_AMMO).addTag(TRIDENTS);
 
 
     // modifiers
-    this.tag(TinkerTags.EntityTypes.KILLAGERS).addTags(TinkerTags.EntityTypes.VILLAGERS, TinkerTags.EntityTypes.ILLAGERS).add(EntityType.IRON_GOLEM, EntityType.RAVAGER);
-    this.tag(TinkerTags.EntityTypes.BACON_PRODUCER).add(EntityType.PIG, EntityType.PIGLIN, EntityType.HOGLIN);
+    this.tag(TinkerTags.EntityTypes.KILLAGERS).addTags(TinkerTags.EntityTypes.VILLAGERS, TinkerTags.EntityTypes.ILLAGERS).add(EntityTypes.IRON_GOLEM, EntityTypes.RAVAGER);
+    this.tag(TinkerTags.EntityTypes.BACON_PRODUCER).add(EntityTypes.PIG, EntityTypes.PIGLIN, EntityTypes.HOGLIN);
     // in theory this could just be reusable ammo, but it seems better to keep separate
     this.tag(TinkerTags.EntityTypes.ENDERFERENCE_ARROW_BLACKLIST).addTag(TRIDENTS);
     // prevent dummy from healing you with necrotic
@@ -69,21 +70,21 @@ public class EntityTypeTagProvider extends EntityTypeTagsProvider {
       .add(TagEntry.optionalTag(commonResource(NECROTIC_BLACKLIST.location().getPath())));
 
     // melting
-    this.tag(TinkerTags.EntityTypes.MELTING_SHOW).add(EntityType.IRON_GOLEM, EntityType.SNOW_GOLEM, EntityType.VILLAGER, EntityType.PLAYER);
-    this.tag(TinkerTags.EntityTypes.MELTING_HIDE).add(EntityType.GIANT);
+    this.tag(TinkerTags.EntityTypes.MELTING_SHOW).add(EntityTypes.IRON_GOLEM, EntityTypes.SNOW_GOLEM, EntityTypes.VILLAGER, EntityTypes.PLAYER);
+    this.tag(TinkerTags.EntityTypes.MELTING_HIDE).add(EntityTypes.GIANT);
 
     // collecting - TODO 1.21: remove legacy tags
     this.tag(COLLECTABLES).add(
-        EntityType.ITEM, TinkerTools.indestructibleItem.get(),
-        EntityType.EXPERIENCE_ORB
+        EntityTypes.ITEM, TinkerTools.indestructibleItem.get(),
+        EntityTypes.EXPERIENCE_ORB
       ).addTags(TRIDENTS, DISCARDABLE_COLLECTABLES)
       .add(TagEntry.optionalTag(commonResource(COLLECTABLES.location().getPath())));
-    this.tag(DISCARDABLE_COLLECTABLES).add(EntityType.ARROW, EntityType.SPECTRAL_ARROW, TinkerTools.materialArrow.get())
+    this.tag(DISCARDABLE_COLLECTABLES).add(EntityTypes.ARROW, EntityTypes.SPECTRAL_ARROW, TinkerTools.materialArrow.get())
       .add(TagEntry.optionalTag(commonResource(DISCARDABLE_COLLECTABLES.location().getPath())));
 
     // reflecting - TODO 1.21: remove legacy tags
     this.tag(REFLECTING_BLACKLIST).add(TagEntry.optionalTag(commonResource(REFLECTING_BLACKLIST.location().getPath())));
-    this.tag(REFLECTING_PRESERVE_OWNER).add(EntityType.FISHING_BOBBER, TinkerTools.fishingHook.get())
+    this.tag(REFLECTING_PRESERVE_OWNER).add(EntityTypes.FISHING_BOBBER, TinkerTools.fishingHook.get())
       .add(TagEntry.optionalTag(commonResource(REFLECTING_PRESERVE_OWNER.location().getPath())));
   }
 

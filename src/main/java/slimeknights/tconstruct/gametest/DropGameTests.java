@@ -48,6 +48,7 @@ import slimeknights.tconstruct.world.TinkerWorld;
 
 import java.util.List;
 import java.util.function.Consumer;
+import net.minecraft.world.entity.EntityTypes;
 
 /** Gametests for block and mob drops: Tinkers heads from charged creepers and the cast chest keeping its inventory. */
 public class DropGameTests {
@@ -56,8 +57,8 @@ public class DropGameTests {
   /** Spawns a charged creeper that does not move or explode */
   private static Creeper chargedCreeper(GameTestHelper helper) {
     ServerLevel level = helper.getLevel();
-    Creeper creeper = helper.spawnWithNoFreeWill(EntityType.CREEPER, new BlockPos(1, 1, 1));
-    LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
+    Creeper creeper = helper.spawnWithNoFreeWill(EntityTypes.CREEPER, new BlockPos(1, 1, 1));
+    LightningBolt bolt = EntityTypes.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
     if (bolt == null) {
       throw new IllegalStateException("could not create a lightning bolt");
     }
@@ -78,7 +79,7 @@ public class DropGameTests {
   private static int countHuskHeads(GameTestHelper helper) {
     Item head = TinkerWorld.heads.get(TinkerHeadType.HUSK).asItem();
     int count = 0;
-    for (ItemEntity entity : helper.getEntities(EntityType.ITEM)) {
+    for (ItemEntity entity : helper.getEntities(EntityTypes.ITEM)) {
       if (entity.getItem().is(head)) {
         count += entity.getItem().getCount();
       }
@@ -90,7 +91,7 @@ public class DropGameTests {
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 100)
   public static void charged_creeper_drops_one_head(GameTestHelper helper) {
     Creeper creeper = chargedCreeper(helper);
-    Husk husk = helper.spawnWithNoFreeWill(EntityType.HUSK, new BlockPos(3, 1, 3));
+    Husk husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(3, 1, 3));
     killByCreeper(helper, husk, creeper);
     int heads = countHuskHeads(helper);
     helper.assertTrue(heads == 1, Component.literal("expected 1 husk head, got " + heads));
@@ -104,7 +105,7 @@ public class DropGameTests {
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 100)
   public static void charged_creeper_head_respects_cancelled_drops(GameTestHelper helper) {
     Creeper creeper = chargedCreeper(helper);
-    Husk husk = helper.spawnWithNoFreeWill(EntityType.HUSK, new BlockPos(3, 1, 3));
+    Husk husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(3, 1, 3));
     // lowest priority so Tinkers' listener has added the head before the cancel; other tests run in parallel, so only cancel this husk's drops
     Consumer<LivingDropsEvent> cancel = event -> {
       if (event.getEntity() == husk) {

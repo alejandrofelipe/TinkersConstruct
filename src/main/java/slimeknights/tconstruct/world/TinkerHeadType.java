@@ -8,26 +8,27 @@ import net.minecraft.world.level.block.SkullBlock.Type;
 import org.jspecify.annotations.Nullable;
 import java.util.Locale;
 import java.util.function.Supplier;
+import net.minecraft.world.entity.EntityTypes;
 
 /** Enum representing all heads provided by Tinkers */
 @RequiredArgsConstructor
 public enum TinkerHeadType implements Type, StringRepresentable {
-  BLAZE(() -> EntityType.BLAZE),
-  ENDERMAN(() -> EntityType.ENDERMAN),
-  STRAY(() -> EntityType.STRAY),
+  BLAZE(() -> EntityTypes.BLAZE),
+  ENDERMAN(() -> EntityTypes.ENDERMAN),
+  STRAY(() -> EntityTypes.STRAY),
   // zombies
-  HUSK(() -> EntityType.HUSK),
-  DROWNED(() -> EntityType.DROWNED),
+  HUSK(() -> EntityTypes.HUSK),
+  DROWNED(() -> EntityTypes.DROWNED),
   // spider
-  SPIDER(() -> EntityType.SPIDER),
-  CAVE_SPIDER(() -> EntityType.CAVE_SPIDER),
+  SPIDER(() -> EntityTypes.SPIDER),
+  CAVE_SPIDER(() -> EntityTypes.CAVE_SPIDER),
   // piglin
-  PIGLIN_BRUTE(() -> EntityType.PIGLIN_BRUTE),
-  ZOMBIFIED_PIGLIN(() -> EntityType.ZOMBIFIED_PIGLIN),
+  PIGLIN_BRUTE(() -> EntityTypes.PIGLIN_BRUTE),
+  ZOMBIFIED_PIGLIN(() -> EntityTypes.ZOMBIFIED_PIGLIN),
   // crafted
-  VENOMBONE(() -> EntityType.SKELETON),
-  BLAZING_BONE(() -> EntityType.WITHER_SKELETON),
-  NECRONIUM(() -> EntityType.WITHER_SKELETON);
+  VENOMBONE(() -> EntityTypes.SKELETON),
+  BLAZING_BONE(() -> EntityTypes.WITHER_SKELETON),
+  NECRONIUM(() -> EntityTypes.WITHER_SKELETON);
 
   private final Supplier<EntityType<?>> type;
 

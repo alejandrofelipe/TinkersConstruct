@@ -1,9 +1,9 @@
 package slimeknights.tconstruct.gametest;
 
 import net.minecraft.advancements.AdvancementHolder;
-import net.minecraft.advancements.Criterion;
-import net.minecraft.advancements.criterion.PlayerInteractTrigger;
-import net.minecraft.advancements.criterion.PlayerTrigger;
+import net.minecraft.advancements.triggers.Criterion;
+import net.minecraft.advancements.triggers.PlayerInteractTrigger;
+import net.minecraft.advancements.triggers.PlayerTrigger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
@@ -43,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import net.minecraft.world.entity.EntityTypes;
 
 /**
  * Entity predicates in shipped data (M8 plan R1 guard S3): 26.2 turns the {@code EntityPredicate} JSON into a map keyed by sub-predicate id, so data
@@ -129,8 +130,8 @@ public class EntityPredicateGameTests {
     helper.assertTrue(criterion.triggerInstance() instanceof PlayerInteractTrigger.TriggerInstance, Component.literal("expected an entity interaction criterion, found " + criterion.triggerInstance()));
     PlayerInteractTrigger.TriggerInstance interact = (PlayerInteractTrigger.TriggerInstance) criterion.triggerInstance();
     ServerLevel level = helper.getLevel();
-    Entity pig = helper.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(1, 1, 1));
-    Entity cow = helper.spawnWithNoFreeWill(EntityType.COW, new BlockPos(3, 1, 3));
+    Entity pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(1, 1, 1));
+    Entity cow = helper.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(3, 1, 3));
     ItemStack pack = new ItemStack(TinkerGadgets.piggyBackpack.get());
     Map<String, Boolean> cases = new TreeMap<>(Map.of(
       "pack on a pig", interact.matches(pack, advancementContext(level, pig)),
@@ -185,7 +186,7 @@ public class EntityPredicateGameTests {
 
   /** Damage dealt by a frog, the loot condition for the frog pools */
   private static DamageSource frogKill(GameTestHelper helper) {
-    Entity frog = EntityType.FROG.create(helper.getLevel(), EntitySpawnReason.TRIGGERED);
+    Entity frog = EntityTypes.FROG.create(helper.getLevel(), EntitySpawnReason.TRIGGERED);
     helper.assertTrue(frog != null, Component.literal("could not create a frog"));
     return helper.getLevel().damageSources().mobAttack((net.minecraft.world.entity.LivingEntity) frog);
   }

@@ -49,6 +49,7 @@ import slimeknights.tconstruct.shared.TinkerFood;
 import slimeknights.tconstruct.world.block.FoliageType;
 
 import java.util.function.Function;
+import net.minecraft.world.entity.EntityTypes;
 
 /**
  * Contains any special tools unrelated to the base tools.
@@ -152,7 +153,7 @@ public final class TinkerGadgets extends TinkerModule {
   @SubscribeEvent
   void registerCapabilities(RegisterCapabilitiesEvent event) {
     // piggyback handler for carrying passengers; the provider returns a handler only for players
-    event.registerEntity(PiggybackCapability.PIGGYBACK, EntityType.PLAYER, PiggybackCapability::provider);
+    event.registerEntity(PiggybackCapability.PIGGYBACK, EntityTypes.PLAYER, PiggybackCapability::provider);
   }
 
   @SubscribeEvent

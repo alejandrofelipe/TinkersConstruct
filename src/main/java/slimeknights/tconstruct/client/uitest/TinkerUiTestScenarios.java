@@ -263,6 +263,8 @@ import static slimeknights.mantle.client.uitest.UiTestTags.JEI;
 import static slimeknights.mantle.client.uitest.UiTestTags.RENDER;
 import static slimeknights.mantle.client.uitest.UiTestTags.SMOKE;
 import static slimeknights.mantle.client.uitest.UiTestTags.WORLD;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.DyeColor;
 
 /** Registers TConstruct's automated GUI screenshot scenarios (active only with -Dmantle.uitest=true). */
 // NeoForge 21.8 removed EventBusSubscriber.bus(): the bus is inferred per event, FMLClientSetupEvent is a mod-bus event
@@ -681,7 +683,7 @@ public class TinkerUiTestScenarios {
       check(runtime, TConstructJEIConstants.MODIFIER_WORKTABLE, worktable, 30, 30, List.of());
 
       // ingredient renderers: the tooltip overload JEI 27 calls (builder + tooltip context) must reach each renderer's lines
-      checkIngredient(new EntityIngredientRenderer(16), new EntityIngredient.EntityInput(EntityType.PIG), List.of(EntityType.PIG.getDescription()));
+      checkIngredient(new EntityIngredientRenderer(16), new EntityIngredient.EntityInput(EntityTypes.PIG), List.of(EntityTypes.PIG.getDescription()));
       Pattern pattern = new Pattern(TConstruct.getResource("pick_head"));
       checkIngredient(PatternIngredientRenderer.INSTANCE, pattern, List.of(pattern.getDisplayName()));
       checkIngredient(SlotIngredientRenderer.INGREDIENT, new SlotCount(SlotType.UPGRADE, 1), List.of(Component.translatable(jeiKey("modifier_slot.ingredient"), SlotType.UPGRADE.getDisplayName())));
@@ -2291,7 +2293,7 @@ public class TinkerUiTestScenarios {
         // red wall behind, two blocks back
         for (int x = -2; x <= 10; x++) {
           for (int y = 0; y <= 4; y++) {
-            level.setBlockAndUpdate(origin.offset(x, y, 2), Blocks.RED_CONCRETE.defaultBlockState());
+            level.setBlockAndUpdate(origin.offset(x, y, 2), Blocks.CONCRETE.pick(DyeColor.RED).defaultBlockState());
           }
         }
         // bottom row: tanks with the translucent fluids
@@ -2872,7 +2874,7 @@ public class TinkerUiTestScenarios {
       ctx.runOnServer(() -> {
         ServerLevel level = ctx.serverLevel();
         BlockState air = Blocks.AIR.defaultBlockState();
-        BlockState black = Blocks.BLACK_CONCRETE.defaultBlockState();
+        BlockState black = Blocks.CONCRETE.pick(DyeColor.BLACK).defaultBlockState();
         for (BlockPos block : BlockPos.betweenClosed(pos.offset(-3, -1, -2), pos.offset(3, 4, 1))) {
           int dz = block.getZ() - pos.getZ();
           level.setBlockAndUpdate(block, dz == -2 || block.getY() < pos.getY() ? black : air);
@@ -3015,7 +3017,7 @@ public class TinkerUiTestScenarios {
       ctx.runOnServer(() -> {
         ServerLevel level = ctx.serverLevel();
         BlockState air = Blocks.AIR.defaultBlockState();
-        BlockState concrete = Blocks.WHITE_CONCRETE.defaultBlockState();
+        BlockState concrete = Blocks.CONCRETE.pick(DyeColor.WHITE).defaultBlockState();
         // the saved world persists across runs: clear the site, then the floor and the back wall
         for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-3, 0, -1), origin.offset(15, 7, 9))) {
           level.setBlockAndUpdate(pos, air);

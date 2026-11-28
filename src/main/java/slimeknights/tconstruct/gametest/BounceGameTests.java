@@ -27,6 +27,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import net.minecraft.world.entity.EntityTypes;
 
 /**
  * Bounce physics reference (M8 plan R1 guard S5): 26.2 removes {@code Block#updateEntityMovementAfterFallOn}, where Tinkers' congealed slime and
@@ -185,7 +186,7 @@ public class BounceGameTests {
   /** A mob without AI goals falls onto each pad */
   @TinkerGameTest(template = "gametest/empty_9x9x9", timeoutTicks = 200)
   public static void slime_bounce_heights_mob(GameTestHelper helper) {
-    dropOnPads(helper, "mob", pos -> helper.spawnWithNoFreeWill(EntityType.COW, pos), false);
+    dropOnPads(helper, "mob", pos -> helper.spawnWithNoFreeWill(EntityTypes.COW, pos), false);
   }
 
 
@@ -219,7 +220,7 @@ public class BounceGameTests {
       BlockPos column = PADS.get(i);
       BlockPos ceiling = column.atY(8);
       helper.setBlock(ceiling, ceilings.get(name));
-      Cow cow = helper.spawnWithNoFreeWill(EntityType.COW, new Vec3(column.getX() + 0.5, 1, column.getZ() + 0.5));
+      Cow cow = helper.spawnWithNoFreeWill(EntityTypes.COW, new Vec3(column.getX() + 0.5, 1, column.getZ() + 0.5));
       cow.addEffect(new MobEffectInstance(antigravity, 400, 0, false, false));
       hits.add(new CeilingHit(name, cow, helper.absolutePos(ceiling).getY()));
     }

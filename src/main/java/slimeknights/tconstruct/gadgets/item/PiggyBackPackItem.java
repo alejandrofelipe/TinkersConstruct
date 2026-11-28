@@ -1,6 +1,6 @@
 package slimeknights.tconstruct.gadgets.item;
 
-import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -214,7 +214,7 @@ public class PiggyBackPackItem extends TooltipItem {
         }
 
         @Override
-        public boolean renderGuiIcon(MobEffectInstance effect, Gui gui, GuiGraphicsExtractor graphics, int x, int y, float z, float alpha) {
+        public boolean renderGuiIcon(MobEffectInstance effect, Hud gui, GuiGraphicsExtractor graphics, int x, int y, float z, float alpha) {
           renderIcon(effect, graphics, x + 3, y + 3);
           return true;
         }

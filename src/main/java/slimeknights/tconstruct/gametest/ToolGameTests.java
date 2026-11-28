@@ -80,6 +80,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import net.minecraft.world.entity.EntityTypes;
 
 /** Gametests for the tool crafting subsystem: assembling parts into a working tool at a tinker station. */
 public class ToolGameTests {
@@ -588,7 +589,7 @@ public class ToolGameTests {
    */
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 20)
   public static void chestplate_entity_interaction_uses_click_location(GameTestHelper helper) {
-    ArmorStand stand = helper.spawn(EntityType.ARMOR_STAND, new BlockPos(2, 1, 2));
+    ArmorStand stand = helper.spawn(EntityTypes.ARMOR_STAND, new BlockPos(2, 1, 2));
     stand.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
     stand.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
     Player player = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -646,7 +647,7 @@ public class ToolGameTests {
    */
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 20)
   public static void armor_stand_slot_interaction_uses_click_location(GameTestHelper helper) {
-    ArmorStand stand = helper.spawn(EntityType.ARMOR_STAND, new BlockPos(2, 1, 2));
+    ArmorStand stand = helper.spawn(EntityTypes.ARMOR_STAND, new BlockPos(2, 1, 2));
     stand.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
     stand.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
     Player player = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -672,7 +673,7 @@ public class ToolGameTests {
    */
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 20)
   public static void entity_interact_fluid_effect_clicks_the_target(GameTestHelper helper) {
-    ArmorStand stand = helper.spawn(EntityType.ARMOR_STAND, new BlockPos(2, 1, 2));
+    ArmorStand stand = helper.spawn(EntityTypes.ARMOR_STAND, new BlockPos(2, 1, 2));
     stand.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
     stand.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
     Player player = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -692,13 +693,13 @@ public class ToolGameTests {
   /**
    * M8 plan R1 guard S10: clicking a mob with the piggyback pack reaches {@code PiggyBackPackItem#interactLivingEntity} through the entity interaction
    * (a pig clicked with any other item passes). Pins the CURRENT behaviour, a known issue since 1.21.4: the pickup is always refused, as
-   * {@code Entity#startRiding} refuses a vehicle whose type does not save ({@code EntityType.PLAYER} is {@code noSave()}), so the pack consumes the
+   * {@code Entity#startRiding} refuses a vehicle whose type does not save ({@code EntityTypes.PLAYER} is {@code noSave()}), so the pack consumes the
    * click and nothing changes (pig not riding, both packs still in hand, chest slot empty). A fix must flip these assertions deliberately: the pig
    * rides the player and exactly one pack moves from the hand to the chest slot.
    */
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 20)
   public static void piggybackpack_picks_up_the_clicked_mob(GameTestHelper helper) {
-    Pig pig = helper.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(2, 1, 2));
+    Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(2, 1, 2));
     Player player = helper.makeMockPlayer(GameType.SURVIVAL);
     player.setPos(pig.position().add(-1.5, 0, 0));
     player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(TinkerGadgets.piggyBackpack.get(), 2));

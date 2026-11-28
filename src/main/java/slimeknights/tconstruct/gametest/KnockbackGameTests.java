@@ -41,6 +41,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import net.minecraft.world.entity.EntityTypes;
 
 /**
  * Knockback reference (M8 plan R1 guard S8): 26.2 gives {@code LivingEntity#knockback} a damage source, a damage amount and an effect flag, and widens
@@ -71,7 +72,7 @@ public class KnockbackGameTests {
 
   /** A cow without AI goals at the relative position */
   private static Cow cow(GameTestHelper helper, double x, double z) {
-    return helper.spawnWithNoFreeWill(EntityType.COW, new Vec3(x, 1, z));
+    return helper.spawnWithNoFreeWill(EntityTypes.COW, new Vec3(x, 1, z));
   }
 
   /** A mock player on the ground at the relative position facing south (+z), towards the targets */
@@ -189,9 +190,9 @@ public class KnockbackGameTests {
   @TinkerGameTest(template = "gametest/empty_9x9x9", timeoutTicks = 100)
   public static void knockback_reference_counter(GameTestHelper helper) {
     floor(helper);
-    Husk defender = helper.spawnWithNoFreeWill(EntityType.HUSK, new Vec3(4.5, 1, 5.5));
+    Husk defender = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new Vec3(4.5, 1, 5.5));
     defender.setItemSlot(EquipmentSlot.CHEST, tool(TinkerTools.travelersGear.get(ArmorType.CHESTPLATE), ModifierIds.springy, 7).createStack());
-    Husk attacker = helper.spawnWithNoFreeWill(EntityType.HUSK, new Vec3(4.5, 1, 4));
+    Husk attacker = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new Vec3(4.5, 1, 4));
     attacker.setYRot(0);
     attacker.setYHeadRot(0);
     attacker.setYBodyRot(0);

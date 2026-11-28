@@ -36,6 +36,7 @@ import slimeknights.tconstruct.world.data.VillagerTradeProvider;
 import slimeknights.tconstruct.world.logic.AncientToolTradeFunction;
 
 import java.util.Optional;
+import net.minecraft.world.entity.EntityTypes;
 
 /**
  * Gametests for the wandering trader ancient tool trade. 26.1 made trades datapack entries: {@code tconstruct:ancient_tool_1} to {@code _6} are
@@ -140,7 +141,7 @@ public class TradeGameTests {
 
   /** Same context as {@code AbstractVillager#addOffersFromTradeSet}, for a wandering trader in the test */
   private static LootContext tradeContext(GameTestHelper helper) {
-    WanderingTrader trader = helper.spawnWithNoFreeWill(EntityType.WANDERING_TRADER, new BlockPos(2, 1, 2));
+    WanderingTrader trader = helper.spawnWithNoFreeWill(EntityTypes.WANDERING_TRADER, new BlockPos(2, 1, 2));
     return new LootContext.Builder(
       new LootParams.Builder(helper.getLevel())
         .withParameter(LootContextParams.ORIGIN, trader.position())

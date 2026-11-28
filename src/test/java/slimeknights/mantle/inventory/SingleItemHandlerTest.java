@@ -19,13 +19,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import net.minecraft.world.level.block.entity.BlockEntityTypes;
 
 /** Mantle's native {@link SingleItemHandler} (M5 6b(ii)): legacy saved data shape, side effects only on commit, capacity and validity */
 class SingleItemHandlerTest extends BaseMcTest {
   /** Block entity without a level */
   private static class TestBlockEntity extends MantleBlockEntity {
     TestBlockEntity() {
-      super(BlockEntityType.CHEST, BlockPos.ZERO, Blocks.CHEST.defaultBlockState());
+      super(BlockEntityTypes.CHEST, BlockPos.ZERO, Blocks.CHEST.defaultBlockState());
     }
 
     @Override

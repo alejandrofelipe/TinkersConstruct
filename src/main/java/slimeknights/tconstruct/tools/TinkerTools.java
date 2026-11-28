@@ -3,7 +3,7 @@ package slimeknights.tconstruct.tools;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.world.item.equipment.ArmorType;
 
-import net.minecraft.advancements.criterion.ItemPredicate;
+import net.minecraft.advancements.predicates.ItemPredicate;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
@@ -168,6 +168,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import static slimeknights.tconstruct.TConstruct.getResource;
+import net.minecraft.world.entity.EntityTypes;
 
 /**
  * Contains all complete tool items
@@ -318,7 +319,7 @@ public final class TinkerTools extends TinkerModule {
             blocksAttacks.disable(serverLevel, player, ModifierUtil.SHIELD_DISABLE_SECONDS, shield);
           }
         }
-      }, EntityType.PLAYER);
+      }, EntityTypes.PLAYER);
     });
     ModifierHooks.init();
     ToolHooks.init();

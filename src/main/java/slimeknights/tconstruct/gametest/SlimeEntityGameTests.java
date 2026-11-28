@@ -12,7 +12,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.SpawnPlacements;
-import net.minecraft.world.entity.monster.Slime;
+import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
+import net.minecraft.world.entity.EntityTypes;
 
 /**
  * Tinkers slimes (M8 plan R1 guard S9): 26.2 moves {@code Slime} into a new {@code AbstractCubeMob} base that owns size, split and contact damage,
@@ -203,7 +204,7 @@ public class SlimeEntityGameTests {
     Map<String, Boolean> cases = new java.util.LinkedHashMap<>();
     cases.put("sky_slime on " + first(TinkerTags.Blocks.SKY_SLIME_SPAWN), canSpawn(helper, TinkerWorld.skySlimeEntity.get(), floor, first(TinkerTags.Blocks.SKY_SLIME_SPAWN), EntitySpawnReason.NATURAL));
     cases.put("ender_slime on " + first(TinkerTags.Blocks.ENDER_SLIME_SPAWN), canSpawn(helper, TinkerWorld.enderSlimeEntity.get(), floor, first(TinkerTags.Blocks.ENDER_SLIME_SPAWN), EntitySpawnReason.NATURAL));
-    cases.put("slime on " + first(TinkerTags.Blocks.EARTH_SLIME_SPAWN), canSpawn(helper, EntityType.SLIME, floor, first(TinkerTags.Blocks.EARTH_SLIME_SPAWN), EntitySpawnReason.NATURAL));
+    cases.put("slime on " + first(TinkerTags.Blocks.EARTH_SLIME_SPAWN), canSpawn(helper, EntityTypes.SLIME, floor, first(TinkerTags.Blocks.EARTH_SLIME_SPAWN), EntitySpawnReason.NATURAL));
     cases.put("sky_slime spawner on stone", canSpawn(helper, TinkerWorld.skySlimeEntity.get(), floor, Blocks.STONE, EntitySpawnReason.SPAWNER));
     cases.put("terracube spawner on stone", canSpawn(helper, TinkerWorld.terracubeEntity.get(), floor, Blocks.STONE, EntitySpawnReason.SPAWNER));
     helper.setBlock(floor.above(), Blocks.WATER);

@@ -15,6 +15,7 @@ import slimeknights.tconstruct.library.fluid.FluidAction;
 import slimeknights.tconstruct.library.modifiers.fluid.FluidEffectContext;
 import slimeknights.tconstruct.library.modifiers.fluid.FluidEffectManager;
 import slimeknights.tconstruct.library.modifiers.fluid.FluidEffects;
+import net.minecraft.world.entity.EntityTypes;
 
 /**
  * Gametests for the fluid effect API's simulate/execute flag (M5 phase 6b(iv): Tinkers' {@link FluidAction} replaced NeoForge's
@@ -57,7 +58,7 @@ public class FluidEffectGameTests {
   public static void fluid_effect_entity_simulate_changes_nothing(GameTestHelper helper) {
     FluidEffects effects = lavaEffects(helper);
     helper.setBlock(new BlockPos(2, 0, 2), Blocks.STONE);
-    Pig pig = helper.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(2, 1, 2));
+    Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(2, 1, 2));
     float health = pig.getHealth();
     int fireTicks = pig.getRemainingFireTicks();
 

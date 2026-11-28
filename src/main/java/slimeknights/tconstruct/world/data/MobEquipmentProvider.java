@@ -15,6 +15,7 @@ import slimeknights.tconstruct.library.materials.RandomMaterial;
 import slimeknights.tconstruct.tools.TinkerTools;
 
 import java.util.List;
+import net.minecraft.world.entity.EntityTypes;
 
 /** Provider for custom mob equipment */
 public class MobEquipmentProvider extends AbstractMobEquipmentProvider {
@@ -35,25 +36,25 @@ public class MobEquipmentProvider extends AbstractMobEquipmentProvider {
       .tool(TinkerTools.battlesign)
       .material(random, random);
     // want different fluid lists for wither skeletons vs drowned
-    equip(EntityType.DROWNED)
+    equip(EntityTypes.DROWNED)
       .slot(EquipmentSlot.MAINHAND)
       // only replace empty hand
       .match(ItemPredicate.set(Items.AIR))
       .tool(TinkerTools.swasher)
       .fluid(TinkerTags.Fluids.DROWNED_SWASHER)
       .material(random, random, random);
-    equip(EntityType.WITHER_SKELETON)
+    equip(EntityTypes.WITHER_SKELETON)
       .slot(EquipmentSlot.MAINHAND)
       .tool(TinkerTools.swasher)
       .fluid(TinkerTags.Fluids.WITHER_SKELETON_SWASHER)
       .material(random, random, random);
     // zombies spawn with melting pans
-    equip("melting_pan", List.of(EntityType.ZOMBIE, EntityType.ZOMBIE_VILLAGER, EntityType.HUSK))
+    equip("melting_pan", List.of(EntityTypes.ZOMBIE, EntityTypes.ZOMBIE_VILLAGER, EntityTypes.HUSK))
       .slot(EquipmentSlot.OFFHAND)
       .tool(TinkerTools.meltingPan)
       .material(random, random);
     // evil villagers spawn with war picks
-    equip("war_pick", List.of(EntityType.ZOMBIE_VILLAGER, EntityType.VINDICATOR))
+    equip("war_pick", List.of(EntityTypes.ZOMBIE_VILLAGER, EntityTypes.VINDICATOR))
       .slot(EquipmentSlot.MAINHAND)
       .tool(TinkerTools.warPick)
       .material(random, random, random);
