@@ -302,6 +302,7 @@ public class TinkerUiTestScenarios {
     register.accept(new StationCollapsedScenario());
     register.accept(new StationCollapsedOverlayScenario());
     register.accept(new ExtraHeartsScenario());
+    register.accept(new ExtraHeartsCreativeScenario());
     register.accept(new DynamicBlockModelsScenario());
     register.accept(new HeadItemsScenario());
     register.accept(new DynamicItemIconsScenario());
@@ -2940,6 +2941,45 @@ public class TinkerUiTestScenarios {
     public void cleanup(UiTestContext ctx) {
       ctx.clearInventory();
       ctx.sendCommand("gamemode creative");
+    }
+  }
+
+  /**
+   * Pins a known issue (since our 1.21.1 port, Mantle {@code 7548e78e}): Mantle's extra hearts draw in creative mode, where vanilla draws no health
+   * row (upstream checked {@code shouldDrawSurvivalElements}). Same rig as {@code extra_hearts}, in creative and without armor: asserts the hearts DO
+   * draw, so a fix has to flip this scenario deliberately.
+   */
+  private static class ExtraHeartsCreativeScenario extends ExtraHeartsScenario {
+    @Override
+    public Identifier id() {
+      return TConstruct.getResource("extra_hearts_creative");
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      prepareRig(ctx);
+      ctx.sendCommand("gamemode creative");
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      if (Objects.requireNonNull(ctx.mc().gameMode).canHurtPlayer()) {
+        throw new IllegalStateException("extra_hearts_creative: the player is not in creative (" + ctx.mc().gameMode.getPlayerMode() + ")");
+      }
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+      int left = guiWidth / 2 - 91;
+      try (NativeImage image = ctx.captureFrame()) {
+        float[] hearts = guiRegion(left, guiHeight - 39, left + 80, guiHeight - 30, guiWidth, guiHeight);
+        int orange = countFrameRegion(image, hearts, "extra_hearts_creative: orange hearts in the health row (known issue)", hued(10, 45, 0.5f, 150));
+        if (orange < 150) {
+          throw new IllegalStateException("extra_hearts_creative: only " + orange + " orange heart pixels in creative. Known issue since the 1.21.1 port: "
+                                          + "Mantle draws its hearts in creative; if they are gone, the bug was fixed: flip this scenario to assert no hearts");
+        }
+      }
     }
   }
 

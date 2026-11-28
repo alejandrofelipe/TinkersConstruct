@@ -103,11 +103,20 @@ Integration points noticed without a dedicated guard (not implemented here):
 - **Advancements and criteria** — every advancement loads (`datapack_advancements_complete`, M7), the tank fluid criterion
   and the six `world/*` entity predicate criteria match (M8 0.5c), but the item-only criteria of the other advancements have
   no trigger test.
-- **Known issues found by the M8 0.5c guards (26.1.2, not fixed: guards only)** — the piggyback pack never picks up a mob
-  (`Entity#startRiding` refuses a vehicle whose type does not save, and `EntityType.PLAYER` is `noSave()`); Tinkers slimes are
-  sized `2.04 × size` (vanilla slime `0.52 × size`, the 1.21 scale change was not followed); the antigravity ceiling hit never
-  rebounds off slime (the effect sets the upwards speed, the bounce hooks only reverse a downwards one); Mantle's extra hearts
-  draw in creative mode, where vanilla draws no health row.
+- **Known issues found by the M8 0.5c guards (26.1.2, not fixed: guards only).** Each one is pinned by a test that asserts the
+  current (buggy) behaviour with a "known issue" message, so a fix has to flip the test deliberately:
+  - **Piggyback pack never picks up a mob** (since 1.21.4): `Entity#startRiding` refuses a vehicle whose type does not save,
+    and `EntityType.PLAYER` is `noSave()`. Pinned by `ToolGameTests#piggybackpack_picks_up_the_clicked_mob` (asserts the
+    refused branch: the pig rides nothing, both packs stay in hand, chest slot empty).
+  - **Tinkers slimes are 4× too wide** (since the 1.21.1 port): registered `sized(2.04F, 2.04F)` and scaled by the size again,
+    so `2.04 × size` (vanilla slime `0.52 × size`). Pinned by `SlimeEntityGameTests#tinker_slimes_size` (`KNOWN_WIDTH`:
+    absolute widths 2.04 / 8.16 of a size 1 / size 4 slime per Tinkers type).
+  - **Antigravity ceiling hit never rebounds** (upstream behaviour): the effect sets the upwards speed, the bounce hooks only
+    reverse a downwards one. Pinned by `BounceGameTests#antigravity_ceiling_bounce` (`CEILING_REFERENCE`: rebound 0 on every
+    ceiling, damage only on stone).
+  - **Mantle's extra hearts draw in creative mode** (since our 1.21.1 port, Mantle `7548e78e`; upstream checked
+    `shouldDrawSurvivalElements`), where vanilla draws no health row. Pinned by uitest `extra_hearts_creative` (same rig as
+    `extra_hearts`, in creative: asserts the orange hearts do draw).
 - **Fluid models** — only the client log names a fluid without a `FluidModel` (`tconstruct:potion` is a known issue); no
   test fails on a new one.
 - **Compat runtime linkage** — Crafting Tweaks/Balm/kuma were link-checked by a scratchpad tool in M7 Phase 5 (not in the
