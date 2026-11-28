@@ -1,5 +1,7 @@
 package slimeknights.mantle.data;
 
+import com.mojang.serialization.Lifecycle;
+import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.tags.TagAppender;
@@ -86,6 +88,20 @@ class IntrinsicTagAppenderTest extends BaseMcTest {
     TagBuilder builder = TagBuilder.create();
     IntrinsicTagAppender.of(TagAppender.forBuilder(builder), BuiltInRegistries.FLUID).add(Fluids.WATER, Fluids.FLOWING_WATER).addOptional(Fluids.LAVA);
     assertThat(entries(builder)).containsExactly("minecraft:water", "minecraft:flowing_water", "minecraft:lava?");
+  }
+
+  @Test
+  void registry_unregisteredObjectThrows() {
+    // an empty registry: an intrusive-holder type like Fluid can't be constructed once the built-in registries are frozen
+    Registry<String> registry = new MappedRegistry<>(REGISTRY, Lifecycle.stable());
+    TagBuilder builder = TagBuilder.create();
+    IntrinsicTagAppender<String> appender = IntrinsicTagAppender.of(TagAppender.forBuilder(builder), registry);
+    assertThatThrownBy(() -> appender.add("nope"))
+      .isInstanceOf(IllegalArgumentException.class)
+      .hasMessageContaining("nope")
+      .hasMessageContaining("test:words");
+    assertThatThrownBy(() -> appender.addOptional("nope")).isInstanceOf(IllegalArgumentException.class);
+    assertThat(builder.build()).isEmpty();
   }
 
   @Test
