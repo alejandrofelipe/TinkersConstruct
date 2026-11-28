@@ -59,17 +59,42 @@ public class BounceGameTests {
   }
 
   /**
-   * Rebound apex above the pad top measured on 26.1.2 (M8 Phase 0.5c), by entity kind and pad. Congealed slime returns all of the speed of a living
-   * entity (0.8 for an item), slimesteel 0.75 (0.6), the vanilla slime block 1.0 (0.8).
+   * Rebound apex above the pad top on 26.2, by entity kind and pad. Congealed slime returns all of the speed of a living entity (0.8 for an item),
+   * slimesteel 0.75 (0.6), the vanilla slime block 1.0 (0.8).
+   * <p>
+   * Re-based in M8 Phase 4 (D-BOUNCE): 26.2's {@code Entity} bounce adds gravity compensation and air drag, which moved every block by the same
+   * factor, the vanilla slime block included (26.1.2 reference: living 4.052 / slimesteel 2.279; items congealed 2.299 / slimesteel 1.024 / slime
+   * block 1.934). The Tinkers parity intent is kept by {@link #RATIO}, measured against the vanilla slime block in the same run.
    */
   private static final Map<String, Double> APEX = Map.ofEntries(
-    Map.entry("player/congealed_earth", 4.052), Map.entry("player/congealed_sky", 4.052), Map.entry("player/congealed_ichor", 4.052),
-    Map.entry("player/congealed_ender", 4.052), Map.entry("player/slimesteel", 2.279), Map.entry("player/slime_block", 4.052),
-    Map.entry("mob/congealed_earth", 4.052), Map.entry("mob/congealed_sky", 4.052), Map.entry("mob/congealed_ichor", 4.052),
-    Map.entry("mob/congealed_ender", 4.052), Map.entry("mob/slimesteel", 2.279), Map.entry("mob/slime_block", 4.052),
+    Map.entry("player/congealed_earth", 4.242), Map.entry("player/congealed_sky", 4.242), Map.entry("player/congealed_ichor", 4.242),
+    Map.entry("player/congealed_ender", 4.242), Map.entry("player/slimesteel", 2.387), Map.entry("player/slime_block", 4.242),
+    Map.entry("mob/congealed_earth", 4.242), Map.entry("mob/congealed_sky", 4.242), Map.entry("mob/congealed_ichor", 4.242),
+    Map.entry("mob/congealed_ender", 4.242), Map.entry("mob/slimesteel", 2.387), Map.entry("mob/slime_block", 4.242),
     // items: congealed slime also lifts them off the ground (no friction tick), so they rise higher than from the vanilla slime block
-    Map.entry("item/congealed_earth", 2.299), Map.entry("item/congealed_sky", 2.299), Map.entry("item/congealed_ichor", 2.299),
-    Map.entry("item/congealed_ender", 2.299), Map.entry("item/slimesteel", 1.024), Map.entry("item/slime_block", 1.934));
+    Map.entry("item/congealed_earth", 2.460), Map.entry("item/congealed_sky", 2.460), Map.entry("item/congealed_ichor", 2.460),
+    Map.entry("item/congealed_ender", 2.460), Map.entry("item/slimesteel", 1.108), Map.entry("item/slime_block", 2.089));
+
+  /**
+   * Rebound apex relative to the vanilla slime block of the same kind and run, by kind and pad family. These held on 26.1.2 and 26.2 alike (living:
+   * congealed 1.0 / slimesteel 0.562 and 0.563; items: congealed 1.189 and 1.178, slimesteel 0.529 and 0.530), so they survive vanilla physics changes
+   * that move every block in proportion.
+   */
+  private static final Map<String, Double> RATIO = Map.of(
+    "player/congealed", 1.0, "player/slimesteel", 0.563,
+    "mob/congealed", 1.0, "mob/slimesteel", 0.563,
+    "item/congealed", 1.18, "item/slimesteel", 0.53);
+  /** Allowed difference to the reference ratio */
+  private static final double RATIO_TOLERANCE = 0.03;
+
+  /** Key into {@link #RATIO} for a drop key, or null for the slime block itself */
+  private static String ratioKey(String key) {
+    if (key.endsWith("/slime_block")) {
+      return null;
+    }
+    int congealed = key.indexOf("/congealed_");
+    return congealed >= 0 ? key.substring(0, congealed) + "/congealed" : key;
+  }
 
   /** One falling entity and its rebound bookkeeping */
   private static final class Drop {
@@ -153,10 +178,24 @@ public class BounceGameTests {
         problems.add(String.format(Locale.ROOT, "%s, expected %.3f", drop, expected));
       }
     }
+    // parity with the vanilla slime block, independent of the absolute physics
+    Drop slimeBlock = drops.stream().filter(drop -> drop.key.endsWith("/slime_block")).findFirst().orElseThrow();
+    for (Drop drop : drops) {
+      String ratioKey = ratioKey(drop.key);
+      if (ratioKey != null) {
+        Double expected = RATIO.get(ratioKey);
+        double ratio = drop.apex / slimeBlock.apex;
+        if (expected == null) {
+          problems.add(drop + " has no reference ratio");
+        } else if (Math.abs(expected - ratio) > RATIO_TOLERANCE) {
+          problems.add(String.format(Locale.ROOT, "%s is %.3f x %s, expected ratio %.3f", drop, ratio, slimeBlock, expected));
+        }
+      }
+    }
     if (problems.isEmpty()) {
       helper.succeed();
     } else {
-      helper.fail(Component.literal("rebound apex differs from the 26.1.2 reference: " + String.join("; ", problems)));
+      helper.fail(Component.literal("rebound apex differs from the reference: " + String.join("; ", problems)));
     }
   }
 
