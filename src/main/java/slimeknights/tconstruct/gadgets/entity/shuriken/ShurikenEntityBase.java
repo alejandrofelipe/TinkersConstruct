@@ -1,5 +1,6 @@
 package slimeknights.tconstruct.gadgets.entity.shuriken;
 
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -68,11 +69,12 @@ public abstract class ShurikenEntityBase extends ThrowableItemProjectile impleme
   @Override
   protected void onHitEntity(EntityHitResult result) {
     Entity entity = result.getEntity();
-    entity.hurtOrSimulate(damageSources().thrown(this, this.getOwner()), this.getDamage());
+    DamageSource source = damageSources().thrown(this, this.getOwner());
+    entity.hurtOrSimulate(source, this.getDamage());
 
     if (!level().isClientSide() && entity instanceof LivingEntity) {
       Vec3 motion = this.getDeltaMovement().normalize();
-      ((LivingEntity) entity).knockback(this.getKnockback(), -motion.x, -motion.z);
+      ((LivingEntity) entity).knockback(this.getKnockback(), -motion.x, -motion.z, source, this.getDamage());
     }
   }
 

@@ -25,7 +25,6 @@ import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteractSpecific;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock.Action;
 import net.neoforged.bus.api.EventPriority;
@@ -101,53 +100,10 @@ public class InteractionHandler {
   }
 
   /**
-   * Exact click location of the last {@link EntityInteractSpecific} on this thread (client and server thread run separately). Holds entity ids,
-   * not the entities, so a leftover never keeps a player, target or level alive.
-   */
-  private record ClickLocation(int player, int target, InteractionHand hand, Vec3 location) {}
-  private static final ThreadLocal<ClickLocation> LAST_CLICK = new ThreadLocal<>();
-
-  /**
-   * Remembers the exact click location. NeoForge fires {@link EntityInteractSpecific} (with the location relative to the target)
-   * right before {@link EntityInteract} for the same click on both sides. Nothing is kept when the plain event will not follow: the specific event
-   * is canceled (then the plain one does not fire) or the player is a spectator ({@code Player#interactOn} returns before the plain event).
-   */
-  @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
-  static void captureClickLocation(EntityInteractSpecific event) {
-    if (event.isCanceled() || event.getEntity().isSpectator()) {
-      LAST_CLICK.remove();
-    } else {
-      LAST_CLICK.set(new ClickLocation(event.getEntity().getId(), event.getTarget().getId(), event.getHand(), event.getLocalPos()));
-    }
-  }
-
-  /** Checks if a click location is captured on this thread (gametests: an interaction that reaches the plain event clears it) */
-  public static boolean hasCapturedClickLocation() {
-    return LAST_CLICK.get() != null;
-  }
-
-  /** Gets the click location captured for this interaction, relative to the target position */
-  private static Vec3 clickLocation(@Nullable ClickLocation click, Player player, Entity target, InteractionHand hand) {
-    if (click != null && click.player == player.getId() && click.target == target.getId() && click.hand == hand) {
-      return click.location;
-    }
-    // Player#interactOn called without the specific event (e.g. by another mod): recompute it from the player's view
-    Vec3 eye = player.getEyePosition();
-    Vec3 reach = eye.add(player.getViewVector(1.0f).scale(player.entityInteractionRange() + target.getBbWidth()));
-    return target.getBoundingBox().clip(eye, reach).orElse(target.position()).subtract(target.position());
-  }
-
-  /**
    * Implements {@link EntityInteractionModifierHook#afterEntityUse(IToolStackView, ModifierEntry, Player, LivingEntity, InteractionHand, InteractionSource)} for chestplates.
-   * Receives canceled events too, only to clear the captured click location for every interaction.
    */
-  @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+  @SubscribeEvent(priority = EventPriority.LOWEST)
   static void afterEntityInteract(EntityInteract event) {
-    ClickLocation click = LAST_CLICK.get();
-    LAST_CLICK.remove();
-    if (event.isCanceled()) {
-      return;
-    }
     Player player = event.getEntity();
     if (event.getItemStack().isEmpty() && !player.isSpectator()) {
       ItemStack chestplate = player.getItemBySlot(EquipmentSlot.CHEST);
@@ -160,9 +116,9 @@ public class InteractionHandler {
         InteractionHand hand = event.getHand();
 
         // initial entity interaction
-        // 26.1: Entity#interactAt merged into interact(player, hand, location), which now runs after this event; this event has
-        // no hit location, but EntityInteractSpecific fired just before it for the same click with the exact one
-        InteractionResult result = target.interact(player, hand, clickLocation(click, player, target, hand));
+        // 26.1: Entity#interactAt merged into interact(player, hand, location), which runs after this event. 26.2: NeoForge dropped
+        // EntityInteractSpecific; this event carries the click location (relative to the target) that interact receives
+        InteractionResult result = target.interact(player, hand, event.getLocation());
         if (result.consumesAction()) {
           event.setCancellationResult(result);
           return;

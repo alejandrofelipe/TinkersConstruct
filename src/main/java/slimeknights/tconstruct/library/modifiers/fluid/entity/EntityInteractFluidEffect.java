@@ -10,7 +10,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.fluids.FluidStack;
 import slimeknights.mantle.data.loadable.record.SingletonLoader;
 import slimeknights.tconstruct.library.fluid.FluidAction;
@@ -50,14 +49,9 @@ public enum EntityInteractFluidEffect implements FluidEffect<FluidEffectContext.
         // unfortunately, our projectiles always are considered hitting the entity's position making this 0
         Vec3 hit = context.getLocation().subtract(target.position());
 
-        // check if forge wants to override
-        InteractionResult result = CommonHooks.onInteractEntityAt(player, target, hit, hand);
-        // skipped: never spectator mode if we made it this far
-        if (result == null) {
-          // no forge override, so find first success from vanilla hooks
-          // 26.1: Entity#interactAt merged into Entity#interact(player, hand, location), which interactOn calls
-          result = player.interactOn(context.getTarget(), hand, hit);
-        }
+        // 26.1: Entity#interactAt merged into Entity#interact(player, hand, location), which interactOn calls. 26.2: NeoForge dropped
+        // CommonHooks#onInteractEntityAt; interactOn fires the (location carrying) EntityInteract event itself
+        InteractionResult result = player.interactOn(context.getTarget(), hand, hit);
         // long range arm swinging
         if (result != InteractionResult.PASS) {
           if (result.consumesAction()) {

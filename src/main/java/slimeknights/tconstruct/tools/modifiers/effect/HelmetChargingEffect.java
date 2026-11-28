@@ -41,8 +41,10 @@ public class HelmetChargingEffect extends MobEffect {
         return false;
       }
 
+      // 26.2: renderGuiIcon is gone; extractHudIcon receives the icon position itself (26.1's bridge passed it offset by -3)
       @Override
-      public boolean renderGuiIcon(MobEffectInstance instance, Hud gui, GuiGraphicsExtractor graphics, int x, int y, float z, float alpha) {
+      public boolean extractHudIcon(MobEffectInstance instance, Hud gui, GuiGraphicsExtractor graphics, int iconX, int iconY, int iconWidth, int iconHeight, int color) {
+        int x = iconX - 3, y = iconY - 3;
         // start by drawing the original texture, skip alpha
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Hud.getMobEffectSprite(instance.getEffect()), x + 3, y + 3, 18, 18);
 

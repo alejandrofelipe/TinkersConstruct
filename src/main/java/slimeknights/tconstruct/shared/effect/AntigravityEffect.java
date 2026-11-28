@@ -79,7 +79,10 @@ public class AntigravityEffect extends TinkerEffect {
           if (height > 0.0F) {
             hit.getBlock().fallOn(level, hit, above, living, height);
           }
-          hit.getBlock().updateEntityMovementAfterFallOn(level, living);
+          // 26.2: Block#updateEntityMovementAfterFallOn is gone (bounce is a restitution Entity#move applies on downward hits). It never
+          // rebounded here (the speed is upward, every override only bounced a downward one): stop like the default implementation did
+          // (slime blocks left the upward push, which the ceiling stops the next tick: S5 measured rebound 0 everywhere)
+          living.setDeltaMovement(velocity.x, 0, velocity.z);
         }
         lastVelocity.update(0);
       } else {

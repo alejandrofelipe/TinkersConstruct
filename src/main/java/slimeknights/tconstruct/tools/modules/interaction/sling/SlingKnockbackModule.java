@@ -162,7 +162,8 @@ public record SlingKnockbackModule(LevelingValue forceMultiplier, float drawtime
                   0,
                   (-look.z + random.nextGaussian() * inaccuracy)
                 ));
-                target.knockback(force, angle.x, angle.z);
+                // 26.2: knockback takes a source and damage; the sling push deals none (D-KB: generic source, effect push)
+                target.knockback(force, angle.x, angle.z, level.damageSources().generic(), 0, true);
                 if (target instanceof ServerPlayer playerMP) {
                   TinkerNetwork.getInstance().sendVanillaPacket(new ClientboundSetEntityMotionPacket(target), playerMP);
                 }
