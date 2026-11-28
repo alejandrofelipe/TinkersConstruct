@@ -35,13 +35,18 @@ import slimeknights.tconstruct.tools.TinkerTools;
 import slimeknights.tconstruct.tools.data.ModifierIds;
 import slimeknights.tconstruct.tools.data.material.MaterialIds;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.creaking.Creaking;
 
 /**
  * Knockback reference (M8 plan R1 guard S8): 26.2 gives {@code LivingEntity#knockback} a damage source, a damage amount and an effect flag, and widens
@@ -221,6 +226,85 @@ public class KnockbackGameTests {
       player.getRandom().setSeed(8);
       int duration = bonking.getHook(ModifierHooks.GENERAL_INTERACT).getUseDuration(tool, bonking);
       bonking.getHook(ModifierHooks.TOOL_USING).beforeReleaseUsing(tool, bonking, player, duration, duration - 20, bonking);
+    });
+  }
+
+
+  /* Mobs refusing knockback: 26.2's ender dragon and creaking only override the 5-argument knockback, the comesFromEffect overload bypasses them */
+
+  /** A creaking without AI goals, with enough health to survive the attacks */
+  private static Creaking creaking(GameTestHelper helper, double x, double z) {
+    Creaking creaking = helper.spawnWithNoFreeWill(EntityTypes.CREAKING, new Vec3(x, 1, z));
+    Objects.requireNonNull(creaking.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(100);
+    creaking.setHealth(100);
+    return creaking;
+  }
+
+  /** Freezes the creaking as a player looking at it would ({@code Creaking#canMove} is false until its next {@code aiStep}), so call it right before the hit */
+  @SuppressWarnings("unchecked")
+  private static void freeze(Creaking creaking) {
+    try {
+      Field canMove = Creaking.class.getDeclaredField("CAN_MOVE");
+      canMove.setAccessible(true);
+      creaking.getEntityData().set((EntityDataAccessor<Boolean>) canMove.get(null), false);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException("cannot freeze the creaking", e);
+    }
+    if (creaking.canMove()) {
+      throw new IllegalStateException("the creaking did not freeze");
+    }
+  }
+
+  /** Runs the hit and checks the frozen creaking did not move while the moving one (positive control) was knocked back */
+  private static void expectRefused(GameTestHelper helper, Creaking frozen, Creaking moving, Runnable hit) {
+    freeze(frozen);
+    hit.run();
+    double frozenSpeed = frozen.getDeltaMovement().horizontalDistance();
+    double movingSpeed = moving.getDeltaMovement().horizontalDistance();
+    TConstruct.LOG.info("Knockback on creakings: frozen={}, moving={}", frozenSpeed, movingSpeed);
+    helper.assertTrue(movingSpeed > 0.1, Component.literal(String.format(Locale.ROOT, "the moving creaking was not knocked back (control), speed %.3f", movingSpeed)));
+    helper.assertTrue(frozenSpeed < 1e-6, Component.literal(String.format(Locale.ROOT, "the frozen creaking was knocked back, speed %.3f", frozenSpeed)));
+    helper.succeed();
+  }
+
+  /** The springy counter ({@code KnockbackCounterModule}) must not push a frozen creaking */
+  @TinkerGameTest(template = "gametest/empty_9x9x9", timeoutTicks = 100)
+  public static void knockback_counter_refused_by_frozen_creaking(GameTestHelper helper) {
+    floor(helper);
+    Husk frozenDefender = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new Vec3(2.5, 1, 5.5));
+    Husk movingDefender = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new Vec3(6.5, 1, 5.5));
+    for (Husk defender : List.of(frozenDefender, movingDefender)) {
+      defender.setItemSlot(EquipmentSlot.CHEST, tool(TinkerTools.travelersGear.get(ArmorType.CHESTPLATE), ModifierIds.springy, 7).createStack());
+    }
+    Creaking frozen = creaking(helper, 2.5, 4);
+    Creaking moving = creaking(helper, 6.5, 4);
+    // the armor's tinker data (slot in charge) is set when the husk ticks the equipment change
+    helper.runAfterDelay(2, () -> expectRefused(helper, frozen, moving, () -> {
+      TConstruct.RANDOM.setSeed(8);
+      frozenDefender.hurtServer(helper.getLevel(), helper.getLevel().damageSources().mobAttack(frozen), 1);
+      TConstruct.RANDOM.setSeed(8);
+      movingDefender.hurtServer(helper.getLevel(), helper.getLevel().damageSources().mobAttack(moving), 1);
+    }));
+  }
+
+  /** The bonking sling ({@code SlingKnockbackModule#sling}) must not launch a frozen creaking */
+  @TinkerGameTest(template = "gametest/empty_9x9x9", timeoutTicks = 100)
+  public static void knockback_sling_refused_by_frozen_creaking(GameTestHelper helper) {
+    floor(helper);
+    Creaking frozen = creaking(helper, 2.5, 4.5);
+    Creaking moving = creaking(helper, 6.5, 4.5);
+    Player frozenSlinger = attacker(helper, 2.5, 2.5);
+    Player movingSlinger = attacker(helper, 6.5, 2.5);
+    expectRefused(helper, frozen, moving, () -> {
+      for (Player player : List.of(frozenSlinger, movingSlinger)) {
+        ToolStack tool = tool(TinkerTools.battlesign.get(), null, 0);
+        player.setItemSlot(EquipmentSlot.MAINHAND, tool.createStack());
+        ModifierEntry bonking = tool.getModifier(ModifierIds.bonking);
+        tool.getPersistentData().putInt(GeneralInteractionModifierHook.KEY_DRAWTIME, 20);
+        player.getRandom().setSeed(8);
+        int duration = bonking.getHook(ModifierHooks.GENERAL_INTERACT).getUseDuration(tool, bonking);
+        bonking.getHook(ModifierHooks.TOOL_USING).beforeReleaseUsing(tool, bonking, player, duration, duration - 20, bonking);
+      }
     });
   }
 }

@@ -162,8 +162,9 @@ public record SlingKnockbackModule(LevelingValue forceMultiplier, float drawtime
                   0,
                   (-look.z + random.nextGaussian() * inaccuracy)
                 ));
-                // 26.2: knockback takes a source and damage; the sling push deals none (D-KB: generic source, effect push)
-                target.knockback(force, angle.x, angle.z, level.damageSources().generic(), 0, true);
+                // 26.2: knockback takes a source and damage; the sling push deals none (D-KB: generic source). Use the 5-argument overload:
+                // mobs that refuse knockback (sitting ender dragon, frozen creaking) only override that one
+                target.knockback(force, angle.x, angle.z, level.damageSources().generic(), 0);
                 if (target instanceof ServerPlayer playerMP) {
                   TinkerNetwork.getInstance().sendVanillaPacket(new ClientboundSetEntityMotionPacket(target), playerMP);
                 }

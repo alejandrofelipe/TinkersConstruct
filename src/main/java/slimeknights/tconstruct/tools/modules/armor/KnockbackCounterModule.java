@@ -120,8 +120,9 @@ public record KnockbackCounterModule(TinkerDataKey<SlotInCharge> slotInCharge, L
       // did we end up with any bonus?
       if (bestBonus > 0) {
         float angle = attacker.getYRot() * (float)Math.PI / 180F;
-        // 26.2: knockback takes a source and damage; a counter push is an effect, sourced like thorns from the defender
-        attacker.knockback(bestBonus, -Mth.sin(angle), Mth.cos(angle), defender.damageSources().thorns(defender), damageDealt, true);
+        // 26.2: knockback takes a source and damage, sourced like thorns from the defender. Use the 5-argument overload: mobs that refuse
+        // knockback (sitting ender dragon, frozen creaking) only override that one, the comesFromEffect overload would bypass them
+        attacker.knockback(bestBonus, -Mth.sin(angle), Mth.cos(angle), defender.damageSources().thorns(defender), damageDealt);
       }
     }
   }
