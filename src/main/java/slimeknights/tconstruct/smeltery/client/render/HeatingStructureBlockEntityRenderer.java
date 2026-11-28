@@ -3,9 +3,7 @@ package slimeknights.tconstruct.smeltery.client.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.ShapeRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider.Context;
@@ -18,6 +16,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -93,7 +92,7 @@ public class HeatingStructureBlockEntityRenderer implements BlockEntityRenderer<
     renderState.minPos = minPos;
     // tank fluids, use minPos for brightness
     renderState.fluids = SmelteryTankRenderer.extractLayers(smeltery.getTank(), minPos, maxPos);
-    renderState.fluidLight = LevelRenderer.getLightCoords(world, minPos);
+    renderState.fluidLight = LightCoordsUtil.getLightCoords(world, minPos);
 
     // items
     int xd = 1 + maxPos.getX() - minPos.getX();
@@ -117,7 +116,7 @@ public class HeatingStructureBlockEntityRenderer implements BlockEntityRenderer<
 
           ItemStackRenderState itemRenderState = new ItemStackRenderState();
           itemModelResolver.updateForTopItem(itemRenderState, stack, TinkerItemDisplays.MELTER, world, null, 0);
-          items.add(new SmelteryItem(itemRenderState, offsetX, height, offsetZ, LevelRenderer.getLightCoords(world, itemPos)));
+          items.add(new SmelteryItem(itemRenderState, offsetX, height, offsetZ, LightCoordsUtil.getLightCoords(world, itemPos)));
 
           // done as quads rather than items as its not that expensive to draw blocks, items are the problem
           if (max != -1) {
@@ -149,11 +148,11 @@ public class HeatingStructureBlockEntityRenderer implements BlockEntityRenderer<
       double z = errorPos.getZ() - pos.getZ();
       // 1.21.11: line width moved from the render type to the vertices; both types used the window scaled width
       float lineWidth = Minecraft.getInstance().getWindow().getAppropriateLineWidth();
-      collector.submitCustomGeometry(matrices, state.highlightError ? TinkerRenderTypes.ERROR_BLOCK : RenderTypes.lines(), (pose, buffer) -> {
-        PoseStack poseStack = new PoseStack();
-        poseStack.last().set(pose);
-        ShapeRenderer.renderShape(poseStack, buffer, Shapes.block(), x, y, z, color, lineWidth);
-      });
+      // 26.2: ShapeRenderer is gone, outlines go through the collector
+      matrices.pushPose();
+      matrices.translate(x, y, z);
+      collector.submitShapeOutline(matrices, Shapes.block(), state.highlightError ? TinkerRenderTypes.ERROR_BLOCK : RenderTypes.lines(), color, lineWidth, false);
+      matrices.popPose();
     }
 
     // if no structure, nothing else to do

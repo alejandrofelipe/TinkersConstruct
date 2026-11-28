@@ -2,7 +2,6 @@ package slimeknights.tconstruct.plugin.jei.partbuilder;
 
 import lombok.NoArgsConstructor;
 import mezz.jei.api.ingredients.IIngredientRenderer;
-import mezz.jei.api.ingredients.rendering.IIngredientRenderContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -22,17 +21,16 @@ public class PatternIngredientRenderer implements IIngredientRenderer<Pattern> {
   public static final PatternIngredientRenderer INSTANCE = new PatternIngredientRenderer();
 
   @Override
-  public void render(GuiGraphicsExtractor graphics, @Nullable Pattern pattern, int x, int y, IIngredientRenderContext context) {
+  public void render(GuiGraphicsExtractor graphics, @Nullable Pattern pattern, int x, int y) {
     if (pattern != null) {
       GuiUtil.renderPattern(graphics, pattern, x, y);
     }
   }
 
-  /** JEI 27 still declares this overload abstract, but only calls the positioned one above */
-  @SuppressWarnings("removal")
+  /** JEI 30 (no render context): the abstract overload draws at the origin; the positioned one above overrides JEI's translating default */
   @Override
   public void render(GuiGraphicsExtractor graphics, @Nullable Pattern pattern) {
-    render(graphics, pattern, 0, 0, IIngredientRenderContext.INGREDIENT);
+    render(graphics, pattern, 0, 0);
   }
 
   @Override

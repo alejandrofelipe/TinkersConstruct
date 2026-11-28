@@ -7,7 +7,6 @@ import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
-import mezz.jei.api.ingredients.rendering.IIngredientRenderContext;
 import mezz.jei.api.recipe.IFocus;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
@@ -155,7 +154,7 @@ public class ModifierRecipeCategory implements IRecipeCategory<IDisplayModifierR
     // draw slotless icon if needed. Slots are handled by ingredient renderer.
     SlotCount slots = recipe.getSlots();
     if (slots == null) {
-      SlotIngredientRenderer.INPUT.render(graphics, null, 102, 58, IIngredientRenderContext.INGREDIENT);
+      SlotIngredientRenderer.INPUT.render(graphics, null, 102, 58);
     }
   }
 

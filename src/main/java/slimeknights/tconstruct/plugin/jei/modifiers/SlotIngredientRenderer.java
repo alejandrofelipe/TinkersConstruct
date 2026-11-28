@@ -1,7 +1,6 @@
 package slimeknights.tconstruct.plugin.jei.modifiers;
 
 import mezz.jei.api.ingredients.IIngredientRenderer;
-import mezz.jei.api.ingredients.rendering.IIngredientRenderContext;
 import net.minecraft.data.AtlasIds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -102,7 +101,7 @@ public enum SlotIngredientRenderer implements IIngredientRenderer<SlotCount> {
   }
 
   @Override
-  public void render(GuiGraphicsExtractor graphics, @Nullable SlotCount slots, int x, int y, IIngredientRenderContext context) {
+  public void render(GuiGraphicsExtractor graphics, @Nullable SlotCount slots, int x, int y) {
     if (this != INGREDIENT && slots != null && slots.count() > 0) {
       String text = Integer.toString(slots.count());
       Font fontRenderer = Minecraft.getInstance().font;
@@ -112,11 +111,10 @@ public enum SlotIngredientRenderer implements IIngredientRenderer<SlotCount> {
     graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITES.computeIfAbsent(SlotCount.type(slots), SLOT_LOOKUP), x + (this == INGREDIENT ? 0 : 8), y, 16, 16);
   }
 
-  /** JEI 27 still declares this overload abstract, but only calls the positioned one above */
-  @SuppressWarnings("removal")
+  /** JEI 30 (no render context): the abstract overload draws at the origin; the positioned one above overrides JEI's translating default */
   @Override
   public void render(GuiGraphicsExtractor graphics, @Nullable SlotCount slots) {
-    render(graphics, slots, 0, 0, IIngredientRenderContext.INGREDIENT);
+    render(graphics, slots, 0, 0);
   }
 
   /** JEI 27 still declares this overload abstract, but only calls the one with a tooltip context in each constant */

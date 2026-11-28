@@ -35,7 +35,7 @@ public class SafeClient {
         BlockState state = be.getBlockState();
         if (oldAmount != newAmount) {
           be.requestModelDataUpdate();
-          Minecraft.getInstance().levelRenderer.blockChanged(level, be.getBlockPos(), state, state, 3);
+          Minecraft.getInstance().levelExtractor.blockChanged(be.getBlockPos(), 3); // 26.2: moved to LevelExtractor
         }
       }
     }

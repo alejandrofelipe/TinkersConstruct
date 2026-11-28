@@ -1,9 +1,7 @@
 package slimeknights.tconstruct.shared;
 
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Lightmap;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
@@ -134,21 +132,18 @@ public class TinkerClient {
         int color = ARGB.colorFromFloat(1.0f, brightness, brightness, brightness);
 
         // draw the quad
-        // 1.21.5: BufferUploader is gone; draw through the main buffer source like vanilla ScreenEffectRenderer, which is
-        // flushed right after the screen effects. The block screen effect pipeline is blended (translucent).
-        // PORT 1.21.5: verify the transparent overlay (clear glass etc.) in the uitest phase
+        // 26.2: the buffer source is gone; submit the quad like vanilla ScreenEffectRenderer#submitBlockSprite (blended block screen effect)
         float u0 = texture.getU0();
         float u1 = texture.getU1();
         float v0 = texture.getV0();
         float v1 = texture.getV1();
-        Matrix4f matrix4f = event.getPoseStack().last().pose();
-        MultiBufferSource.BufferSource bufferSource = minecraft.gameRenderer.renderBuffers().bufferSource();
-        VertexConsumer builder = bufferSource.getBuffer(RenderTypes.blockScreenEffect(texture.atlasLocation()));
-        builder.addVertex(matrix4f, -1, -1, -0.5f).setUv(u1, v1).setColor(color);
-        builder.addVertex(matrix4f, 1, -1, -0.5f).setUv(u0, v1).setColor(color);
-        builder.addVertex(matrix4f, 1, 1, -0.5f).setUv(u0, v0).setColor(color);
-        builder.addVertex(matrix4f, -1, 1, -0.5f).setUv(u1, v0).setColor(color);
-        bufferSource.endBatch(RenderTypes.blockScreenEffect(texture.atlasLocation()));
+        event.getSubmitNodeCollector().submitCustomGeometry(event.getPoseStack(), RenderTypes.blockScreenEffect(texture.atlasLocation()), (pose, builder) -> {
+          Matrix4f matrix4f = pose.pose();
+          builder.addVertex(matrix4f, -1, -1, -0.5f).setUv(u1, v1).setColor(color);
+          builder.addVertex(matrix4f, 1, -1, -0.5f).setUv(u0, v1).setColor(color);
+          builder.addVertex(matrix4f, 1, 1, -0.5f).setUv(u0, v0).setColor(color);
+          builder.addVertex(matrix4f, -1, 1, -0.5f).setUv(u1, v0).setColor(color);
+        });
       }
       event.setCanceled(true);
     }

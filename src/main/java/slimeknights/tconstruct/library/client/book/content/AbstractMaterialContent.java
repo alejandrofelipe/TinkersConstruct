@@ -4,7 +4,6 @@ import com.google.common.collect.Lists;
 import com.google.gson.annotations.SerializedName;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.locale.Language;
@@ -429,7 +428,7 @@ public abstract class AbstractMaterialContent extends PageContent {
   protected void addDescription(int x, int y, List<BookElement> list) {
     // inspirational quote, or boring description text
     String textKey = getTextKey(materialVariant.getId());
-    if (I18n.exists(textKey)) {
+    if (Language.getInstance().has(textKey)) { // 26.2: I18n#exists is gone
       // using Language directly instead of I18n.get, as that prevents % from being interpreted as a format key
       String translated = Language.getInstance().getOrDefault(textKey);
       if (!detailed ) {

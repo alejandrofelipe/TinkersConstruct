@@ -32,7 +32,6 @@ public class TinkerRenderTypes {
     RenderSetup.builder(Pipelines.ERROR_BLOCK)
                .setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
                .setOutputTarget(OutputTarget.ITEM_ENTITY_TARGET)
-               .bufferSize(256)
                .createRenderSetup());
 
   /**

@@ -1,5 +1,6 @@
 package slimeknights.tconstruct.shared;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.font.FontSet;
@@ -24,6 +25,9 @@ import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(modid = TConstruct.MOD_ID, value = Dist.CLIENT)
 public class CommonsClientEvents extends ClientEventBase {
+  /** Vanilla's uniform font set (26.2 dropped the {@code Minecraft.UNIFORM_FONT} constant, the font file is unchanged) */
+  private static final Identifier UNIFORM_FONT = Identifier.withDefaultNamespace("uniform");
+
   @SubscribeEvent
   static void addResourceListeners(AddClientReloadListenersEvent event) {
     DomainDisplayName.addResourceListener(event);
@@ -66,7 +70,7 @@ public class CommonsClientEvents extends ClientEventBase {
         /** Uniform font set, null if the resource packs do not define it */
         @Nullable
         private FontSet uniform() {
-          return Minecraft.getInstance().fontManager.fontSets.get(Minecraft.UNIFORM_FONT);
+          return Minecraft.getInstance().fontManager.fontSets.get(UNIFORM_FONT);
         }
 
         @Override

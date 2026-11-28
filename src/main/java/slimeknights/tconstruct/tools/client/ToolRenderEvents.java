@@ -1,14 +1,16 @@
 package slimeknights.tconstruct.tools.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.ShapeRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.util.RandomSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.BlockDestructionProgress;
 import net.minecraft.util.ARGB;
@@ -42,6 +44,7 @@ import slimeknights.tconstruct.library.utils.BlockSideHitListener;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
 
 @EventBusSubscriber(modid = TConstruct.MOD_ID, value = Dist.CLIENT)
 public class ToolRenderEvents {
@@ -105,29 +108,32 @@ public class ToolRenderEvents {
       return;
     }
 
-    // draw in the same pass as the vanilla outline, without replacing it
-    event.addCustomRenderer((outlineState, buffers, matrices, translucent, levelState) -> {
-      if (outlineState.isTranslucent() == translucent) {
-        Vec3 camera = levelState.cameraRenderState.pos;
-        // same as the vanilla outline: with the high contrast option, a black secondary outline under a light blue one, else semi-transparent black
-        boolean highContrast = outlineState.highContrast();
-        if (highContrast) {
-          renderOutlines(outlines, matrices, buffers.getBuffer(RenderTypes.secondaryBlockOutline()), camera, 0xFF000000, 7.0F);
-        }
-        renderOutlines(outlines, matrices, buffers.getBuffer(RenderTypes.lines()), camera, highContrast ? HIGH_CONTRAST_OUTLINE : ARGB.color(102, 0xFF000000), Minecraft.getInstance().getWindow().getAppropriateLineWidth());
+    // draw next to the vanilla outline, without replacing it. 26.2: called once per frame with the collector; the outline goes in the same
+    // phase as the vanilla one (after terrain for a translucent block)
+    event.addCustomRenderer((outlineState, collector, matrices, levelState) -> {
+      Vec3 camera = levelState.cameraRenderState.pos;
+      boolean afterTerrain = outlineState.isTranslucent();
+      // same as the vanilla outline: with the high contrast option, a black secondary outline under a light blue one, else semi-transparent black
+      boolean highContrast = outlineState.highContrast();
+      if (highContrast) {
+        submitOutlines(outlines, matrices, collector, RenderTypes.secondaryBlockOutline(), camera, 0xFF000000, 7.0F, afterTerrain);
       }
+      submitOutlines(outlines, matrices, collector, RenderTypes.lines(), camera, highContrast ? HIGH_CONTRAST_OUTLINE : ARGB.color(102, 0xFF000000), Minecraft.getInstance().getWindow().getAppropriateLineWidth(), afterTerrain);
       return false;
     });
   }
 
   /**
-   * Draws the extra block outlines camera-relative in the given color.
-   * 1.21.11: line width moved from the render type to the vertices; widths match vanilla {@code LevelRenderer#renderBlockOutline}.
+   * Submits the extra block outlines camera-relative in the given color.
+   * 26.2: {@code ShapeRenderer} is gone, outlines go through {@code SubmitNodeCollector#submitShapeOutline}; widths match vanilla {@code LevelRenderer#submitBlockOutline}.
    */
-  private static void renderOutlines(List<ExtraOutline> outlines, PoseStack matrices, VertexConsumer vertexBuilder, Vec3 camera, int color, float lineWidth) {
+  private static void submitOutlines(List<ExtraOutline> outlines, PoseStack matrices, SubmitNodeCollector collector, RenderType renderType, Vec3 camera, int color, float lineWidth, boolean afterTerrain) {
     for (ExtraOutline outline : outlines) {
       BlockPos pos = outline.pos;
-      ShapeRenderer.renderShape(matrices, vertexBuilder, outline.shape, pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z, color, lineWidth);
+      matrices.pushPose();
+      matrices.translate(pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z);
+      collector.submitShapeOutline(matrices, outline.shape, renderType, color, lineWidth, afterTerrain);
+      matrices.popPose();
     }
   }
 
@@ -169,7 +175,8 @@ public class ToolRenderEvents {
     BlockHitResult blockTrace = (BlockHitResult)result;
     BlockPos target = blockTrace.getBlockPos();
     BlockDestructionProgress progress = null;
-    for (Int2ObjectMap.Entry<BlockDestructionProgress> entry : Minecraft.getInstance().levelRenderer.destroyingBlocks.int2ObjectEntrySet()) {
+    // 26.2: the breaking progress moved from LevelRenderer to ClientLevel
+    for (Int2ObjectMap.Entry<BlockDestructionProgress> entry : Objects.requireNonNull(Minecraft.getInstance().level).destroyingBlocks.int2ObjectEntrySet()) {
       if (entry.getValue().getPos().equals(target)) {
         progress = entry.getValue();
         break;
@@ -196,6 +203,8 @@ public class ToolRenderEvents {
     BlockStateModelSet models = Minecraft.getInstance().getModelManager().getBlockStateModelSet();
     Vec3 camera = event.getLevelRenderState().cameraRenderState.pos;
     int progressStage = progress.getProgress();
+    List<BlockStateModelPart> parts = new ArrayList<>();
+    RandomSource random = RandomSource.createThreadLocalInstance();
     int rendered = 0;
     do {
       BlockPos pos = extraBlocks.next();
@@ -203,7 +212,11 @@ public class ToolRenderEvents {
       if (extraState.getRenderShape() == RenderShape.MODEL) {
         matrices.pushPose();
         matrices.translate(pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z);
-        collector.submitBreakingBlockModel(matrices, models.get(extraState), extraState.getSeed(pos), progressStage);
+        // 26.2: breaking models are submitted as parts, collected like vanilla LevelRenderer#submitBlockDestroyAnimation
+        random.setSeed(extraState.getSeed(pos));
+        models.get(extraState).collectParts(BlockAndTintGetter.EMPTY, BlockPos.ZERO, extraState, random, parts);
+        collector.submitBreakingBlockModel(matrices, List.copyOf(parts), progressStage);
+        parts.clear();
         matrices.popPose();
       }
       rendered++;

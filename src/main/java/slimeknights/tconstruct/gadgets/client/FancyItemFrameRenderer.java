@@ -7,7 +7,8 @@ import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.BlockModelRenderState;
 import net.minecraft.client.renderer.MapRenderer;
-import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
@@ -130,7 +131,8 @@ public class FancyItemFrameRenderer<T extends FancyItemFrameEntity> extends Item
         // 26.1: blocks are submitted as model parts with tint layers instead of a model and an RGB color
         random.setSeed(42L);
         model.collectParts(BlockAndTintGetter.EMPTY, BlockPos.ZERO, Blocks.AIR.defaultBlockState(), random, parts);
-        collector.submitBlockModel(matrices, Sheets.cutoutBlockSheet(), List.copyOf(parts), BlockModelRenderState.EMPTY_TINTS, packedLight, OverlayTexture.NO_OVERLAY, state.outlineColor);
+        // 26.2: Sheets#cutoutBlockSheet is gone; the same render type
+        collector.submitBlockModel(matrices, RenderTypes.entityCutoutCull(TextureAtlas.LOCATION_BLOCKS), List.copyOf(parts), BlockModelRenderState.EMPTY_TINTS, packedLight, OverlayTexture.NO_OVERLAY, state.outlineColor);
         parts.clear();
       }
       matrices.popPose();

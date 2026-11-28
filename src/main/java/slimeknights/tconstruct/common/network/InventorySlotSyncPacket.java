@@ -42,7 +42,7 @@ public record InventorySlotSyncPacket(ItemStack itemStack, int slot, BlockPos po
         if (modifiable != null) {
           modifiable.setStack(packet.slot, packet.itemStack);
           //noinspection ConstantConditions
-          Minecraft.getInstance().levelRenderer.blockChanged(null, packet.pos, null, null, 0);
+          Minecraft.getInstance().levelExtractor.blockChanged(packet.pos, 0); // 26.2: moved to LevelExtractor
         }
       }
     }
