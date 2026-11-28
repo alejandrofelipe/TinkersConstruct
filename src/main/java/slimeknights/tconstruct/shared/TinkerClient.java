@@ -142,7 +142,7 @@ public class TinkerClient {
         float v0 = texture.getV0();
         float v1 = texture.getV1();
         Matrix4f matrix4f = event.getPoseStack().last().pose();
-        MultiBufferSource.BufferSource bufferSource = minecraft.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource bufferSource = minecraft.gameRenderer.renderBuffers().bufferSource();
         VertexConsumer builder = bufferSource.getBuffer(RenderTypes.blockScreenEffect(texture.atlasLocation()));
         builder.addVertex(matrix4f, -1, -1, -0.5f).setUv(u1, v1).setColor(color);
         builder.addVertex(matrix4f, 1, -1, -0.5f).setUv(u0, v1).setColor(color);

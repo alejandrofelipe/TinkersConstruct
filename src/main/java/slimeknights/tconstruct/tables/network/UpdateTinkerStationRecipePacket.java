@@ -51,7 +51,7 @@ public record UpdateTinkerStationRecipePacket(BlockPos pos, Identifier recipe) i
 
         // if the screen is open, use that to get the TE and update the screen
         boolean handled = false;
-        if (Minecraft.getInstance().screen instanceof TinkerStationScreen stationScreen) {
+        if (Minecraft.getInstance().gui.screen() instanceof TinkerStationScreen stationScreen) {
           TinkerStationBlockEntity te = stationScreen.getTileEntity();
           if (te.getBlockPos().equals(packet.pos)) {
             recipe.ifPresent(te::updateRecipe);

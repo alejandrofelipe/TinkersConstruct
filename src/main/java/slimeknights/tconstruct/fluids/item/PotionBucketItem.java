@@ -73,8 +73,8 @@ public class PotionBucketItem extends PotionItem {
     // effects are 2.5x duration
     if (!level.isClientSide()) {
       getContents(stack).forEachEffect(effect -> {
-        if (effect.getEffect().value().isInstantenous()) {
-          effect.getEffect().value().applyInstantenousEffect((ServerLevel) level, player, player, living, effect.getAmplifier(), 2.5D);
+        if (effect.getEffect().value().isInstantaneous()) {
+          effect.getEffect().value().applyInstantaneousEffect((ServerLevel) level, player, player, living, effect.getAmplifier(), 2.5D);
         } else {
           MobEffectInstance newEffect = new MobEffectInstance(effect.getEffect(), effect.getDuration() * 5 / 2, effect.getAmplifier(), effect.isAmbient(), effect.isVisible(), effect.showIcon());
           living.addEffect(newEffect);
