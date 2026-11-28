@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
   "group": "tconstruct:queens_slime_block",
   "key": {
     "#": "#c:ingots/queens_slime",

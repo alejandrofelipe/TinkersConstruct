@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shapeless",
-  "category": "misc",
   "group": "tconstruct:steel_nugget",
   "ingredients": [
     "tconstruct:steel_ingot"

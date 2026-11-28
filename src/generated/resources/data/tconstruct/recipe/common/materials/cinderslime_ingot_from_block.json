@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shapeless",
-  "category": "misc",
   "group": "tconstruct:cinderslime_ingot",
   "ingredients": [
     "tconstruct:cinderslime_block"

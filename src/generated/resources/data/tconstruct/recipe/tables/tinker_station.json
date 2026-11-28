@@ -1,6 +1,5 @@
 {
   "type": "mantle:crafting_shaped_retextured",
-  "category": "misc",
   "key": {
     "p": "tconstruct:pattern",
     "w": "#tconstruct:planklike"

@@ -1,6 +1,5 @@
 {
   "type": "tconstruct:crafting_shaped_materials",
-  "category": "misc",
   "key": {
     "m": {
       "neoforge:ingredient_type": "tconstruct:material",

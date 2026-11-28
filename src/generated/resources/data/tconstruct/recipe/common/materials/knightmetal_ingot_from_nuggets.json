@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
   "group": "tconstruct:knightmetal_ingot",
   "key": {
     "#": "#c:nuggets/knightmetal",

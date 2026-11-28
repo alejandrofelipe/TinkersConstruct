@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
   "group": "tconstruct:rose_gold_block",
   "key": {
     "#": "#c:ingots/rose_gold",

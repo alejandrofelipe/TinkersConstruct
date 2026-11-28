@@ -14,7 +14,6 @@
               "function": "mantle:set_fluid"
             },
             {
-              "add": false,
               "count": {
                 "type": "minecraft:uniform",
                 "max": 4.0,

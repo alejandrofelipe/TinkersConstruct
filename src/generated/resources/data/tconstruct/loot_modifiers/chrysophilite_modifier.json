@@ -15,7 +15,6 @@
   },
   "functions": [
     {
-      "add": false,
       "count": {
         "type": "minecraft:uniform",
         "max": 6.0,

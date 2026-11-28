@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shapeless",
-  "category": "misc",
   "group": "tconstruct:netherite_nugget",
   "ingredients": [
     "minecraft:netherite_ingot"

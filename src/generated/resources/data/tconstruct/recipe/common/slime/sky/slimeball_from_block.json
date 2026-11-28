@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shapeless",
-  "category": "misc",
   "group": "tconstruct:slime_balls",
   "ingredients": [
     "tconstruct:sky_slime"

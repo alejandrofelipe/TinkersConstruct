@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shapeless",
-  "category": "misc",
   "group": "tconstruct:pig_iron_ingot",
   "ingredients": [
     "tconstruct:pig_iron_block"

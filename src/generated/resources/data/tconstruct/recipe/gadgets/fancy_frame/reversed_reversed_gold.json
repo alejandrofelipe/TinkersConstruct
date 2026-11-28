@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shapeless",
-  "category": "misc",
   "group": "tconstruct:reverse_fancy_item_frame",
   "ingredients": [
     "tconstruct:reversed_gold_item_frame",

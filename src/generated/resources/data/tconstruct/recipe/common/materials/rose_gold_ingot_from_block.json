@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shapeless",
-  "category": "misc",
   "group": "tconstruct:rose_gold_ingot",
   "ingredients": [
     "tconstruct:rose_gold_block"

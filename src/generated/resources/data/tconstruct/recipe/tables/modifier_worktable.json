@@ -1,6 +1,5 @@
 {
   "type": "mantle:crafting_shaped_retextured",
-  "category": "misc",
   "key": {
     "r": "#tconstruct:workstation_rock",
     "s": "#tconstruct:seared_blocks"

@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shapeless",
-  "category": "misc",
   "group": "tconstruct:manyullyn_nugget",
   "ingredients": [
     "tconstruct:manyullyn_ingot"

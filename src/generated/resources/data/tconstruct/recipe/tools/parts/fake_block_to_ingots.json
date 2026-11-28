@@ -1,6 +1,5 @@
 {
   "type": "tconstruct:crafting_shapeless_materials",
-  "category": "misc",
   "ingredients": [
     {
       "neoforge:ingredient_type": "tconstruct:material",

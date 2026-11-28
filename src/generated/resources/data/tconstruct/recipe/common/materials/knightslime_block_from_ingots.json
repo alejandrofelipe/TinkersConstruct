@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
   "group": "tconstruct:knightslime_block",
   "key": {
     "#": "#c:ingots/knightslime",
