@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/template_sign_rot_0",
+  "textures": {
+    "all": "tconstruct:block/wood/greenheart/sign",
+    "particle": "tconstruct:block/wood/greenheart/planks"
+  }
+}
