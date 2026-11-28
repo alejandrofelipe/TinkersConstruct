@@ -113,10 +113,12 @@ runs {
         arguments.addAll '--quickPlaySingleplayer', 'UITest', '--width', '1280', '--height', '720'
         // 26.2: gradlew runClientUiTest -PuitestBackend=vulkan forces the graphics backend (vanilla --graphicsBackend: default, opengl,
         // vulkan). Vanilla falls back to the other backend when the forced one fails to start, so check "Using graphics backend" in the log
-        if (project.hasProperty('uitestBackend')) {
-            arguments.addAll '--graphicsBackend', project.property('uitestBackend').toString()
+        // an empty -PuitestBackend= counts as unset: vanilla would abort the boot on --graphicsBackend ""
+        def uitestBackend = project.findProperty('uitestBackend')?.toString()?.trim()
+        if (uitestBackend) {
+            arguments.addAll '--graphicsBackend', uitestBackend
             // UiTestSuite fails mantle:suite_setup when the device runs on another backend (the fallback)
-            systemProperty 'mantle.uitest.backend', project.property('uitestBackend').toString()
+            systemProperty 'mantle.uitest.backend', uitestBackend
         }
     }
     server { argument '--nogui' }
@@ -208,13 +210,28 @@ tasks.matching { it.name == 'runClientUiTest' }.configureEach {
         }
         // 26.2 (NeoForge 26.2.0.95): the game takes over FML's early loading window, which holds an OpenGL context, whatever the
         // backend; Vulkan then fails to create its window surface (boot error dialog). Vulkan runs go without the early window
-        def vulkan = project.findProperty('uitestBackend')?.toString()?.equalsIgnoreCase('vulkan')
+        // (the value a Vulkan run replaced is kept in a marker file and restored by the next other run; a manual setting is left alone)
+        def vulkan = project.findProperty('uitestBackend')?.toString()?.trim()?.equalsIgnoreCase('vulkan')
         def fmlConfig = file('run/clientUiTest/config/fml.toml')
-        if (fmlConfig.isFile()) {
-            fmlConfig.text = fmlConfig.text.replaceAll(/(?m)^earlyWindowControl = (true|false)$/, "earlyWindowControl = ${!vulkan}")
-        } else if (vulkan) {
-            fmlConfig.parentFile.mkdirs()
-            fmlConfig.text = 'earlyWindowControl = false\n'
+        def earlyWindowMarker = file('run/clientUiTest/config/uitest-vulkan-early-window.txt')
+        def earlyWindowLine = /(?m)^earlyWindowControl = (true|false)$/
+        if (vulkan) {
+            if (fmlConfig.isFile()) {
+                def matcher = fmlConfig.text =~ earlyWindowLine
+                if (matcher.find() && matcher.group(1) != 'false') {
+                    earlyWindowMarker.text = matcher.group(1)
+                    fmlConfig.text = fmlConfig.text.replaceAll(earlyWindowLine, 'earlyWindowControl = false')
+                }
+            } else {
+                fmlConfig.parentFile.mkdirs()
+                fmlConfig.text = 'earlyWindowControl = false\n'
+                earlyWindowMarker.text = 'true' // FML's default
+            }
+        } else if (earlyWindowMarker.isFile()) {
+            if (fmlConfig.isFile()) {
+                fmlConfig.text = fmlConfig.text.replaceAll(earlyWindowLine, "earlyWindowControl = ${earlyWindowMarker.text.trim()}")
+            }
+            delete earlyWindowMarker
         }
     }
     doLast {
