@@ -111,6 +111,13 @@ runs {
             systemProperty 'mantle.uitest.tags', project.property('uitestTags')
         }
         arguments.addAll '--quickPlaySingleplayer', 'UITest', '--width', '1280', '--height', '720'
+        // 26.2: gradlew runClientUiTest -PuitestBackend=vulkan forces the graphics backend (vanilla --graphicsBackend: default, opengl,
+        // vulkan). Vanilla falls back to the other backend when the forced one fails to start, so check "Using graphics backend" in the log
+        if (project.hasProperty('uitestBackend')) {
+            arguments.addAll '--graphicsBackend', project.property('uitestBackend').toString()
+            // UiTestSuite fails mantle:suite_setup when the device runs on another backend (the fallback)
+            systemProperty 'mantle.uitest.backend', project.property('uitestBackend').toString()
+        }
     }
     server { argument '--nogui' }
     data {
@@ -198,6 +205,16 @@ tasks.matching { it.name == 'runClientUiTest' }.configureEach {
         def uiTestOptions = file('run/clientUiTest/options.txt')
         if (uiTestOptions.isFile()) {
             uiTestOptions.text = uiTestOptions.text.replaceAll(/(?m)^onboardAccessibility:false$/, 'onboardAccessibility:true')
+        }
+        // 26.2 (NeoForge 26.2.0.95): the game takes over FML's early loading window, which holds an OpenGL context, whatever the
+        // backend; Vulkan then fails to create its window surface (boot error dialog). Vulkan runs go without the early window
+        def vulkan = project.findProperty('uitestBackend')?.toString()?.equalsIgnoreCase('vulkan')
+        def fmlConfig = file('run/clientUiTest/config/fml.toml')
+        if (fmlConfig.isFile()) {
+            fmlConfig.text = fmlConfig.text.replaceAll(/(?m)^earlyWindowControl = (true|false)$/, "earlyWindowControl = ${!vulkan}")
+        } else if (vulkan) {
+            fmlConfig.parentFile.mkdirs()
+            fmlConfig.text = 'earlyWindowControl = false\n'
         }
     }
     doLast {
