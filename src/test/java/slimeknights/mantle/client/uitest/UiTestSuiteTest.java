@@ -68,6 +68,16 @@ class UiTestSuiteTest {
     assertThat(UiTestSuite.isPlainUpgradePrompt("")).isFalse();
   }
 
+  /** 26.2: a file fixing upgrade ends on {@code ConfirmScreen("upgradeWorld.done")} ({@code WorldOpenFlows#upgradeAndOpenWorld}); only that one is joined */
+  @Test
+  void joinsOnlyAfterTheUpgradeDonePrompt() {
+    assertThat(UiTestSuite.isUpgradeDonePrompt("upgradeWorld.done")).isTrue();
+    assertThat(UiTestSuite.isUpgradeDonePrompt("upgradeWorld.joinNow")).isFalse();
+    assertThat(UiTestSuite.isUpgradeDonePrompt("upgradeWorld.canceled.title")).isFalse();
+    assertThat(UiTestSuite.isUpgradeDonePrompt("selectWorld.backupQuestion.file_fixing_required")).isFalse();
+    assertThat(UiTestSuite.isUpgradeDonePrompt("")).isFalse();
+  }
+
   @Test
   void ownModWarningsKeepsOnlyOurMods() {
     // the canonical constructor: withAffectedMod also reads the mod's file, which the stub doesn't have
