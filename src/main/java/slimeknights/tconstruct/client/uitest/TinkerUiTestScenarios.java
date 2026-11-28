@@ -2791,8 +2791,9 @@ public class TinkerUiTestScenarios {
     private static final IntPredicate COVER_BLUE = hued(195, 225, 0.4f, 120);
 
     /**
-     * M8 plan R1 guard S1 (reverse-Z in 26.2): known pixels of the exported cover. The export clears its own depth buffer ({@code BookCommand}); a
-     * clear value that does not match the depth test drops every GUI element of the page, which leaves a transparent or empty image.
+     * M8 plan R1 guard S1 (reverse-Z in 26.2): known pixels of the exported cover, which fail on an empty, fully opaque or fully transparent export
+     * (red with an opaque clear color). This does NOT cover the export's own depth clear value ({@code BookCommand}): on 26.1.2 no draw of the export
+     * depth-tests, so that value is inert and a wrong one changes no pixel. Phase 1c sets it to the 26.2 default by reading the code.
      */
     private static void checkCover(UiTestContext ctx) {
       File cover = new File(exportDir(ctx.mc()), "cover.png");
