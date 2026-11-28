@@ -2,6 +2,8 @@ modLoader="javafml"
 loaderVersion="${loader_range}"
 issueTrackerURL="https://github.com/SlimeKnights/TinkersConstruct/issues"
 bannerFile="logo.png"
+# kept next to bannerFile for launchers and mod lists that still read logoFile (NeoForge only warns when logoFile stands alone)
+logoFile="logo.png"
 license="MIT"
 
 [[mods]]
