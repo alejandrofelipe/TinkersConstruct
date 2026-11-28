@@ -20,6 +20,7 @@ import slimeknights.tconstruct.library.client.book.TinkerBook;
 import slimeknights.tconstruct.library.client.model.UniqueGuiModel;
 import slimeknights.tconstruct.library.utils.DomainDisplayName;
 import slimeknights.tconstruct.shared.client.FluidParticle;
+import slimeknights.tconstruct.shared.client.WholePixelGlyphSource;
 
 import org.jspecify.annotations.Nullable;
 
@@ -73,12 +74,21 @@ public class CommonsClientEvents extends ClientEventBase {
           return Minecraft.getInstance().fontManager.fontSets.get(UNIFORM_FONT);
         }
 
+        /** Uniform glyphs with whole pixel advances, rebuilt when a reload replaces the font set */
+        @Nullable
+        private WholePixelGlyphSource wholePixel;
+
         @Override
         public GlyphSource glyphs(FontDescription fontDescription) {
           if (FontDescription.DEFAULT.equals(fontDescription)) {
             FontSet uniform = uniform();
             if (uniform != null) {
-              return uniform.source(false);
+              // 26.2 advances unifont glyphs by half pixels; the books are laid out for whole ones (see WholePixelGlyphSource)
+              GlyphSource source = uniform.source(false);
+              if (wholePixel == null || wholePixel.source() != source) {
+                wholePixel = new WholePixelGlyphSource(source);
+              }
+              return wholePixel;
             }
           }
           return vanilla().glyphs(fontDescription);

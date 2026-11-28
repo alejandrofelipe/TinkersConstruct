@@ -60,6 +60,9 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.data.AtlasIds;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GlyphSource;
+import net.minecraft.client.gui.font.FontSet;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -157,6 +160,7 @@ import slimeknights.tconstruct.common.TinkerTags;
 import slimeknights.tconstruct.fluids.TinkerFluids;
 import slimeknights.tconstruct.library.client.armor.ArmorModelManager.ArmorModelDispatcher;
 import slimeknights.tconstruct.library.client.armor.TinkerArmorLayer;
+import slimeknights.tconstruct.library.client.book.TinkerBook;
 import slimeknights.tconstruct.library.client.armor.texture.ArmorTextureSupplier.ArmorTexture;
 import slimeknights.tconstruct.library.client.armor.texture.ArmorTextureSupplier.TextureType;
 import slimeknights.tconstruct.library.client.armor.texture.TintedArmorTexture;
@@ -588,6 +592,37 @@ public class TinkerUiTestScenarios {
     @Override
     public int settleTicks() {
       return 40; // book textures/pages lazy-load
+    }
+
+    /**
+     * 26.2 advances unifont glyphs by half pixels, which wrapped book lines earlier and cut long titles ("Materials & You" drew "Materials &").
+     * The book font must give the whole pixel advances the pages are laid out for: each printable ASCII glyph rounds the vanilla uniform
+     * advance down. Control: vanilla's uniform font still has half pixel advances, otherwise this check proves nothing.
+     */
+    @Override
+    public void close(UiTestContext ctx) {
+      Font bookFont = TinkerBook.MATERIALS_AND_YOU.fontRenderer;
+      FontSet uniform = ctx.mc().fontManager.fontSets.get(Identifier.withDefaultNamespace("uniform"));
+      if (bookFont == null || uniform == null) {
+        throw new IllegalStateException("book_interior: book font " + bookFont + " or vanilla uniform font set " + uniform + " missing");
+      }
+      GlyphSource vanilla = uniform.source(false);
+      int halfPixel = 0;
+      for (int codepoint = 0x21; codepoint < 0x7F; codepoint++) {
+        float raw = vanilla.getGlyph(codepoint).info().getAdvance();
+        float book = bookFont.getSplitter().stringWidth(Character.toString(codepoint));
+        if (raw != Math.floor(raw)) {
+          halfPixel++;
+        }
+        if (book != (float) Math.floor(raw)) {
+          throw new IllegalStateException("book_interior: book font advances '" + Character.toString(codepoint) + "' by " + book + ", expected the whole pixel " + Math.floor(raw) + " (uniform font: " + raw + ")");
+        }
+      }
+      if (halfPixel == 0) {
+        throw new IllegalStateException("book_interior: no half pixel advance in the vanilla uniform font, the whole pixel book font check proves nothing");
+      }
+      TConstruct.LOG.info("book_interior: book font advances are whole pixels ({} of 94 ASCII glyphs have half pixel advances in the uniform font)", halfPixel);
+      ctx.setScreen(null);
     }
   }
 
