@@ -34,7 +34,9 @@ import net.minecraft.world.entity.EntityTypes;
  * Bounce physics reference (M8 plan R1 guard S5): 26.2 removes {@code Block#updateEntityMovementAfterFallOn}, where Tinkers' congealed slime and
  * slimesteel implement their bounce today, in favour of a restitution property applied by {@code Entity}. A port through the new hook compiles and may
  * bounce differently or not at all. These tests drop a player, an item and a mob onto every bouncy block and record the apex of the first rebound,
- * relative to the block top, against reference numbers measured on 26.1.2; plus the antigravity effect hitting a ceiling (fall damage and rebound).
+ * relative to the block top, plus its ratio to the vanilla slime block in the same run; plus the antigravity effect hitting a ceiling (fall damage
+ * and rebound). The reference apexes were measured on 26.1.2 and re-based to 26.2 in M8 Phase 4 (D-BOUNCE): 26.2's {@code Entity} bounce moved every
+ * block in proportion, vanilla slime included, while the ratios held (see {@code docs/boundary-contracts.md}, S5 row).
  */
 public class BounceGameTests {
   /** Height of the drop start above the pad top */
@@ -202,9 +204,8 @@ public class BounceGameTests {
   /**
    * A player, ticked by the test as the mock player is not in the level, falls onto each pad.
    * <p>
-   * Limitation: this is a server side mock player ticked by hand. A real player's movement, and so its bounce, runs on the client
-   * ({@code LocalPlayer}), which this test does not cover. If 26.2's restitution hook behaves differently between the sides, Phase 4 must check the
-   * client side bounce in a uitest (see {@code docs/boundary-contracts.md}, S5 row).
+   * A real player's movement runs on the client ({@code LocalPlayer}), this one is a server side mock player ticked by hand. 26.2 applies the
+   * restitution in the common {@code Entity#move}, so the same code bounces both (resolved in M8 Phase 4, see {@code docs/boundary-contracts.md}, S5 row).
    */
   @TinkerGameTest(template = "gametest/empty_9x9x9", timeoutTicks = 200)
   public static void slime_bounce_heights_player(GameTestHelper helper) {
