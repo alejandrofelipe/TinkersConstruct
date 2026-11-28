@@ -2102,6 +2102,55 @@ public class TinkerUiTestScenarios {
       ctx.setScreen(new GridScreen(stacks(), modifiers));
       ctx.parkMouse();
     }
+
+    /** Index of the first sign item in {@link #stacks()}: 4 standing signs, then 4 hanging signs, wood order as {@link WoodSignsScenario#WOODS} */
+    private static final int FIRST_SIGN = 10;
+    /** Purple glyphs on the near black enderbark board, which the dark check alone cannot tell from a dark background */
+    private static final IntPredicate ENDERBARK_GLYPHS = hued(270, 320, 0.5f, 80);
+    private static final IntPredicate DARK = color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) < 90;
+
+    /**
+     * M8 plan R1 guard S4: each sign item cell of the grid (32x32 GUI pixels at {@code GridScreen}'s 2x scale) shows its wood color and no missing
+     * texture magenta. Measured on 26.1.2: a colored board covers about half of its cell; the enderbark board is near black with purple glyphs.
+     */
+    @Override
+    public void close(UiTestContext ctx) {
+      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+      List<String> problems = new ArrayList<>();
+      try (NativeImage image = ctx.captureFrame()) {
+        for (int i = 0; i < 8; i++) {
+          int index = FIRST_SIGN + i;
+          int x = 20 + (index % 10) * 40, y = 40 + (index / 10) * 40;
+          float[] cell = guiRegion(x, y, x + 32, y + 32, guiWidth, guiHeight);
+          String name = WoodSignsScenario.WOODS.get(i % 4) + (i < 4 ? " sign" : " hanging sign");
+          int total = Math.round((cell[2] - cell[0]) * image.getWidth()) * Math.round((cell[3] - cell[1]) * image.getHeight());
+          int magenta = countFrameRegion(image, cell, "item_atlas_grid: " + name + " missing texture magenta", MISSING_MAGENTA);
+          if (magenta > 0) {
+            problems.add(name + " item shows " + magenta + " missing texture pixels");
+          }
+          if (i % 4 == 3) {
+            int glyphs = countFrameRegion(image, cell, "item_atlas_grid: " + name + " purple glyphs", ENDERBARK_GLYPHS);
+            int dark = countFrameRegion(image, cell, "item_atlas_grid: " + name + " dark board", DARK);
+            if (glyphs * 25 < total || dark * 5 < total) {
+              problems.add(name + " item shows " + glyphs + " purple glyph and " + dark + " dark board pixels of " + total);
+            }
+          } else {
+            int wood = countFrameRegion(image, cell, "item_atlas_grid: " + name + " wood color", WoodSignsScenario.WOOD_COLORS.get(i % 4));
+            if (wood * 4 < total) {
+              problems.add(name + " item shows its wood in only " + wood + " of " + total + " pixels");
+            }
+          }
+        }
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException("item_atlas_grid: " + String.join("; ", problems));
+      }
+    }
+
+    @Override
+    public void cleanup(UiTestContext ctx) {
+      ctx.setScreen(null);
+    }
   }
 
   /* Pixel asserts on a captured frame */
