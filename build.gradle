@@ -193,6 +193,12 @@ tasks.matching { it.name == 'runClientUiTest' }.configureEach {
                 delete uiTestResultsFile
             }
         }
+        // every run starts like a fresh instance, on the first-launch accessibility screen, so UiTestSuite's skip of it is
+        // exercised each time (a fresh run dir without options.txt opens it anyway)
+        def uiTestOptions = file('run/clientUiTest/options.txt')
+        if (uiTestOptions.isFile()) {
+            uiTestOptions.text = uiTestOptions.text.replaceAll(/(?m)^onboardAccessibility:false$/, 'onboardAccessibility:true')
+        }
     }
     doLast {
         if (!uiTestResultsFile.isFile() || uiTestResultsFile.lastModified() < startedAt) {

@@ -302,6 +302,7 @@ public class TinkerUiTestScenarios {
     register.accept(new StationCollapsedScenario());
     register.accept(new StationCollapsedOverlayScenario());
     register.accept(new ExtraHeartsScenario());
+    register.accept(new ExtraHeartsCreativeScenario());
     register.accept(new DynamicBlockModelsScenario());
     register.accept(new HeadItemsScenario());
     register.accept(new DynamicItemIconsScenario());
@@ -2102,6 +2103,55 @@ public class TinkerUiTestScenarios {
       ctx.setScreen(new GridScreen(stacks(), modifiers));
       ctx.parkMouse();
     }
+
+    /** Index of the first sign item in {@link #stacks()}: 4 standing signs, then 4 hanging signs, wood order as {@link WoodSignsScenario#WOODS} */
+    private static final int FIRST_SIGN = 10;
+    /** Purple glyphs on the near black enderbark board, which the dark check alone cannot tell from a dark background */
+    private static final IntPredicate ENDERBARK_GLYPHS = hued(270, 320, 0.5f, 80);
+    private static final IntPredicate DARK = color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) < 90;
+
+    /**
+     * M8 plan R1 guard S4: each sign item cell of the grid (32x32 GUI pixels at {@code GridScreen}'s 2x scale) shows its wood color and no missing
+     * texture magenta. Measured on 26.1.2: a colored board covers about half of its cell; the enderbark board is near black with purple glyphs.
+     */
+    @Override
+    public void close(UiTestContext ctx) {
+      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+      List<String> problems = new ArrayList<>();
+      try (NativeImage image = ctx.captureFrame()) {
+        for (int i = 0; i < 8; i++) {
+          int index = FIRST_SIGN + i;
+          int x = 20 + (index % 10) * 40, y = 40 + (index / 10) * 40;
+          float[] cell = guiRegion(x, y, x + 32, y + 32, guiWidth, guiHeight);
+          String name = WoodSignsScenario.WOODS.get(i % 4) + (i < 4 ? " sign" : " hanging sign");
+          int total = Math.round((cell[2] - cell[0]) * image.getWidth()) * Math.round((cell[3] - cell[1]) * image.getHeight());
+          int magenta = countFrameRegion(image, cell, "item_atlas_grid: " + name + " missing texture magenta", MISSING_MAGENTA);
+          if (magenta > 0) {
+            problems.add(name + " item shows " + magenta + " missing texture pixels");
+          }
+          if (i % 4 == 3) {
+            int glyphs = countFrameRegion(image, cell, "item_atlas_grid: " + name + " purple glyphs", ENDERBARK_GLYPHS);
+            int dark = countFrameRegion(image, cell, "item_atlas_grid: " + name + " dark board", DARK);
+            if (glyphs * 25 < total || dark * 5 < total) {
+              problems.add(name + " item shows " + glyphs + " purple glyph and " + dark + " dark board pixels of " + total);
+            }
+          } else {
+            int wood = countFrameRegion(image, cell, "item_atlas_grid: " + name + " wood color", WoodSignsScenario.WOOD_COLORS.get(i % 4));
+            if (wood * 4 < total) {
+              problems.add(name + " item shows its wood in only " + wood + " of " + total + " pixels");
+            }
+          }
+        }
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException("item_atlas_grid: " + String.join("; ", problems));
+      }
+    }
+
+    @Override
+    public void cleanup(UiTestContext ctx) {
+      ctx.setScreen(null);
+    }
   }
 
   /* Pixel asserts on a captured frame */
@@ -2204,6 +2254,11 @@ public class TinkerUiTestScenarios {
     TConstruct.LOG.info("{}: {} of {} pixels match in [{},{}..{},{}], average #{}", description, matching, total, x0, y0, x1, y1,
                         String.format("%02X%02X%02X", red / total, green / total, blue / total));
     return matching;
+  }
+
+  /** A GUI rectangle as fractions of the frame */
+  private static float[] guiRegion(int x0, int y0, int x1, int y1, int guiWidth, int guiHeight) {
+    return new float[] {x0 / (float) guiWidth, y0 / (float) guiHeight, x1 / (float) guiWidth, y1 / (float) guiHeight};
   }
 
   /** Missing texture magenta (the purple and black checker of a missing model or sprite) */
@@ -2737,8 +2792,9 @@ public class TinkerUiTestScenarios {
     private static final IntPredicate COVER_BLUE = hued(195, 225, 0.4f, 120);
 
     /**
-     * M8 plan R1 guard S1 (reverse-Z in 26.2): known pixels of the exported cover. The export clears its own depth buffer ({@code BookCommand}); a
-     * clear value that does not match the depth test drops every GUI element of the page, which leaves a transparent or empty image.
+     * M8 plan R1 guard S1 (reverse-Z in 26.2): known pixels of the exported cover, which fail on an empty, fully opaque or fully transparent export
+     * (red with an opaque clear color). This does NOT cover the export's own depth clear value ({@code BookCommand}): on 26.1.2 no draw of the export
+     * depth-tests, so that value is inert and a wrong one changes no pixel. Phase 1c sets it to the 26.2 default by reading the code.
      */
     private static void checkCover(UiTestContext ctx) {
       File cover = new File(exportDir(ctx.mc()), "cover.png");
@@ -2803,13 +2859,30 @@ public class TinkerUiTestScenarios {
 
     @Override
     public void prepare(UiTestContext ctx) {
-      ctx.sendCommand("tp @s " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
-      // 40 max HP -> a full extra heart row, so the custom multi-color rows render; heal to full so all show filled
-      ctx.sendCommand("effect give @s minecraft:health_boost 600 4 true");
-      ctx.sendCommand("effect give @s minecraft:instant_health 1 20 true");
+      prepareRig(ctx);
       // survival, so the vanilla armor row draws (the uitest player is in creative, where only Mantle's hearts draw), with armor to show
       ctx.sendCommand("gamemode survival");
       ctx.sendCommand("item replace entity @s armor.chest with minecraft:iron_chestplate");
+    }
+
+    /** Wall, fixed camera and 40 max health at full health */
+    protected void prepareRig(UiTestContext ctx) {
+      // a fixed camera facing a black concrete wall the scenario builds itself, so nothing behind the HUD (clouds, light terrain, the previous
+      // scenario's view) can pass for the grey armor icons
+      ctx.runOnServer(() -> {
+        ServerLevel level = ctx.serverLevel();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState black = Blocks.BLACK_CONCRETE.defaultBlockState();
+        for (BlockPos block : BlockPos.betweenClosed(pos.offset(-3, -1, -2), pos.offset(3, 4, 1))) {
+          int dz = block.getZ() - pos.getZ();
+          level.setBlockAndUpdate(block, dz == -2 || block.getY() < pos.getY() ? black : air);
+        }
+      });
+      // yaw 180 faces north, onto the wall 1.5 blocks in front of the eyes; pitch 0 so it fills the whole view
+      ctx.sendCommand("tp @s " + (pos.getX() + 0.5) + " " + pos.getY() + " " + (pos.getZ() + 0.5) + " 180 0");
+      // 40 max HP -> a full extra heart row, so the custom multi-color rows render; heal to full so all show filled
+      ctx.sendCommand("effect give @s minecraft:health_boost 600 4 true");
+      ctx.sendCommand("effect give @s minecraft:instant_health 1 20 true");
     }
 
     @Override
@@ -2828,35 +2901,85 @@ public class TinkerUiTestScenarios {
     /**
      * M8 plan R1 guard S7 (26.2 moves the HUD cursor {@code leftHeight} from {@code Gui} to {@code Hud}): the custom hearts take two rows (40 max
      * health, the container overflow row) and advance the cursor, so the vanilla armor row draws above them. A cursor left behind draws the armor
-     * over the hearts. Checks in GUI coordinates: orange extra hearts in the health row, grey armor icons one row above the two heart rows.
+     * over the hearts. Checks in GUI coordinates, with the camera on the scenario's black wall: orange extra hearts in the health row, grey armor
+     * icons one row above the two heart rows, and (negative controls) no grey armor pixels where the row lands with the cursor not advanced (over
+     * the hearts) or advanced by one row only. Measured on 26.1.2: about 800 grey frame pixels for the three full iron armor icons, none in either
+     * control row.
      */
     @Override
     public void close(UiTestContext ctx) {
       int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
       int left = guiWidth / 2 - 91;
+      List<String> problems = new ArrayList<>();
       try (NativeImage image = ctx.captureFrame()) {
         float[] hearts = guiRegion(left, guiHeight - 39, left + 80, guiHeight - 30, guiWidth, guiHeight);
         float[] armor = guiRegion(left, guiHeight - 59, left + 24, guiHeight - 50, guiWidth, guiHeight);
+        float[] oneRow = guiRegion(left, guiHeight - 49, left + 80, guiHeight - 40, guiWidth, guiHeight);
         int orange = countFrameRegion(image, hearts, "extra_hearts: orange hearts in the health row", hued(10, 45, 0.5f, 150));
         int grey = countFrameRegion(image, armor, "extra_hearts: armor icons above the heart rows", NEUTRAL);
+        int overHearts = countFrameRegion(image, hearts, "extra_hearts: control, armor icons over the hearts (cursor not advanced)", NEUTRAL);
+        int overOneRow = countFrameRegion(image, oneRow, "extra_hearts: control, armor icons one row above the hearts (cursor advanced by one row)", NEUTRAL);
         if (orange < 150) {
-          throw new IllegalStateException("extra_hearts: only " + orange + " orange heart pixels in the health row");
+          problems.add("only " + orange + " orange heart pixels in the health row");
         }
-        if (grey < 30) {
-          throw new IllegalStateException("extra_hearts: only " + grey + " armor pixels above the two heart rows, the armor row did not move up (HUD cursor not advanced)");
+        if (grey < 300) {
+          problems.add("only " + grey + " armor pixels above the two heart rows, the armor row is not drawn there (HUD cursor not advanced, or no armor row)");
+        }
+        if (overHearts >= 30) {
+          problems.add(overHearts + " armor pixels over the heart row, the armor row draws over the hearts (HUD cursor not advanced)");
+        }
+        if (overOneRow >= 30) {
+          problems.add(overOneRow + " armor pixels right above the heart row, the cursor skipped the container overflow row");
         }
       }
-    }
-
-    /** A GUI rectangle as fractions of the frame */
-    private static float[] guiRegion(int x0, int y0, int x1, int y1, int guiWidth, int guiHeight) {
-      return new float[] {x0 / (float) guiWidth, y0 / (float) guiHeight, x1 / (float) guiWidth, y1 / (float) guiHeight};
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException("extra_hearts: " + String.join("; ", problems));
+      }
     }
 
     @Override
     public void cleanup(UiTestContext ctx) {
       ctx.clearInventory();
       ctx.sendCommand("gamemode creative");
+    }
+  }
+
+  /**
+   * Pins a known issue (since our 1.21.1 port, Mantle {@code 7548e78e}): Mantle's extra hearts draw in creative mode, where vanilla draws no health
+   * row (upstream checked {@code shouldDrawSurvivalElements}). Same rig as {@code extra_hearts}, in creative and without armor: asserts the hearts DO
+   * draw, so a fix has to flip this scenario deliberately.
+   */
+  private static class ExtraHeartsCreativeScenario extends ExtraHeartsScenario {
+    @Override
+    public Identifier id() {
+      return TConstruct.getResource("extra_hearts_creative");
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      prepareRig(ctx);
+      ctx.sendCommand("gamemode creative");
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      if (Objects.requireNonNull(ctx.mc().gameMode).canHurtPlayer()) {
+        throw new IllegalStateException("extra_hearts_creative: the player is not in creative (" + ctx.mc().gameMode.getPlayerMode() + ")");
+      }
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+      int left = guiWidth / 2 - 91;
+      try (NativeImage image = ctx.captureFrame()) {
+        float[] hearts = guiRegion(left, guiHeight - 39, left + 80, guiHeight - 30, guiWidth, guiHeight);
+        int orange = countFrameRegion(image, hearts, "extra_hearts_creative: orange hearts in the health row (known issue)", hued(10, 45, 0.5f, 150));
+        if (orange < 150) {
+          throw new IllegalStateException("extra_hearts_creative: only " + orange + " orange heart pixels in creative. Known issue since the 1.21.1 port: "
+                                          + "Mantle draws its hearts in creative; if they are gone, the bug was fixed: flip this scenario to assert no hearts");
+        }
+      }
     }
   }
 
