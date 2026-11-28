@@ -20,9 +20,6 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.equipment.ArmorType;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.CommonHooks;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -68,7 +65,6 @@ import slimeknights.tconstruct.tools.TinkerToolParts;
 import slimeknights.tconstruct.tools.TinkerTools;
 import slimeknights.tconstruct.tools.data.ModifierIds;
 import slimeknights.tconstruct.tools.data.material.MaterialIds;
-import slimeknights.tconstruct.tools.logic.InteractionHandler;
 import slimeknights.tconstruct.tools.menu.ToolContainerMenu;
 import slimeknights.tconstruct.tools.recipe.EnchantmentConvertingRecipe;
 import slimeknights.tconstruct.common.recipe.RecipeCacheInvalidator;
@@ -582,10 +578,10 @@ public class ToolGameTests {
 
   /**
    * A chestplate interaction with an empty hand takes over the entity interaction ({@code InteractionHandler#afterEntityInteract})
-   * and calls {@code Entity#interact(player, hand, location)} itself. 26.1 dropped the hit location from that path, so the handler
-   * takes it from the {@code EntityInteractSpecific} event NeoForge fires just before for the same click. Clicks an armor stand at
-   * head height through the same hooks as the server packet handler while the player looks away from it (a location recomputed
-   * from the player's view would miss the stand and swap nothing): the helmet must move to the player's hand, the boots stay.
+   * and calls {@code Entity#interact(player, hand, location)} itself. 26.2: the location comes from the {@code EntityInteract} event (26.1
+   * took it from {@code EntityInteractSpecific}, which NeoForge removed). Clicks an armor stand at head height through the same path as the
+   * server packet handler while the player looks away from it (a location recomputed from the player's view would miss the stand and swap
+   * nothing): the helmet must move to the player's hand, the boots stay.
    */
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 20)
   public static void chestplate_entity_interaction_uses_click_location(GameTestHelper helper) {
@@ -600,44 +596,17 @@ public class ToolGameTests {
     player.setXRot(0);
 
     Vec3 location = new Vec3(0, 1.8, 0); // relative to the stand: head height
-    InteractionResult result = CommonHooks.onInteractEntityAt(player, stand, location, InteractionHand.MAIN_HAND);
-    if (result == null) {
-      result = player.interactOn(stand, InteractionHand.MAIN_HAND, location);
-    }
+    InteractionResult result = interactAt(player, stand, location);
     helper.assertTrue(result.consumesAction(), Component.literal("interaction did not consume the action: " + result));
     helper.assertTrue(player.getMainHandItem().is(Items.IRON_HELMET), Component.literal("expected the helmet in hand, got " + player.getMainHandItem()));
     helper.assertTrue(stand.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), Component.literal("helmet still on the stand"));
     helper.assertTrue(stand.getItemBySlot(EquipmentSlot.FEET).is(Items.IRON_BOOTS), Component.literal("boots were taken instead"));
-    helper.assertFalse(InteractionHandler.hasCapturedClickLocation(), Component.literal("click location left captured after the interaction"));
-
-    // a canceled entity interaction clears the captured location too (no stale player/target kept until the next click)
-    CommonHooks.onInteractEntityAt(player, stand, location, InteractionHand.MAIN_HAND);
-    helper.assertTrue(InteractionHandler.hasCapturedClickLocation(), Component.literal("specific interaction did not capture the click location"));
-    PlayerInteractEvent.EntityInteract canceled = new PlayerInteractEvent.EntityInteract(player, InteractionHand.MAIN_HAND, stand);
-    canceled.setCanceled(true);
-    NeoForge.EVENT_BUS.post(canceled);
-    helper.assertFalse(InteractionHandler.hasCapturedClickLocation(), Component.literal("click location left captured after a canceled interaction"));
-
-    // paths where the plain event never follows keep nothing: a canceled specific event, a spectator (interactOn returns before the plain event).
-    // Each starts from a captured location, so the check fails if the path neither clears nor replaces it
-    CommonHooks.onInteractEntityAt(player, stand, location, InteractionHand.MAIN_HAND);
-    helper.assertTrue(InteractionHandler.hasCapturedClickLocation(), Component.literal("specific interaction did not capture the click location"));
-    PlayerInteractEvent.EntityInteractSpecific canceledSpecific = new PlayerInteractEvent.EntityInteractSpecific(player, InteractionHand.MAIN_HAND, stand, location);
-    canceledSpecific.setCanceled(true);
-    NeoForge.EVENT_BUS.post(canceledSpecific);
-    helper.assertFalse(InteractionHandler.hasCapturedClickLocation(), Component.literal("a canceled specific interaction kept a click location"));
-    CommonHooks.onInteractEntityAt(player, stand, location, InteractionHand.MAIN_HAND);
-    helper.assertTrue(InteractionHandler.hasCapturedClickLocation(), Component.literal("specific interaction did not capture the click location"));
-    Player spectator = helper.makeMockPlayer(GameType.SPECTATOR);
-    CommonHooks.onInteractEntityAt(spectator, stand, location, InteractionHand.MAIN_HAND);
-    helper.assertFalse(InteractionHandler.hasCapturedClickLocation(), Component.literal("a spectator click kept a click location"));
     helper.succeed();
   }
 
-  /** Clicks the target as the server's interaction packet handler does: the location specific hook first, then {@code Player#interactOn} */
+  /** Clicks the target as the server's interaction packet handler does: {@code Player#interactOn} (26.2: fires the location carrying {@code EntityInteract}) */
   private static InteractionResult interactAt(Player player, net.minecraft.world.entity.Entity target, Vec3 location) {
-    InteractionResult result = CommonHooks.onInteractEntityAt(player, target, location, InteractionHand.MAIN_HAND);
-    return result != null ? result : player.interactOn(target, InteractionHand.MAIN_HAND, location);
+    return player.interactOn(target, InteractionHand.MAIN_HAND, location);
   }
 
   /**
@@ -661,7 +630,6 @@ public class ToolGameTests {
     InteractionResult feet = interactAt(second, stand, new Vec3(0, 0.1, 0));
     helper.assertTrue(feet.consumesAction(), Component.literal("clicking the feet did not consume the action: " + feet));
     helper.assertTrue(second.getMainHandItem().is(Items.IRON_BOOTS), Component.literal("expected the boots in hand after clicking the feet, got " + second.getMainHandItem()));
-    helper.assertFalse(InteractionHandler.hasCapturedClickLocation(), Component.literal("click location left captured after the interaction"));
     helper.succeed();
   }
 
@@ -686,7 +654,6 @@ public class ToolGameTests {
     helper.assertTrue(used == 1, Component.literal("the interact effect used " + used + ", expected 1"));
     helper.assertTrue(player.getMainHandItem().is(Items.IRON_HELMET), Component.literal("expected the helmet in hand, got " + player.getMainHandItem()));
     helper.assertTrue(stand.getItemBySlot(EquipmentSlot.FEET).is(Items.IRON_BOOTS), Component.literal("the boots were taken instead"));
-    helper.assertFalse(InteractionHandler.hasCapturedClickLocation(), Component.literal("click location left captured after the fluid interaction"));
     helper.succeed();
   }
 
@@ -718,7 +685,6 @@ public class ToolGameTests {
       stick.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
       InteractionResult control = interactAt(stick, pig, new Vec3(0, 0.5, 0));
       helper.assertFalse(control.consumesAction(), Component.literal("control: a pig clicked with a stick consumed the action (" + control + "), so the pack check proves nothing"));
-      helper.assertFalse(InteractionHandler.hasCapturedClickLocation(), Component.literal("click location left captured after the pickup"));
     } finally {
       pig.stopRiding();
     }

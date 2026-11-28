@@ -283,7 +283,8 @@ public final class TinkerFluids extends TinkerModule {
   /** 1.21.5: potion buckets show 2.5x effect durations through the vanilla potion duration scale component */
   @SubscribeEvent
   void modifyDefaultComponents(ModifyDefaultComponentsEvent event) {
-    event.modify(potion.getBucket(), builder -> builder.set(DataComponents.POTION_DURATION_SCALE, 2.5f));
+    // 26.2: the Consumer overload is deprecated for removal, the initializer also receives the registries and the item
+    event.modify(potion.getBucket(), (builder, registries, item) -> builder.set(DataComponents.POTION_DURATION_SCALE, 2.5f));
   }
 
   @SubscribeEvent

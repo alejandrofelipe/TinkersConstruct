@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.MapCodec;
+import net.minecraft.tags.BlockItemTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.ItemTags;
@@ -36,7 +37,7 @@ class TagConditionCodecTest extends BaseMcTest {
 
   @Test
   void tagDifference_registryAndTagIds() {
-    assertJson(TagDifferencePresentCondition.CODEC, TagDifferencePresentCondition.ofKeys(BlockTags.LOGS, BlockTags.OAK_LOGS, BlockTags.BIRCH_LOGS),
+    assertJson(TagDifferencePresentCondition.CODEC, TagDifferencePresentCondition.ofKeys(BlockTags.LOGS, BlockItemTags.OAK_LOGS.block(), BlockItemTags.BIRCH_LOGS.block()),
       "{\"registry\":\"minecraft:block\",\"base\":\"minecraft:logs\",\"subtracted\":[\"minecraft:oak_logs\",\"minecraft:birch_logs\"]}");
   }
 

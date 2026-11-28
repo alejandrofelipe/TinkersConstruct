@@ -19,6 +19,7 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntitySpawnRequest;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -581,7 +582,7 @@ public class SaveCompatGameTests {
   /** Loads an entity from the tag like chunk loading does ({@link EntityType#create}), failing on any serialization problem */
   private static <T extends Entity> T loadEntity(GameTestHelper helper, CompoundTag tag, Class<T> clazz) {
     ProblemReporter.Collector problems = new ProblemReporter.Collector();
-    Entity entity = EntityType.create(TagValueInput.create(problems, helper.getLevel().registryAccess(), tag), helper.getLevel(), EntitySpawnReason.LOAD).orElse(null);
+    Entity entity = EntityType.create(TagValueInput.create(problems, helper.getLevel().registryAccess(), tag), helper.getLevel(), new EntitySpawnRequest(EntitySpawnReason.LOAD, false)).orElse(null);
     checkNoProblems(helper, problems, "loading entity " + tag.getStringOr("id", "?"));
     if (!clazz.isInstance(entity)) {
       throw new IllegalStateException("Expected a loaded " + clazz.getSimpleName() + ", got " + entity);
