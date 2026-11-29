@@ -99,8 +99,8 @@ public abstract class ToolTableScreen<T extends BlockEntity, C extends TabbedCon
       assert this.minecraft != null;
       assert this.minecraft.level != null;
       this.armorStandPreview = new ArmorStand(this.minecraft.level, 0.0D, 0.0D, 0.0D);
-      // 26.2: entities get their id when added to a level and getId() throws before, which the living renderer calls (held item seed);
-      // same placeholder as vanilla's spawner display entity (BaseSpawner)
+      // 26.2: the constructor takes its id from Level#getNextEntityId, which is 0 on the client level (only ServerLevel hands out ids), and
+      // getId() throws on 0, which the living renderer calls (held item seed); same placeholder as vanilla's spawner display entity (BaseSpawner)
       this.armorStandPreview.setId(-1);
       this.armorStandPreview.setNoBasePlate(true);
       this.armorStandPreview.setShowArms(true);
