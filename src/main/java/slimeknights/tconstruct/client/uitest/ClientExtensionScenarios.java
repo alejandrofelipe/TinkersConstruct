@@ -221,15 +221,30 @@ final class ClientExtensionScenarios {
     ctx.sendCommand("tp @s " + (pos.getX() + 0.5) + " " + pos.getY() + " " + (pos.getZ() + 0.5) + " 180 0");
   }
 
-  /** Replaces the player's effects with the given ones, on the server */
+  /**
+   * Replaces the player's effects with the given ones, on the server. Without particles: the HUD and the inventory list show the icon either way
+   * ({@code showIcon}), and on 26.1.2 an effect particle in the effect's color (Speed: cyan) drifting in front of the camera covered the checked
+   * HUD slots now and then
+   */
   private static void setEffects(UiTestContext ctx, List<Holder<MobEffect>> effects) {
     ctx.runOnServer(() -> {
       ServerPlayer player = ctx.serverLevel().getServer().getPlayerList().getPlayers().getFirst();
       player.removeAllEffects();
       for (Holder<MobEffect> effect : effects) {
-        player.addEffect(new MobEffectInstance(effect, 6000, 0, false, true, true));
+        player.addEffect(new MobEffectInstance(effect, 6000, 0, false, false, true));
       }
     });
+  }
+
+  /**
+   * Closes a block menu an earlier scenario left open on the server (server thread). On 26.1.2 Mantle's {@code UiTestContext#setScreen(null)} closes
+   * only the client screen (26.2 closes the menu on the server too, guarded by {@code mantle:menu_close}), and the server syncs only the open menu's
+   * slots each tick: the off hand and armor set by a scenario never reached the client while the melter menu of an earlier scenario stayed open.
+   */
+  static void closeServerMenu(ServerPlayer player) {
+    if (player.containerMenu != player.inventoryMenu) {
+      player.closeContainer();
+    }
   }
 
   /** Removes every effect of the player */
@@ -748,7 +763,9 @@ final class ClientExtensionScenarios {
     public void prepare(UiTestContext ctx) {
       buildWall(ctx, pos);
       ctx.runOnServer(() -> {
-        Inventory inventory = ctx.serverLevel().getServer().getPlayerList().getPlayers().getFirst().getInventory();
+        ServerPlayer player = ctx.serverLevel().getServer().getPlayerList().getPlayers().getFirst();
+        closeServerMenu(player);
+        Inventory inventory = player.getInventory();
         inventory.clearContent();
         inventory.setItem(0, createStack());
         addItems(inventory);
