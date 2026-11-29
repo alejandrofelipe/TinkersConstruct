@@ -691,14 +691,15 @@ public class ToolGameTests {
 
   /**
    * M8 plan R1 guard S10: clicking a mob with the piggyback pack reaches {@code PiggyBackPackItem#interactLivingEntity} through the entity interaction
-   * (a pig clicked with any other item passes). Pins the CURRENT behaviour, a known issue since 1.21.4: the pickup is always refused, as
-   * {@code Entity#startRiding} refuses a vehicle whose type does not save ({@code EntityType.PLAYER} is {@code noSave()}), so the pack consumes the
-   * click and nothing changes (pig not riding, both packs still in hand, chest slot empty). A fix must flip these assertions deliberately: the pig
-   * rides the player and exactly one pack moves from the hand to the chest slot.
+   * (a pig clicked with any other item passes) and puts the mob on the player's back: the pig rides the player and exactly one pack moves from the
+   * hand to the chest slot. Broken from 1.21.4 to the post-M8 patch ({@code Entity#startRiding} refuses a vehicle whose type does not save, and
+   * {@code EntityType.PLAYER} is {@code noSave()}); {@code EntityMixin} lets the pack's mount through. Control: a plain {@code startRiding} onto a
+   * player is still refused, so the exception does not leak to other mounts.
    */
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 20)
   public static void piggybackpack_picks_up_the_clicked_mob(GameTestHelper helper) {
     Pig pig = helper.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(2, 1, 2));
+    Pig other = helper.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(1, 1, 1));
     Player player = helper.makeMockPlayer(GameType.SURVIVAL);
     player.setPos(pig.position().add(-1.5, 0, 0));
     player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(TinkerGadgets.piggyBackpack.get(), 2));
@@ -706,20 +707,24 @@ public class ToolGameTests {
     try {
       helper.assertTrue(result.consumesAction(), Component.literal("the pack did not reach its entity interaction: " + result));
       ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
-      String knownIssue = "known issue since 1.21.4 (Entity#startRiding refuses the noSave() player as a vehicle, so the pickup is always refused); "
-                          + "if the pickup now works, the bug was fixed: flip this test to assert the pig rides the player and one pack moved to the chest. Got: ";
-      helper.assertTrue(pig.getVehicle() == null, Component.literal(knownIssue + "the pig rides " + pig.getVehicle()));
-      helper.assertTrue(chest.isEmpty(), Component.literal(knownIssue + "chest slot holds " + chest));
-      helper.assertTrue(player.getMainHandItem().is(TinkerGadgets.piggyBackpack.get()) && player.getMainHandItem().getCount() == 2,
-                        Component.literal(knownIssue + "hand holds " + player.getMainHandItem()));
+      helper.assertTrue(pig.getVehicle() == player, Component.literal("the pack did not pick up the pig, it rides " + pig.getVehicle()
+                                                                     + " (Entity#startRiding refuses the noSave() player unless the pack mounts it)"));
+      helper.assertTrue(chest.is(TinkerGadgets.piggyBackpack.get()) && chest.getCount() == 1, Component.literal("expected one pack in the chest slot, found " + chest));
+      helper.assertTrue(player.getMainHandItem().is(TinkerGadgets.piggyBackpack.get()) && player.getMainHandItem().getCount() == 1,
+                        Component.literal("expected one pack left in hand, found " + player.getMainHandItem()));
+      Player plain = helper.makeMockPlayer(GameType.SURVIVAL);
+      plain.setPos(other.position().add(-1.5, 0, 0));
+      helper.assertFalse(other.startRiding(plain, true, true) || other.getVehicle() != null,
+                         Component.literal("control: a plain startRiding onto a player was accepted, the piggyback exception leaks to other mounts"));
       Player stick = helper.makeMockPlayer(GameType.SURVIVAL);
-      stick.setPos(pig.position().add(-1.5, 0, 0));
+      stick.setPos(other.position().add(-1.5, 0, 0));
       stick.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
-      InteractionResult control = interactAt(stick, pig, new Vec3(0, 0.5, 0));
+      InteractionResult control = interactAt(stick, other, new Vec3(0, 0.5, 0));
       helper.assertFalse(control.consumesAction(), Component.literal("control: a pig clicked with a stick consumed the action (" + control + "), so the pack check proves nothing"));
       helper.assertFalse(InteractionHandler.hasCapturedClickLocation(), Component.literal("click location left captured after the pickup"));
     } finally {
       pig.stopRiding();
+      other.stopRiding();
     }
     helper.succeed();
   }
