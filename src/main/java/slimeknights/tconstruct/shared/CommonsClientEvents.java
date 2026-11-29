@@ -14,6 +14,7 @@ import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsE
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
@@ -56,9 +57,11 @@ public class CommonsClientEvents extends ClientEventBase {
 
   /**
    * 1.21.4: {@code MobEffect#initializeClient} was removed; every Tinkers effect registers its client extensions here: the show/hide of
-   * {@link TinkerEffect#initializeClient}, or the effect's own icons where it overrides it (carry).
+   * {@link TinkerEffect#initializeClient}, or the effect's own icons where it overrides it (carry). An addon's {@code TinkerEffect} gets the same
+   * unless the addon registers one itself: lowest priority, after every mod's normal listeners ({@code ModLoader#postEvent} runs each priority across
+   * all mods), so the addon's registration comes first and is skipped here instead of failing as a duplicate.
    */
-  @SubscribeEvent
+  @SubscribeEvent(priority = EventPriority.LOWEST)
   static void registerClientExtensions(RegisterClientExtensionsEvent event) {
     for (MobEffect effect : BuiltInRegistries.MOB_EFFECT) {
       if (effect instanceof TinkerEffect tinker && !event.isMobEffectRegistered(effect)) {
