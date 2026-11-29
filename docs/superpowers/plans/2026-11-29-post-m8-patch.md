@@ -237,7 +237,7 @@ Cost vs value: the stable 1.21.1 line gets items 2 and 4 (gameplay/HUD bugs play
 > ### Zoom hides the hands (user decision 2026-11-29)
 >
 > Replaces the zoom parity of the final round (item 2 there, and the "decision to recheck" above). Tinkers `b54f8901fa` (code + uitests),
-> docs commit below; Mantle: 26.2 guide only (no Mantle code, no Mantle build).
+> `328325fec0` (docs); Mantle `21f3f76f` (26.2 guide only, no Mantle code, no Mantle build).
 >
 > - **Behaviour:** while the zoom modifier zooms spyglass style (`ZoomModule.SPYGLASS`) — a tool right-click or the helmet keybind, whatever the
 >   use animation (also `BLOCK`, when the tool can block) — first person rendering of both hands is skipped, as vanilla skips both hands while
