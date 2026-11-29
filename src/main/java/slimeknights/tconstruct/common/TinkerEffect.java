@@ -9,7 +9,9 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
+import net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions;
 
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /** Effect extension with a few helpers */
@@ -34,8 +36,25 @@ public class TinkerEffect extends MobEffect {
 
   /* Visibility */
 
-  // PORT 1.21.4: MobEffect#initializeClient (IClientMobEffectExtensions registration) was removed; the show/hide-in-GUI
-  // behaviour must be re-registered via RegisterClientExtensionsEvent in the client batch (Phase 4).
+  /**
+   * Creates the client extensions of this effect: hides it in the inventory and the HUD unless it is shown (Magnetic and Repulsive are hidden).
+   * 1.21.4: {@code MobEffect#initializeClient} was removed, {@code CommonsClientEvents} calls this for every Tinkers effect on
+   * {@code RegisterClientExtensionsEvent} (from 1.21.4 to the post-M8 patch nothing did, so hidden effects showed). Subclasses with their own
+   * icons override it.
+   */
+  public void initializeClient(Consumer<IClientMobEffectExtensions> consumer) {
+    consumer.accept(new IClientMobEffectExtensions() {
+      @Override
+      public boolean isVisibleInInventory(MobEffectInstance effect) {
+        return show;
+      }
+
+      @Override
+      public boolean isVisibleInGui(MobEffectInstance effect) {
+        return show;
+      }
+    });
+  }
 
   /* Helpers */
 

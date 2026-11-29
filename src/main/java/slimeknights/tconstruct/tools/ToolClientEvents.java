@@ -72,7 +72,9 @@ import slimeknights.tconstruct.library.modifiers.ModifierId;
 import slimeknights.tconstruct.library.modifiers.ModifierManager;
 import slimeknights.tconstruct.library.modifiers.modules.technical.ArmorStatModule;
 import slimeknights.tconstruct.library.tools.capability.TinkerDataKeys;
+import slimeknights.tconstruct.library.tools.item.ModifiableItem;
 import slimeknights.tconstruct.library.tools.item.armor.MultilayerArmorItem;
+import slimeknights.tconstruct.library.tools.item.ranged.ModifiableLauncherItem;
 import slimeknights.tconstruct.library.tools.nbt.ToolDataOwnership;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 import slimeknights.tconstruct.library.tools.stat.ToolStats;
@@ -205,7 +207,11 @@ public class ToolClientEvents extends ClientEventBase {
     }
   }
 
-  /** 1.21.4: {@code IItemExtension#initializeClient} was removed, so register the worn armor renderers of armor items here */
+  /**
+   * 1.21.4: {@code IItemExtension#initializeClient} was removed, so register the client extensions of Tinkers items here: the worn armor renderers of
+   * armor items, and the first person arm transforms of tools, launchers and the crossbow (its loaded arm pose too). The tool ones were never
+   * registered from 1.21.4 to the post-M8 patch.
+   */
   @SubscribeEvent
   static void registerClientExtensions(RegisterClientExtensionsEvent event) {
     for (Item item : BuiltInRegistries.ITEM) {
@@ -214,9 +220,15 @@ public class ToolClientEvents extends ClientEventBase {
           armor.initializeClient(extensions -> event.registerItem(extensions, item));
         } else if (item instanceof SlimeskullItem slimeskull) {
           slimeskull.initializeClient(extensions -> event.registerItem(extensions, item));
+        } else if (item instanceof ModifiableItem tool) {
+          tool.initializeClient(extensions -> event.registerItem(extensions, item));
+        } else if (item instanceof ModifiableLauncherItem launcher) {
+          launcher.initializeClient(extensions -> event.registerItem(extensions, item));
         }
       }
     }
+    // MobEffect#initializeClient was removed too: the helmet charging icon with its charge bar, hidden in the inventory
+    TinkerModifiers.helmetCharging.get().initializeClient(extensions -> event.registerMobEffect(extensions, TinkerModifiers.helmetCharging.get()));
   }
 
   @SubscribeEvent
