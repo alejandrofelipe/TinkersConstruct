@@ -104,6 +104,33 @@ decompiled vanilla trees of each version.
 Cost vs value: the stable 1.21.1 line gets items 2 and 4 (gameplay/HUD bugs players see, trivial patches). 26.1.2 (previous release) gets
 1, 2, 4. Items 5 and 6 stay 26.2-only unless the user asks.
 
+## Found on the way (not fixed, for the user)
+
+- **N1 — Tinkers throwing uses the 1.21.11 spear animation, not the trident one (since the 1.21.11 port).** 1.21.11 renamed
+  `ItemUseAnimation.SPEAR` (id 5, the trident hold) to `TRIDENT` and added a new `SPEAR` (id 11, the spear jab, custom arm transform). Our
+  `ThrowingModule#getUseAction`, `TinkerItemProperties` (charging property) and `ModifiableItemClientExtension` (`case SPEAR`) kept the name, so
+  they now mean the jab. First person still looks right once the item extension is registered (its `case SPEAR` draws the old trident pose),
+  but in third person `AvatarRenderer` gives the jab's `ArmPose.SPEAR` instead of upstream's `THROW_TRIDENT`. Fix = `SPEAR` → `TRIDENT` in those three
+  places (1.21.11, 26.1.2, 26.2), with a guard on the use animation of a throwing tool. Recommended as its own small patch.
+
 ## Result
 
-_(filled in at the end of the patch)_
+> **DONE (2026-11-29), no version bump, no tags.** Mantle `832ad43e`, `27cb6777`, `e8ffe5ce`; Tinkers `05c43ffb96` (plan), `c83e98eb7a`,
+> `a901e74136`, `f4d437835b`, `4e5c047690`, `b7439e5a01`, `8a3199f24d`, `831f0b3b0b` (+ this result). Branch `26.2` pushed in both repos.
+>
+> | Item | Outcome | Guard | Red before the fix / mutation |
+> |---|---|---|---|
+> | 1 Piggyback | fixed (`EntityMixin`, `@ModifyExpressionValue` on the `canSerialize` call in `startRiding`, MixinExtras `@Local` for the vehicle) | `piggybackpack_picks_up_the_clicked_mob` flipped + plain-mount control | mixin returning `canSerialize`: "the pig rides null"; mixin returning `true`: the control fails ("exception leaks to other mounts") |
+> | 2 Slime size | fixed (vanilla builder values) | `tinker_slimes_size` vs the vanilla slime (width, height, eye, spawn box); measured 0.52 / 1.04 / 2.08, eye 0.325 × size | `sized(2.04F)` back: red on all 3 types (2.04 × 2.04, eye 1.734 at size 1) |
+> | 3 Antigravity | left as is (intent not stated upstream) | `antigravity_ceiling_bounce` relabelled | — |
+> | 4 Hearts in creative | fixed in Mantle (`canHurtPlayer`) | `extra_hearts_creative` flipped (0 orange / 0 red / 0 bright) | check removed: 3420 orange, 3510 bright pixels; `extra_hearts` (survival) stays ok |
+> | 5 Client extensions | fixed (all three) | sweep `client_extensions_registered` (8 extension classes found, all registered) + `hidden_effects_hud`, `hidden_effects_inventory`, `potion_fluid_tint`, `crossbow_charge_pose` | registrations removed: all 5 new scenarios red plus `effect_icons_hud` / `_inventory` (carry); the sweep lists every tool, effect and the potion type; potion squares #7C007C (missing model) vs #2DD1E3 / #E38800 / #DC00DC; crossbow idle zone 5903 bright pixels vs 0 |
+> | 6 Nits | (a) lag window, (b) stage ≥ 5, (c) region ≥ 16 px, (d) static `Pattern` | unit `RenderPathScenariosTest` 3 → 6 tests | (a) period condition removed → `verticalGradientFailsTheCameraTilingCheck` red; (c) threshold 0 → `degenerateRegionFails` red; (b) a precondition, no mutation; (d) pure perf, `TextDataRendererTest` caught a static-init order bug in the first version (the pattern declared after the map) |
+>
+> - **Battery (final tree):** Mantle `build` green; Tinkers `build` **855 unit** (853 + 2 skipped; +3); `runGameTestServer` **199/199**;
+>   full `runClientUiTest` on OpenGL **80/80** ok (75 + 5 new) + the known `warn: mantle:world_upgrade`. Client log: 0 `Missing FluidModel`
+>   (the potion one is gone), 0 `Duplicate sprite`, `Error drawing entity`, `Can't create item stack`, FATAL.
+> - **Gotchas:** `ModFileScanData` (FML) gives every class of the mod file with parent and interfaces, so the sweep needs no ASM and loads only
+>   classes outside the mod file; the HUD/inventory effect checks run in front of a black wall and only on the left 10 px of the inventory
+>   entries (JEI's ingredient list overlaps the rest); holding `options.keyUse` down is enough for the game to charge a crossbow in a uitest;
+>   the selected item's name fades after about 2 s, so the crossbow scenario waits 60 ticks before it starts charging.
