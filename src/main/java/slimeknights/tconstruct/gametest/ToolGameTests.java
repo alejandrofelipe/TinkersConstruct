@@ -30,6 +30,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
 import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.gadgets.TinkerGadgets;
+import slimeknights.tconstruct.gadgets.item.PiggyBackPackItem;
 import slimeknights.tconstruct.library.materials.definition.MaterialId;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariant;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariantId;
@@ -581,7 +582,8 @@ public class ToolGameTests {
    * Clicking a mob with the piggyback pack ({@code PiggyBackPackItem#interactLivingEntity}, reached through {@code Player#interactOn}) puts the mob on
    * the player's back: the pig rides the player and exactly one pack moves from the hand to the chest slot. Broken from 1.21.4 to the post-M8 patch
    * ({@code Entity#startRiding} refuses a vehicle whose type does not save, and {@code EntityType.PLAYER} is {@code noSave()}); {@code EntityMixin}
-   * lets the pack's mount through. Controls: a plain {@code startRiding} onto a player is still refused, and a pig clicked with a stick is not picked up.
+   * lets the pack's mount through. Controls: a plain {@code startRiding} onto a player is still refused, a pig clicked with a stick is not picked up, and the
+   * permit covers the pack's own passenger only.
    */
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 20)
   public static void piggybackpack_picks_up_the_clicked_mob(GameTestHelper helper) {
@@ -609,6 +611,13 @@ public class ToolGameTests {
       InteractionResult control = stick.interactOn(other, InteractionHand.MAIN_HAND);
       helper.assertFalse(control.consumesAction() || other.getVehicle() != null,
                          Component.literal("control: a pig clicked with a stick consumed the action (" + control + ") or mounted, so the pack check proves nothing"));
+      // the pack's permit covers its own passenger only: another mob mounting the same player while it is held (e.g. from a mount event listener) is refused
+      Player carrier = helper.makeMockPlayer(GameType.SURVIVAL);
+      carrier.setPos(other.position().add(-1.5, 0, 0));
+      boolean leaked = PiggyBackPackItem.withMountPermit(pig, carrier, () -> other.startRiding(carrier, true, true));
+      helper.assertFalse(leaked || other.getVehicle() != null, Component.literal("a mob mounted a player under the permit for another passenger, the piggyback exception is keyed by the vehicle only"));
+      boolean permitted = PiggyBackPackItem.withMountPermit(other, carrier, () -> other.startRiding(carrier, true, true));
+      helper.assertTrue(permitted && other.getVehicle() == carrier, Component.literal("control: the permit for this passenger did not let it mount, it rides " + other.getVehicle()));
     } finally {
       pig.stopRiding();
       other.stopRiding();
