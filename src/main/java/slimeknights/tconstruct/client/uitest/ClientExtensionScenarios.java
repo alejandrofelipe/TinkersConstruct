@@ -53,14 +53,18 @@ import slimeknights.mantle.client.render.FluidRenderInfo;
 import slimeknights.mantle.client.uitest.UiTestContext;
 import slimeknights.mantle.client.uitest.UiTestScenario;
 import slimeknights.tconstruct.TConstruct;
+import slimeknights.tconstruct.common.TinkerEffect;
 import slimeknights.tconstruct.fluids.TinkerFluids;
 import slimeknights.tconstruct.fluids.fluids.PotionFluidType;
+import slimeknights.tconstruct.library.client.item.ModifiableItemClientExtension;
+import slimeknights.tconstruct.library.client.model.TinkerItemProperties;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariant;
 import slimeknights.tconstruct.library.tools.item.ranged.ModifiableCrossbowItem;
 import slimeknights.tconstruct.library.tools.nbt.MaterialNBT;
 import slimeknights.tconstruct.library.tools.nbt.ToolDataOwnership;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 import slimeknights.tconstruct.shared.CommonsClientEvents;
+import slimeknights.tconstruct.shared.TinkerEffects;
 import slimeknights.tconstruct.tools.TinkerModifiers;
 import slimeknights.tconstruct.tools.TinkerTools;
 import slimeknights.tconstruct.tools.ToolClientEvents;
@@ -77,6 +81,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.IntPredicate;
 
@@ -106,6 +111,43 @@ final class ClientExtensionScenarios {
     register.accept(new CrossbowChargePoseScenario());
     register.accept(new ShieldBlockPoseScenario());
     register.accept(new ZoomUsePoseScenario());
+    register.accept(new ThrowUsePoseScenario());
+    register.accept(new ToolDataClientThreadScenario());
+  }
+
+
+  /* Addon registration sentinels */
+
+  /**
+   * Stands in for an addon's own extension of a Tinkers tool class item: same behaviour as Tinkers' ({@code ModifiableItemClientExtension}), another
+   * instance. The dagger is held in no scenario.
+   */
+  private static final IClientItemExtensions ITEM_SENTINEL = new ModifiableItemClientExtension() {};
+  /** Extensions the sentinel listener registered for Venom (no scenario shows it) and helmet charging: each effect's own, as a new instance */
+  @Nullable
+  private static IClientMobEffectExtensions effectSentinel, helmetChargingSentinel;
+  /** Whether {@link #registerSentinels} ran */
+  private static boolean sentinelsRegistered = false;
+
+  /**
+   * uitest only, from a normal priority {@code RegisterClientExtensionsEvent} listener ({@code TinkerUiTestScenarios}): registers extensions for the
+   * dagger, Venom and helmet charging the way an addon would for its own Tinkers class objects, before Tinkers' lowest priority listeners. Those must
+   * skip them; registering again throws NeoForge's {@code Duplicate client extensions registration}, a mod loading error that fails the suite setup.
+   * Each sentinel draws the same as Tinkers' own extension, so no screenshot changes. {@link RegisteredScenario} checks they stayed registered.
+   */
+  static void registerSentinels(RegisterClientExtensionsEvent event) {
+    event.registerItem(ITEM_SENTINEL, TinkerTools.dagger.get());
+    TinkerEffect venom = TinkerEffects.venom.get();
+    venom.initializeClient(extensions -> {
+      effectSentinel = extensions;
+      event.registerMobEffect(extensions, venom);
+    });
+    MobEffect helmetCharging = TinkerModifiers.helmetCharging.get();
+    TinkerModifiers.helmetCharging.get().initializeClient(extensions -> {
+      helmetChargingSentinel = extensions;
+      event.registerMobEffect(extensions, helmetCharging);
+    });
+    sentinelsRegistered = true;
   }
 
 
@@ -113,6 +155,8 @@ final class ClientExtensionScenarios {
 
   /** Pixels clearly brighter than the black concrete wall of {@link #buildWall} */
   private static final IntPredicate BRIGHT = color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) >= 80;
+  /** Pixels not of the black concrete wall (at most about 20 per channel), dark wood included */
+  private static final IntPredicate NOT_WALL = color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) >= 36;
 
   /** Builds a black concrete wall two blocks north of the position, clears the air in front of it, and faces the player onto it */
   private static void buildWall(UiTestContext ctx, BlockPos pos) {
@@ -168,7 +212,8 @@ final class ClientExtensionScenarios {
    * block, item, mob effect and fluid type whose class (or a superclass) declares an {@code initializeClient(Consumer)} method, of any visibility, has
    * a registered extension. A class written for an extension that nothing registers is how the 1.21.4 removal of {@code initializeClient} went
    * unnoticed for six releases. Also checks that the two listeners registering every Tinkers item and effect class run at the lowest priority, after
-   * an addon's own registrations.
+   * an addon's own registrations, and that they skip what is registered already: the extensions {@link #registerSentinels} registered for the
+   * dagger, Venom and helmet charging at normal priority are still the registered ones.
    */
   private static class RegisteredScenario implements UiTestScenario {
     private static final String NAME = "client_extensions_registered";
@@ -319,6 +364,20 @@ final class ClientExtensionScenarios {
         String problem = priorityProblem(listener);
         if (problem != null) {
           problems.add(problem);
+        }
+      }
+      // the sentinels registered before Tinkers' listeners (registerSentinels) stayed: Tinkers skipped them (registering again would have thrown)
+      if (!sentinelsRegistered) {
+        problems.add("the uitest sentinel listener did not run, the addon registration check proves nothing");
+      } else {
+        if (IClientItemExtensions.of(TinkerTools.dagger.get()) != ITEM_SENTINEL) {
+          problems.add("the dagger lost the extension registered before ToolClientEvents (" + IClientItemExtensions.of(TinkerTools.dagger.get()) + ")");
+        }
+        if (effectSentinel == null || IClientMobEffectExtensions.of(TinkerEffects.venom.get()) != effectSentinel) {
+          problems.add("Venom lost the extension registered before CommonsClientEvents (" + IClientMobEffectExtensions.of(TinkerEffects.venom.get()) + ")");
+        }
+        if (helmetChargingSentinel == null || IClientMobEffectExtensions.of(TinkerModifiers.helmetCharging.get()) != helmetChargingSentinel) {
+          problems.add("helmet charging lost the extension registered before ToolClientEvents (" + IClientMobEffectExtensions.of(TinkerModifiers.helmetCharging.get()) + ")");
         }
       }
       if (!problems.isEmpty()) {
@@ -721,6 +780,11 @@ final class ClientExtensionScenarios {
 
   /** Logs the bright pixels of a 8 x 4 grid over the frame (left to right, top to bottom), to recalibrate the first person pose zones */
   private static void logGrid(NativeImage image, String description) {
+    logGrid(image, description, BRIGHT);
+  }
+
+  /** Logs the pixels passing the test in a 8 x 4 grid over the frame (left to right, top to bottom), to recalibrate the first person pose zones */
+  private static void logGrid(NativeImage image, String description, IntPredicate test) {
     int width = image.getWidth(), height = image.getHeight();
     StringBuilder grid = new StringBuilder();
     for (int row = 0; row < 4; row++) {
@@ -729,7 +793,7 @@ final class ClientExtensionScenarios {
         int count = 0;
         for (int y = row * height / 4; y < (row + 1) * height / 4; y++) {
           for (int x = column * width / 8; x < (column + 1) * width / 8; x++) {
-            if (BRIGHT.test(image.getPixel(x, y))) {
+            if (test.test(image.getPixel(x, y))) {
               count++;
             }
           }
@@ -737,7 +801,7 @@ final class ClientExtensionScenarios {
         grid.append(column == 0 ? "" : " ").append(count);
       }
     }
-    TConstruct.LOG.info("{}: bright pixels of an 8 x 4 grid: {}", description, grid);
+    TConstruct.LOG.info("{}: {} pixels of an 8 x 4 grid: {}", description, test == BRIGHT ? "bright" : "matching", grid);
   }
 
   /**
@@ -857,22 +921,40 @@ final class ClientExtensionScenarios {
     }
   }
 
+  /** An iron pickaxe, with the zoom modifier if asked */
+  private static ItemStack pickaxe(boolean zoom) {
+    ToolStack pickaxe = ToolStack.createTool(TinkerTools.pickaxe.get(), TinkerTools.pickaxe.get().getToolDefinition(), MaterialNBT.of(
+      MaterialVariant.of(MaterialIds.iron, ""), MaterialVariant.of(MaterialIds.wood, ""), MaterialVariant.of(MaterialIds.wood, "")));
+    if (zoom) {
+      pickaxe.addModifier(ModifierIds.zoom, 1);
+    }
+    return pickaxe.createStack();
+  }
+
   /**
-   * First person, in front of a black wall: the player zooms with a Tinkers pickaxe with the zoom modifier (use key down, {@code SPYGLASS} animation).
-   * Tinkers' item extension has no case for it and leaves it to vanilla, which draws the item in its plain arm transform, where it is held when idle;
-   * before the post-M8 review the extension drew it with no arm transform at all.
+   * First person, in front of a black wall: the player zooms with a Tinkers pickaxe with the zoom modifier in the main hand (use key down,
+   * {@code SPYGLASS} animation) and holds the same pickaxe without zoom in the off hand. Upstream (1.20.1, and our 1.21.1) drew a zooming tool with no
+   * arm transform at all: at the camera, where it does not show, much like vanilla hides a scoping spyglass. The post-M8 review left the animation
+   * to vanilla, which drew the zooming pickaxe in its idle arm transform at the right of the view (about 7300 bright pixels below the center); the
+   * user's decision restored upstream's. Checks nothing bright shows right of the crosshair above the hotbar row, and as the control that the off
+   * hand pickaxe, not in use, shows mirrored at the left.
    */
   private static class ZoomUsePoseScenario extends UsePoseScenario {
+    /** Most bright pixels allowed at the right of the zoomed view, and the least the off hand pickaxe shows at the left */
+    private static final int MAX_HIDDEN_PIXELS = 100, MIN_CONTROL_PIXELS = 2000;
+
     ZoomUsePoseScenario() {
       super("zoom_use_pose", SITE.offset(460, 0, 0));
     }
 
     @Override
     protected ItemStack createStack() {
-      ToolStack pickaxe = ToolStack.createTool(TinkerTools.pickaxe.get(), TinkerTools.pickaxe.get().getToolDefinition(), MaterialNBT.of(
-        MaterialVariant.of(MaterialIds.iron, ""), MaterialVariant.of(MaterialIds.wood, ""), MaterialVariant.of(MaterialIds.wood, "")));
-      pickaxe.addModifier(ModifierIds.zoom, 1);
-      return pickaxe.createStack();
+      return pickaxe(true);
+    }
+
+    @Override
+    protected void addItems(Inventory inventory) {
+      inventory.setItem(Inventory.SLOT_OFFHAND, pickaxe(false));
     }
 
     @Override
@@ -881,17 +963,145 @@ final class ClientExtensionScenarios {
       int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
       try (NativeImage image = ctx.captureFrame()) {
         logGrid(image, name);
-        // measured: in the plain arm transform the pickaxe head shows at the right, about 7300 bright pixels; with no arm transform nothing of it is
-        // on screen
-        int head = RenderPathScenarios.regionStats(image, new float[] {3 / 4f, 1 / 2f, 1, 3 / 4f}, name + ": right of the view, below the center (pickaxe head)", BRIGHT).matching();
-        int hotbar = brightPixels(ctx, image, guiWidth / 2 - 91, guiHeight - 22, guiWidth / 2 + 91, guiHeight, name + ": control, the hotbar");
-        if (hotbar < 3000) {
-          throw new IllegalStateException(name + ": control, the hotbar is not drawn (" + hotbar + " bright pixels), the frame proves nothing");
+        // right of the crosshair (15 GUI pixels wide, centered) down to the hotbar row
+        int zoomed = brightPixels(ctx, image, guiWidth / 2 + 10, 0, guiWidth, guiHeight - 24, name + ": right of the crosshair above the hotbar row (zooming pickaxe)");
+        int control = RenderPathScenarios.regionStats(image, new float[] {0, 1 / 2f, 1 / 4f, 3 / 4f}, name + ": control, left of the view below the center (off hand pickaxe)", BRIGHT).matching();
+        if (control < MIN_CONTROL_PIXELS) {
+          throw new IllegalStateException(name + ": control, the off hand pickaxe does not show at the left (" + control + " bright pixels, expected at least "
+                                          + MIN_CONTROL_PIXELS + "), the frame proves nothing");
         }
-        if (head < 2000) {
-          throw new IllegalStateException(name + ": the zooming pickaxe is not drawn in its arm transform (" + head + " bright pixels at the right, expected at least 2000): "
-                                          + "the Tinkers item client extension must leave SPYGLASS to vanilla");
+        if (zoomed > MAX_HIDDEN_PIXELS) {
+          throw new IllegalStateException(name + ": the zooming pickaxe shows at the right (" + zoomed + " bright pixels, at most " + MAX_HIDDEN_PIXELS
+                                          + " allowed): the Tinkers item client extension must draw SPYGLASS with no arm transform, as upstream");
         }
+      }
+    }
+  }
+
+  /**
+   * The throwing modifier's use animation: since 1.21.11 {@code TRIDENT} (1.21.11 renamed the trident hold from {@code SPEAR} and gave {@code SPEAR}
+   * to the kinetic spear jab; from the 1.21.11 port to the post-M8 patch throwing tools used the jab). In front of a black wall the player charges a
+   * javelin (use key down).
+   * <ul>
+   *   <li>Third person: {@code AvatarRenderer#getArmPose} gives {@code THROW_TRIDENT} (the jab gave {@code SPEAR}).</li>
+   *   <li>The {@code tconstruct:charging} item model property is 1.75, the throwing state.</li>
+   *   <li>First person: Tinkers' item extension draws upstream's throw pose, the tool turned 90 degrees up instead of vanilla's 55 (for a diagonal
+   *   tool), its charge scaled by the draw time; with the animation left to vanilla (the extension's case not following the rename) the javelin is
+   *   drawn in vanilla's trident pose instead.</li>
+   * </ul>
+   */
+  private static class ThrowUsePoseScenario extends UsePoseScenario {
+    /** Least javelin pixels at the top right (the control), and most allowed at the right of the view below it, where vanilla's pose draws it */
+    private static final int MIN_TOP_PIXELS = 3000, MAX_MIDDLE_PIXELS = 1000;
+
+    ThrowUsePoseScenario() {
+      super("throw_use_pose", SITE.offset(470, 0, 0));
+    }
+
+    @Override
+    protected ItemStack createStack() {
+      return ToolStack.createTool(TinkerTools.javelin.get(), TinkerTools.javelin.get().getToolDefinition(), MaterialNBT.of(
+        MaterialVariant.of(MaterialIds.iron, ""), MaterialVariant.of(MaterialIds.wood, ""), MaterialVariant.of(MaterialIds.wood, ""), MaterialVariant.of(MaterialIds.wood, ""))).createStack();
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      // the animation is checked with the rest below, so the old animation lists every problem it causes
+      ItemUseAnimation animation = ctx.player().getUseItem().getUseAnimation();
+      LocalPlayer player = assertUsing(ctx, TinkerTools.javelin.get(), animation);
+      List<String> problems = new ArrayList<>();
+      if (animation != ItemUseAnimation.TRIDENT) {
+        problems.add("use animation " + animation + ", expected TRIDENT");
+      }
+      ArmPose pose = thirdPersonPose(player, player.getMainArm());
+      if (pose != ArmPose.THROW_TRIDENT) {
+        problems.add("third person arm pose " + pose + ", expected THROW_TRIDENT");
+      }
+      float charging = new TinkerItemProperties.Charging().get(player.getUseItem(), ctx.mc().level, player, 0);
+      if (charging != 1.75f) {
+        problems.add("tconstruct:charging is " + charging + ", expected 1.75 (throwing)");
+      }
+      try (NativeImage image = ctx.captureFrame()) {
+        logGrid(image, name, NOT_WALL);
+        // measured: upstream's pose holds the javelin up across the top right corner (about 7800 pixels there, 0 below); vanilla's trident pose brings
+        // its handle down the right of the view (about 6600 at the top right and 22 200 below)
+        int top = RenderPathScenarios.regionStats(image, new float[] {9 / 16f, 0, 1, 5 / 16f}, name + ": control, top right (javelin drawn)", NOT_WALL).matching();
+        int middle = RenderPathScenarios.regionStats(image, new float[] {9 / 16f, 5 / 16f, 1, 3 / 4f}, name + ": right of the view, middle (vanilla's trident pose)", NOT_WALL).matching();
+        if (top < MIN_TOP_PIXELS) {
+          problems.add("control, the javelin does not show at the top right (" + top + " pixels, expected at least " + MIN_TOP_PIXELS + ")");
+        } else if (middle > MAX_MIDDLE_PIXELS) {
+          problems.add("first person, the javelin is drawn in vanilla's trident pose (" + middle + " pixels at the right of the view, at most " + MAX_MIDDLE_PIXELS
+                       + " allowed): the Tinkers item client extension must draw TRIDENT in upstream's throw pose");
+        }
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(name + ": " + String.join("; ", problems));
+      }
+    }
+  }
+
+  /**
+   * No menu: {@code ToolDataOwnership#canOwnOnThisThread} is true on the client thread (where the scenarios run) and false on a new thread. Its client
+   * thread came from {@code FMLClientSetupEvent#enqueueWork} from M5 to the post-M8 review, which runs on FML's {@code modloading-sync-worker}, so every
+   * client-side tool write went into a detached copy (the local player used interaction tools with 0 ticks left, see {@link UsePoseScenario}).
+   */
+  private static class ToolDataClientThreadScenario implements UiTestScenario {
+    private static final String NAME = "tool_data_client_thread";
+
+    @Override
+    public Identifier id() {
+      return TConstruct.getResource(NAME);
+    }
+
+    @Override
+    public Set<String> tags() {
+      return Set.of(WORLD);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {}
+
+    @Override
+    public int prepareSettleTicks() {
+      return 1;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.setScreen(null);
+      ctx.parkMouse();
+    }
+
+    @Override
+    public int settleTicks() {
+      return 2;
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      if (!ctx.mc().isSameThread()) {
+        throw new IllegalStateException(NAME + ": the scenario does not run on the client thread (" + Thread.currentThread().getName() + "), the check proves nothing");
+      }
+      List<String> problems = new ArrayList<>();
+      if (!ToolDataOwnership.canOwnOnThisThread()) {
+        problems.add("tools may not give stacks their own data on the client thread " + Thread.currentThread().getName());
+      }
+      AtomicBoolean other = new AtomicBoolean(true);
+      Thread thread = new Thread(() -> other.set(ToolDataOwnership.canOwnOnThisThread()), "uitest-tool-data-thread");
+      thread.start();
+      try {
+        thread.join(5000);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException(NAME + ": interrupted waiting for the other thread", e);
+      }
+      if (thread.isAlive()) {
+        problems.add("the other thread did not finish");
+      } else if (other.get()) {
+        problems.add("tools may give stacks their own data on a new thread");
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(NAME + ": " + String.join("; ", problems) + " (ToolDataOwnership client thread set from the wrong thread?)");
       }
     }
   }

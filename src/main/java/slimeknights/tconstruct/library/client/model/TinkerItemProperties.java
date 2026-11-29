@@ -94,7 +94,8 @@ public class TinkerItemProperties {
         if (anim == ItemUseAnimation.BLOCK) {
           return ModifierUtil.checkPersistentPresent(stack, ModifiableLauncherItem.KEY_DRAWBACK_AMMO) ? 2.5f : 2;
         }
-        if (anim == ItemUseAnimation.SPEAR) {
+        // the throwing pose (1.21.11 renamed the trident hold SPEAR to TRIDENT)
+        if (anim == ItemUseAnimation.TRIDENT) {
           return 1.75f;
         }
         if (anim != ItemUseAnimation.EAT && anim != ItemUseAnimation.DRINK) {

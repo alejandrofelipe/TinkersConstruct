@@ -131,6 +131,7 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -304,6 +305,17 @@ public class TinkerUiTestScenarios {
     // a JEI category scenario only blames the entity ingredients failing while it is open; one failing before any category opened, or in
     // another scene, would fail nothing
     UiTestScenarios.registerFinalCheck(JEI_ENTITY_CHECK, () -> unblamedFailures(EntityIngredientRenderer.failedEntities(), JeiCategoryScenario.BLAMED_ENTITIES));
+  }
+
+  /**
+   * uitest only, normal priority: registers the client extension sentinels of {@code client_extensions_registered} the way an addon registers its own,
+   * before Tinkers' lowest priority listeners ({@link ClientExtensionScenarios#registerSentinels}).
+   */
+  @SubscribeEvent
+  static void registerSentinelExtensions(RegisterClientExtensionsEvent event) {
+    if (UiTestScenarios.isActive()) {
+      ClientExtensionScenarios.registerSentinels(event);
+    }
   }
 
   /**
