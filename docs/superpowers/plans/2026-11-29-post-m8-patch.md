@@ -233,3 +233,55 @@ Cost vs value: the stable 1.21.1 line gets items 2 and 4 (gameplay/HUD bugs play
 >   `TinkerTools.pickaxe` there initializes `TinkerTools`, whose static init calls `ModList.get()` (null) — pass `() -> TinkerTools.x.get()`.
 > - **Decision to recheck (user):** the zoom parity was chosen on the claim that the zooming tool does not show; the sword and the cleaver do
 >   show their handle across the right of the zoomed view. Behaviour left as upstream per the brief.
+>
+> ### Zoom hides the hands (user decision 2026-11-29)
+>
+> Replaces the zoom parity of the final round (item 2 there, and the "decision to recheck" above). Tinkers `b54f8901fa` (code + uitests),
+> docs commit below; Mantle: 26.2 guide only (no Mantle code, no Mantle build).
+>
+> - **Behaviour:** while the zoom modifier zooms spyglass style (`ZoomModule.SPYGLASS`) — a tool right-click or the helmet keybind, whatever the
+>   use animation (also `BLOCK`, when the tool can block) — first person rendering of both hands is skipped, as vanilla skips both hands while
+>   `Player#isScoping`. No spyglass overlay (user decision). `scope` (bows) unchanged: the bow stays visible while drawn. Third person unchanged
+>   (vanilla `SPYGLASS` arm pose for a tool zoom, nothing for the helmet). When the zoom stops the hands come back normally.
+> - **Hook and state key:** `ModifierClientEvents#renderHand` cancels `RenderHandEvent` (fired per hand by NeoForge's
+>   `ClientHooks#renderSpecificFirstPersonHand` before `ItemInHandRenderer#submitArmWithItem`, the method in which vanilla checks
+>   `isScoping`) while `ZoomModule#isSpyglassZooming(player)`: a private `ComputableDataKey<Set<Identifier>>` (`tconstruct:spyglass_zoom`) in the
+>   player's tinker data holding the ids of the modifiers zooming spyglass style. It is added in `startSpyglassZoom` (the `SPYGLASS` first use
+>   tick and `startInteract`, where the 0.1 FOV entry is set) and removed in `stopZoom`, the single place that removes the FOV entry
+>   (`afterStopUsing`, `stopInteract`, `onUnequip`). Chosen over the use animation (misses the helmet keybind and a blocking zoom tool) and over
+>   reading `FOV_MODIFIER` (shared with `scope` and `FovModule`, no per-key read; a datapack may put `ZoomModule.SPYGLASS` on other
+>   modifiers). Respawn, dimension change and relog: `ClientPacketListener#handleRespawn` creates a new `LocalPlayer` in both branches and the
+>   tinker data is a `WeakHashMap` per entity, so the state starts empty (as the FOV entry always did).
+> - **`ModifiableItemClientExtension`:** `case SPYGLASS` removed, `SPYGLASS` falls to `default: return false` (vanilla's transform). With the
+>   hands hidden it is reached only by a `SPYGLASS` use without the zoom state (an addon or datapack item), where vanilla's behaviour is the
+>   natural fallback; keeping `break` would draw such an item at the camera. Javadoc and comments updated.
+>
+> | Scenario (replaces `zoom_use_pose`, `_sword`, `_cleaver`) | Setup | Green (pixels not of the wall, main / off hand side) | Rule off, original code (`case SPYGLASS: break`) | Rule off, new fallback | Rule keyed on the `SPYGLASS` animation |
+> |---|---|---|---|---|---|
+> | `zoom_hides_hands` | zoom pickaxe, torch off hand, use key | 0 / 0 | red 0 / 9782 | red 32 781 / 9782 | green |
+> | `zoom_hides_hands_sword` | zoom sword, Tinkers pickaxe off hand | 0 / 0 | red 52 388 / 32 786 | red 54 326 / 32 786 | green |
+> | `zoom_hides_hands_cleaver` | zoom cleaver, torch | 0 / 0 | red 62 094 / 9782 | red 106 268 / 9782 | green |
+> | `zoom_hides_hands_blocking` | pickaxe with zoom + blocking (`BLOCK`), torch | 0 / 0 | red 41 079 / 9782 | red 41 079 / 9782 | **red** 41 079 / 9782 |
+> | `zoom_hides_hands_helmet` | plate helmet with zoom, helmet keybind held (`HELMET_INTERACT` from `options.keyMappings`, the real `handleKeyBindings` path), pickaxe + torch | 0 / 0 | red 41 079 / 9782 | red 41 079 / 9782 | **red** 41 079 / 9782 |
+> | `zoom_hands_control` | zoom pickaxe + torch, nothing pressed | 41 079 / 9782 | green | green | green |
+> | `zoom_hands_after_stop` | use key released at tick 15, captured 25 ticks later | 41 079 / 9782 | green | green | green |
+> | `zoom_hands_helmet_after_stop` | helmet key released at tick 15 | 41 079 / 9782 | green | green | green |
+> | `scope_bow_hands` | longbow with scope drawn (FOV 0.58) | about 74 500 / — | green | green | green |
+>
+> Each scenario also checks the state with the frame (spyglass: hands-hidden state true and FOV multiplier 0.1; scope: 0.4–1 and not hidden;
+> none: 1.0 and not hidden; the stopped variants: zoom active when the key was released) and the hotbar (at least 3000 bright pixels, about
+> 12 600), so neither a frame without zoom nor one with the HUD hidden (which skips the hands too) passes. Extra mutations for the controls:
+> the rule also catching any FOV narrowing → `scope_bow_hands` red (0 pixels, isolated run); `stopZoom` not clearing the set → the state leaks
+> into every later scenario of the run: `zoom_hands_control`, both after-stop scenarios and the bow red ("hands hidden true").
+>
+> - **Battery (final tree):** Tinkers `build` **863 unit** (861 + 2 skipped; unchanged); `runGameTestServer` **199/199**; full
+>   `runClientUiTest` on OpenGL **92/92** ok (86 − 3 `zoom_use_pose*` + 9 new) + the known `warn: mantle:world_upgrade`. Client log: 0
+>   `Missing FluidModel`, `Duplicate sprite`, `Error drawing entity`, `Can't create item stack`, FATAL, `Duplicate client extensions`; the sweep
+>   found 9 extension classes. Mantle: guide only, no build.
+> - **Gotchas:** the hand counts include dark pixels (`NOT_WALL` >= 36), so a hidden frame is exactly 0 left and right of the crosshair (the
+>   crosshair box ±10 GUI pixels and the hotbar row are excluded); the client-side zoom state survives across uitest scenarios (same
+>   `LocalPlayer`), so the helmet scenarios stop the zoom in `cleanup` if it is still on. The old `zoom_use_pose_sword` measured 75 198 at the
+>   right with the parity code; the red-first run of the same code measured 52 388 in the new frame (the cleaver matched exactly, 62 094, and
+>   the vanilla-transform counts match the final round's mutation exactly). Not investigated: the parity code no longer ships.
+> - **Backport:** to `26.1.2` together with the other client extension fixes (`b7439e5a01`, `ac6cc18b13`, `00e01304d4`, `85271b0bc4`,
+>   `e5f1558004`, adapted per line); not to `1.21.1` (upstream behaviour there, `initializeClient` path).
