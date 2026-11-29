@@ -53,6 +53,7 @@ import slimeknights.tconstruct.library.utils.Orientation2D;
 import slimeknights.tconstruct.library.utils.Orientation2D.Orientation1D;
 import slimeknights.tconstruct.library.utils.Util;
 import slimeknights.tconstruct.tools.TinkerModifiers;
+import slimeknights.tconstruct.tools.modules.ZoomModule;
 import slimeknights.tconstruct.tools.modules.armor.MinimapModule;
 import slimeknights.tconstruct.tools.modules.armor.SleevesModule;
 
@@ -81,6 +82,12 @@ public class ModifierClientEvents {
   static void renderHand(RenderHandEvent event) {
     Player player = Minecraft.getInstance().player;
     if (player == null) {
+      return;
+    }
+    // zoom modifier: while zooming spyglass style (a tool use or the helmet keybind, whatever the use animation) neither hand is drawn, as vanilla
+    // skips both hands while scoping with a spyglass (Player#isScoping, which a Tinkers tool or helmet is not)
+    if (ZoomModule.isSpyglassZooming(player)) {
+      event.setCanceled(true);
       return;
     }
     // when firing your melee weapon with ballista, don't render it in the other hand; makes it look like you duplicated your weapon
