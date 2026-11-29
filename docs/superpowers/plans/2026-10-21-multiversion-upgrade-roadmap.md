@@ -155,7 +155,7 @@ releases piggyback onto the next checkpoint), gating each with the full test bat
   (station crash, JEI entities falling back), bounce on entities (items need `stepOn`), knockback overloads (dragon/creaking),
   unifont half-pixel advances (books 3 % wider), a server menu left open by `setScreen(null)`. User decisions on the way: S5 bounce
   absolutes re-based plus ratio asserts, a uitest window that takes no focus. Known issues (guide): the NeoForge 26.2.0.95 early-window
-  dialog on Vulkan, the dev asset cache gaps, 4 pre-existing gameplay bugs pinned by guards (post-M8 patch). Gotchas:
+  dialog on Vulkan, 4 pre-existing gameplay bugs pinned by guards (post-M8 patch); the dev asset cache gaps were refilled in Phase 7. Gotchas:
   [`repo/docs/migration/26.1.2-to-26.2.md`](../../../../repo/docs/migration/26.1.2-to-26.2.md).
 
 ## Global constraints (apply to every milestone)
