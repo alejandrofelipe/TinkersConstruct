@@ -30,12 +30,15 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
    * returns false (vanilla's transform) for the rest:
    * <ul>
    *   <li>Kept from upstream: bow and crossbow draw scaled by the draw time (crossbow merged into the general path), the throw pose with the tool
-   *   diagonal ({@code SPEAR}, see the post-M8 plan N1), eat/drink and brush (same as vanilla), {@code BLOCK} drawn like {@code NONE} (the
-   *   1.20.1 vanilla block pose: Tinkers shields are not {@code ShieldItem}s, and 26.2 vanilla's non-shield block pose would turn them sideways), and
-   *   the riptide spin at 105 degrees instead of vanilla's 65 (upstream's change, about the 45 degrees its throw pose adds for a diagonal tool).</li>
-   *   <li>Vanilla: every other use animation ({@code SPYGLASS} of the zoom modifier, {@code TOOT_HORN}, {@code BUNDLE}, {@code TRIDENT}), which the
-   *   copy had no case for and so drew without any arm transform (as 1.20.1 vanilla did for them); and the hand when not using the item, where
-   *   vanilla's {@code WHACK} swing is the same transform as the copy's and vanilla also honours the {@code swing_animation} component.</li>
+   *   diagonal and the charge scaled by the draw time ({@code TRIDENT}, 1.20.1's {@code SPEAR}: 1.21.11 renamed the trident hold and gave
+   *   {@code SPEAR} to the new kinetic spear jab), eat/drink and brush (same as vanilla), {@code BLOCK} drawn like {@code NONE} (the 1.20.1 vanilla
+   *   block pose: Tinkers shields are not {@code ShieldItem}s, and 26.2 vanilla's non-shield block pose would turn them sideways), the riptide spin
+   *   at 105 degrees instead of vanilla's 65 (upstream's change, about the 45 degrees its throw pose adds for a diagonal tool), and {@code SPYGLASS}
+   *   of the zoom modifier with no arm transform at all: upstream's switch had no case for it, so a zooming tool was drawn at the camera and did not
+   *   show, as vanilla hides a scoping spyglass ({@code Player#isScoping}, which a Tinkers tool is not).</li>
+   *   <li>Vanilla: the other use animations the copy had no case for ({@code TOOT_HORN}, {@code BUNDLE}, the 1.21.11 {@code SPEAR} jab), and the
+   *   hand when not using the item, where vanilla's {@code WHACK} swing is the same transform as the copy's and vanilla also honours the
+   *   {@code swing_animation} component.</li>
    * </ul>
    */
   @Override
@@ -111,7 +114,8 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
           break;
         }
 
-        case SPEAR:
+        // 1.21.11: the trident hold was renamed from SPEAR to TRIDENT (SPEAR is now the kinetic spear jab, left to vanilla)
+        case TRIDENT:
           applyItemArmTransform(poseStack, equipProgress, sideOffset);
           poseStack.translate(sideOffset * -0.5f, 0.7f, 0.1f);
           // change: added 45 degrees to take into account tools being diagonal
@@ -154,7 +158,11 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
           // end: applyBrushTransform
           break;
 
-        // change (26.2): no case in the copy, vanilla applies its arm transform (SPYGLASS, TOOT_HORN, BUNDLE, TRIDENT)
+        // upstream parity: no arm transform while zooming, the tool is drawn at the camera and does not show (upstream's switch had no case for it)
+        case SPYGLASS:
+          break;
+
+        // change (26.2): no case in the copy, vanilla applies its arm transform (TOOT_HORN, BUNDLE, the 1.21.11 SPEAR jab)
         default:
           return false;
       }

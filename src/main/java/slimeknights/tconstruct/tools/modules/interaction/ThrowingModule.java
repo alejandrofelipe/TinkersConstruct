@@ -62,7 +62,8 @@ public enum ThrowingModule implements ModifierModule, GeneralInteractionModifier
 
   @Override
   public ItemUseAnimation getUseAction(IToolStackView tool, ModifierEntry modifier) {
-    return ModifierUtil.blockWhileCharging(tool, ItemUseAnimation.SPEAR);
+    // 1.21.11 renamed the trident hold SPEAR to TRIDENT; the new SPEAR is the kinetic spear jab
+    return ModifierUtil.blockWhileCharging(tool, ItemUseAnimation.TRIDENT);
   }
 
   @Override
