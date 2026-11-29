@@ -47,4 +47,14 @@ class TinkerUiTestScenariosTest extends BaseMcTest {
     assertThat(tags).contains(TinkerUiTestScenarios.STATION, UiTestTags.WORLD, UiTestTags.JEI, UiTestTags.BOOK);
     assertThat(smoke).hasSizeLessThanOrEqualTo(6);
   }
+
+  /** The JEI entity ingredient final check fails on the failures no category scenario was failed for, and only on those */
+  @Test
+  void unblamedEntityFailuresFailTheFinalCheck() {
+    assertThat(TinkerUiTestScenarios.unblamedFailures(Set.of(), Set.of())).isNull();
+    assertThat(TinkerUiTestScenarios.unblamedFailures(Set.of("zombie"), Set.of("zombie"))).isNull();
+    assertThat(TinkerUiTestScenarios.unblamedFailures(Set.of("zombie", "player", "blaze"), Set.of("zombie")))
+      .contains("outside the JEI category scenarios")
+      .endsWith("[blaze, player]");
+  }
 }

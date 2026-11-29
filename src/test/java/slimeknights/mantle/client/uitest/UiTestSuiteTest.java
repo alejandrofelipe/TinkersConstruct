@@ -17,8 +17,11 @@ import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -254,6 +257,25 @@ class UiTestSuiteTest {
       case "equals" -> proxy == args[0];
       default -> throw new UnsupportedOperationException(method.getName());
     });
+  }
+
+  /** A final check fails the run with its problem or when it throws, and a passing one adds no result */
+  @Test
+  void finalChecksRecordOnlyFailures() {
+    Map<String, String> results = new LinkedHashMap<>();
+    results.put("mod:scenario", "ok");
+    Map<Identifier, Supplier<String>> checks = new LinkedHashMap<>();
+    checks.put(Identifier.fromNamespaceAndPath("mod", "passing"), () -> null);
+    checks.put(Identifier.fromNamespaceAndPath("mod", "failing"), () -> "2 unblamed failures");
+    checks.put(Identifier.fromNamespaceAndPath("mod", "throwing"), () -> {
+      throw new IllegalStateException("broken check");
+    });
+
+    UiTestSuite.runFinalChecks(results, checks);
+
+    assertThat(results).containsOnlyKeys("mod:scenario", "mod:failing", "mod:throwing");
+    assertThat(results.get("mod:failing")).isEqualTo("fail: 2 unblamed failures");
+    assertThat(results.get("mod:throwing")).startsWith("fail: check threw ").contains("broken check");
   }
 
   /** Mod info stub answering only its mod id */

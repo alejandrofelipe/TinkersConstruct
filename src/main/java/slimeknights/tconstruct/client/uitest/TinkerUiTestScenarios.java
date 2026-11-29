@@ -62,7 +62,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GlyphSource;
+import net.minecraft.client.gui.font.FontManager;
 import net.minecraft.client.gui.font.FontSet;
+import net.minecraft.client.gui.font.TextRenderable;
+import net.minecraft.client.gui.font.glyphs.BakedGlyph;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -235,6 +241,8 @@ import org.apache.commons.io.FileUtils;
 import org.lwjgl.glfw.GLFW;
 
 import org.jspecify.annotations.Nullable;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.io.File;
 import java.io.IOException;
@@ -245,6 +253,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -282,12 +291,28 @@ public class TinkerUiTestScenarios {
   /** uitest tag: Tinkers armor (trims, armor worn by the player and other entities) */
   static final String ARMOR = UiTestTags.register("armor", "Tinkers armor: trims, armor worn by the player and other entities");
 
+  /** Result key of the final check for JEI entity ingredients that failed to draw outside the JEI category scenarios */
+  static final Identifier JEI_ENTITY_CHECK = TConstruct.getResource("jei_entity_ingredients");
+
   @SubscribeEvent
   static void clientSetup(FMLClientSetupEvent event) {
     if (!UiTestScenarios.isActive()) {
       return;
     }
     registerAll(UiTestScenarios::register, ModList.get().isLoaded("craftingtweaks"));
+    // a JEI category scenario only blames the entity ingredients failing while it is open; one failing before any category opened, or in
+    // another scene, would fail nothing
+    UiTestScenarios.registerFinalCheck(JEI_ENTITY_CHECK, () -> unblamedFailures(EntityIngredientRenderer.failedEntities(), JeiCategoryScenario.BLAMED_ENTITIES));
+  }
+
+  /**
+   * The problem of the failures no scenario was failed for, null when there is none.
+   * @param failed  Everything that failed during the suite
+   * @param blamed  What a scenario already failed for
+   */
+  static <T> @Nullable String unblamedFailures(Collection<T> failed, Collection<T> blamed) {
+    List<String> unblamed = failed.stream().filter(entry -> !blamed.contains(entry)).map(String::valueOf).sorted().toList();
+    return unblamed.isEmpty() ? null : "JEI entity ingredients failed to draw (fallback egg shown) outside the JEI category scenarios: " + unblamed;
   }
 
   /** Hands every Tinkers scenario to the registry; separate from {@link #clientSetup} so unit tests can check the scenarios' tags. */
@@ -305,6 +330,7 @@ public class TinkerUiTestScenarios {
     register.accept(new JeiCategoryTooltipsScenario());
     register.accept(new JeiMantleCookingScenario());
     register.accept(new BookInteriorScenario());
+    register.accept(new BookFontOptionsScenario());
     register.accept(new StationReflowScenario());
     register.accept(new StationCollapsedScenario());
     register.accept(new StationCollapsedOverlayScenario());
@@ -626,6 +652,152 @@ public class TinkerUiTestScenarios {
     }
   }
 
+  /**
+   * A font option (Options > Language: Force Unicode Font, Japanese Glyph Variants) reloads every font set in place ({@code Minecraft#updateFontOptions}
+   * -> {@code FontManager#updateOptions} -> {@code FontSet#reload}), which closes the glyph textures and bakes the glyphs again. The book font
+   * kept the glyphs it had wrapped before, drawing from closed textures ("Texture view ... has been closed!"). The book is drawn, the Japanese
+   * glyph variants option is toggled through its option instance like the Language screen does, and the book is opened again: no book glyph may
+   * draw from a closed texture, and each one must draw the glyph the uniform font set gives now. Control: the toggle closed the textures of the
+   * glyphs from before.
+   */
+  private static class BookFontOptionsScenario implements UiTestScenario {
+    /** Value of the option before the toggle, restored in cleanup; null when not toggled */
+    @Nullable
+    private Boolean japaneseBefore;
+
+    @Override
+    public Identifier id() {
+      return TConstruct.getResource("book_font_options");
+    }
+
+    @Override
+    public Set<String> tags() {
+      return Set.of(GUI, BOOK);
+    }
+
+    private static void openBook() {
+      TinkerBook.MATERIALS_AND_YOU.openGui(Component.literal("Materials and You"), "", null);
+      if (!(new UiTestContext(Minecraft.getInstance()).screen() instanceof BookScreen book)) {
+        throw new IllegalStateException("book_font_options: the book screen did not open");
+      }
+      // cover -> index -> first full spread, as book_interior
+      book.nextPage();
+      book.nextPage();
+    }
+
+    private static FontSet uniform(UiTestContext ctx) {
+      return Objects.requireNonNull(ctx.mc().fontManager.fontSets.get(Identifier.withDefaultNamespace("uniform")), "book_font_options: no vanilla uniform font set");
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      // drawn during the prepare settle, so the book font has wrapped its glyphs before the toggle
+      openBook();
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      return 20;
+    }
+
+    /**
+     * Checked before the reopened book draws: a book glyph from before the toggle crashes the frame ("Texture view ... has been closed!"),
+     * which would end the whole suite rather than fail this scenario.
+     */
+    @Override
+    public void open(UiTestContext ctx) {
+      BakedGlyph before = uniform(ctx).source(false).getGlyph('A');
+      ctx.setScreen(null);
+      OptionInstance<Boolean> japanese = ctx.mc().options.japaneseGlyphVariants();
+      japaneseBefore = japanese.get();
+      japanese.set(!japaneseBefore);
+      if (vanillaEffectClosed(ctx)) {
+        TConstruct.LOG.info("book_font_options: vanilla font white glyph stale after the option toggle (vanilla 26.2 bug), invalidating its cache");
+      }
+      invalidateVanillaFontCaches(ctx);
+      TextRenderable beforeDrawn = before.createGlyph(0, 0, -1, 0, Style.EMPTY, 0, 0);
+      if (beforeDrawn == null || !beforeDrawn.textureView().isClosed()) {
+        throw new IllegalStateException("book_font_options: control: the font option toggle did not close the texture of the uniform glyph 'A' drawn before");
+      }
+      checkBookGlyphs(ctx, "after a font option toggle");
+      openBook();
+    }
+
+    @Override
+    public int settleTicks() {
+      return 40; // book textures/pages lazy-load
+    }
+
+    /** Checked again once the reopened book drew */
+    @Override
+    public void close(UiTestContext ctx) {
+      checkBookGlyphs(ctx, "after drawing the reopened book");
+      ctx.setScreen(null);
+    }
+
+    /** Fails when a printable ASCII book glyph draws from a closed texture or is not the glyph the uniform font set gives now */
+    private static void checkBookGlyphs(UiTestContext ctx, String when) {
+      List<String> problems = new ArrayList<>();
+      GlyphSource vanilla = uniform(ctx).source(false);
+      GlyphSource book = Objects.requireNonNull(TinkerBook.MATERIALS_AND_YOU.fontRenderer, "book_font_options: no book font").provider.glyphs(FontDescription.DEFAULT);
+      for (int codepoint = 0x21; codepoint < 0x7F; codepoint++) {
+        String glyph = Character.toString(codepoint);
+        TextRenderable drawn = book.getGlyph(codepoint).createGlyph(0, 0, -1, 0, Style.EMPTY, 0, 0);
+        TextRenderable expected = vanilla.getGlyph(codepoint).createGlyph(0, 0, -1, 0, Style.EMPTY, 0, 0);
+        if (drawn == null || expected == null) {
+          problems.add("'" + glyph + "' draws nothing (book " + drawn + ", uniform " + expected + ")");
+        } else if (drawn.textureView().isClosed()) {
+          problems.add("'" + glyph + "' draws from a closed texture");
+        } else if (drawn.textureView() != expected.textureView() || drawn.left() != expected.left() || drawn.top() != expected.top()) {
+          problems.add("'" + glyph + "' is not the glyph the uniform font set gives now");
+        }
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException("book_font_options: " + when + ", " + problems.size() + " of 94 ASCII book glyph(s) are stale, first: "
+                                        + String.join("; ", problems.subList(0, Math.min(5, problems.size()))));
+      }
+    }
+
+    @Override
+    public void cleanup(UiTestContext ctx) {
+      ctx.setScreen(null);
+      if (japaneseBefore != null) {
+        ctx.mc().options.japaneseGlyphVariants().set(japaneseBefore);
+        japaneseBefore = null;
+        invalidateVanillaFontCaches(ctx);
+      }
+    }
+
+    /** Checks if the white glyph of the vanilla font (underline, strikethrough, text background) draws from a closed texture */
+    private static boolean vanillaEffectClosed(UiTestContext ctx) {
+      return ctx.mc().font.provider.effect().createEffect(0, 0, 1, 1, 0, -1, 0, 0).textureView().isClosed();
+    }
+
+    /**
+     * Vanilla 26.2 bug: {@code FontManager#updateOptions} reloads the font sets in place but its font providers ({@code CachedFontProvider}) keep
+     * the white glyph they cached, which only a resource reload invalidates. Afterwards any underlined, struck through or backgrounded text of
+     * the vanilla font draws from a closed texture and crashes the frame (here: the HUD in a later scenario). Invalidates them like the reload
+     * does, so the scenarios after this one run on a sane font, and fails if the vanilla white glyph still is stale.
+     */
+    private static void invalidateVanillaFontCaches(UiTestContext ctx) {
+      try {
+        for (String name : List.of("anyGlyphs", "nonFishyGlyphs")) {
+          Field field = FontManager.class.getDeclaredField(name);
+          field.setAccessible(true);
+          Object provider = field.get(ctx.mc().fontManager);
+          Method invalidate = provider.getClass().getDeclaredMethod("invalidate");
+          invalidate.setAccessible(true);
+          invalidate.invoke(provider);
+        }
+      } catch (ReflectiveOperationException e) {
+        throw new IllegalStateException("book_font_options: cannot invalidate the vanilla font caches", e);
+      }
+      if (vanillaEffectClosed(ctx)) {
+        throw new IllegalStateException("book_font_options: the vanilla font white glyph still draws from a closed texture after invalidating its cache");
+      }
+    }
+  }
+
   /** No GUI: asserts the JEI runtime cleanup left no modifier crystal / creative slot item entries. */
   private static class JeiItemListCleanupScenario implements UiTestScenario {
     @Override
@@ -893,6 +1065,8 @@ public class TinkerUiTestScenarios {
     private final Consumer<ClientTickEvent.Post> mouseParker = event -> new UiTestContext(Minecraft.getInstance()).parkMouse();
     /** Entity ingredients that had failed to draw before {@link #open}, failures of earlier scenes */
     private Set<EntityType<?>> failedBefore = Set.of();
+    /** Entity ingredients a category scenario failed for, the rest is left to the {@link #JEI_ENTITY_CHECK} final check */
+    static final Set<EntityType<?>> BLAMED_ENTITIES = new HashSet<>();
 
     private JeiCategoryScenario(String name, IRecipeType<T> type, String mustShowDescription, Predicate<T> mustShow, boolean allMustLayOut,
                                 @Nullable Function<T, List<FluidStack>> castingFluids, int minVisible) {
@@ -1006,6 +1180,7 @@ public class TinkerUiTestScenarios {
       // only grows (a failed type is never drawn again), so the types added since open() are the ones this category failed to draw
       List<EntityType<?>> failed = EntityIngredientRenderer.failedEntities().stream().filter(type -> !failedBefore.contains(type)).toList();
       if (!failed.isEmpty()) {
+        BLAMED_ENTITIES.addAll(failed);
         throw new IllegalStateException(id().getPath() + ": JEI entity ingredients failed to draw (fallback egg shown): " + failed);
       }
     }
@@ -1857,11 +2032,14 @@ public class TinkerUiTestScenarios {
         ToolStack tool = ToolStack.from(worn);
         String material = tool.getPersistentData().getString(TrimModule.materialKey(trimModifier));
         if (!worn.is(TinkerTools.plateArmor.get(trim.type)) || tool.getModifierLevel(trimModifier) != 1 || !trim.trimMaterial.equals(material)) {
-          ServerPlayer server = ctx.serverLevel().getServer().getPlayerList().getPlayers().getFirst();
+          // read on the server thread
+          String serverState = ctx.callOnServer(() -> {
+            ServerPlayer server = ctx.serverLevel().getServer().getPlayerList().getPlayers().getFirst();
+            return "worn " + server.getItemBySlot(trim.type.getSlot()) + ", open menu " + server.containerMenu.getClass().getSimpleName();
+          });
           throw new IllegalStateException("trimmed_armor: worn " + trim.type + " lacks its trim, found " + worn + " with material '" + material + "'"
             // a sync problem rather than a data one when the server has it: the server only syncs its open menu, armor lives in the inventory menu
-            + " (server: worn " + server.getItemBySlot(trim.type.getSlot()) + ", open menu " + server.containerMenu.getClass().getSimpleName()
-            + "; client open menu " + player.containerMenu.getClass().getSimpleName() + ")");
+            + " (server: " + serverState + "; client open menu " + player.containerMenu.getClass().getSimpleName() + ")");
         }
         TrimMaterial trimMaterial = materials.getValue(Identifier.parse(trim.trimMaterial));
         TrimPattern pattern = patterns.getValue(Identifier.parse(trim.pattern));
