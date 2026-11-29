@@ -43,11 +43,11 @@ public class BounceGameTests {
   private static final double DROP = 6;
   /** Allowed difference to the reference apex, in blocks */
   private static final double TOLERANCE = 0.1;
-  /** Pad positions in the 9x9x9 arena, one per bouncy block */
+  /** Pad positions in the 9x9x9 arena, one per bouncy block, two blocks apart so neighbouring entities never touch */
   private static final List<BlockPos> PADS = List.of(
-    new BlockPos(1, 0, 1), new BlockPos(4, 0, 1), new BlockPos(7, 0, 1),
-    new BlockPos(1, 0, 4), new BlockPos(4, 0, 4), new BlockPos(7, 0, 4),
-    new BlockPos(1, 0, 7));
+    new BlockPos(1, 0, 1), new BlockPos(3, 0, 1), new BlockPos(5, 0, 1), new BlockPos(7, 0, 1),
+    new BlockPos(1, 0, 3), new BlockPos(3, 0, 3), new BlockPos(5, 0, 3), new BlockPos(7, 0, 3),
+    new BlockPos(1, 0, 5), new BlockPos(3, 0, 5));
 
   /** Every bouncy block, in pad order */
   private static Map<String, Supplier<BlockState>> pads() {
@@ -57,6 +57,11 @@ public class BounceGameTests {
     }
     pads.put("slimesteel", () -> TinkerMaterials.slimesteel.get().defaultBlockState());
     pads.put("slime_block", Blocks.SLIME_BLOCK::defaultBlockState);
+    // Tinkers' slime blocks (earth is the vanilla block): 26.2 bounces only off a block's restitution property, which a SlimeBlock subclass does not
+    // inherit, so each must declare it (26.1.2: inherited SlimeBlock#updateEntityMovementAfterFallOn)
+    for (SlimeType type : SlimeType.TINKER) {
+      pads.put("slime_" + type.getSerializedName(), () -> TinkerWorld.slime.get(type).defaultBlockState());
+    }
     return pads;
   }
 
@@ -75,7 +80,11 @@ public class BounceGameTests {
     Map.entry("mob/congealed_ender", 4.242), Map.entry("mob/slimesteel", 2.387), Map.entry("mob/slime_block", 4.242),
     // items: congealed slime also lifts them off the ground (no friction tick), so they rise higher than from the vanilla slime block
     Map.entry("item/congealed_earth", 2.460), Map.entry("item/congealed_sky", 2.460), Map.entry("item/congealed_ichor", 2.460),
-    Map.entry("item/congealed_ender", 2.460), Map.entry("item/slimesteel", 1.108), Map.entry("item/slime_block", 2.089));
+    Map.entry("item/congealed_ender", 2.460), Map.entry("item/slimesteel", 1.108), Map.entry("item/slime_block", 2.089),
+    // Tinkers' slime blocks bounce exactly like the vanilla slime block (26.1.2: same SlimeBlock hook)
+    Map.entry("player/slime_sky", 4.242), Map.entry("player/slime_ichor", 4.242), Map.entry("player/slime_ender", 4.242),
+    Map.entry("mob/slime_sky", 4.242), Map.entry("mob/slime_ichor", 4.242), Map.entry("mob/slime_ender", 4.242),
+    Map.entry("item/slime_sky", 2.089), Map.entry("item/slime_ichor", 2.089), Map.entry("item/slime_ender", 2.089));
 
   /**
    * Rebound apex relative to the vanilla slime block of the same kind and run, by kind and pad family. These held on 26.1.2 and 26.2 alike (living:
@@ -83,9 +92,9 @@ public class BounceGameTests {
    * that move every block in proportion.
    */
   private static final Map<String, Double> RATIO = Map.of(
-    "player/congealed", 1.0, "player/slimesteel", 0.563,
-    "mob/congealed", 1.0, "mob/slimesteel", 0.563,
-    "item/congealed", 1.18, "item/slimesteel", 0.53);
+    "player/congealed", 1.0, "player/slimesteel", 0.563, "player/slime", 1.0,
+    "mob/congealed", 1.0, "mob/slimesteel", 0.563, "mob/slime", 1.0,
+    "item/congealed", 1.18, "item/slimesteel", 0.53, "item/slime", 1.0);
   /** Allowed difference to the reference ratio */
   private static final double RATIO_TOLERANCE = 0.03;
 
@@ -94,8 +103,13 @@ public class BounceGameTests {
     if (key.endsWith("/slime_block")) {
       return null;
     }
-    int congealed = key.indexOf("/congealed_");
-    return congealed >= 0 ? key.substring(0, congealed) + "/congealed" : key;
+    for (String family : List.of("congealed", "slime")) {
+      int start = key.indexOf("/" + family + "_");
+      if (start >= 0) {
+        return key.substring(0, start) + "/" + family;
+      }
+    }
+    return key;
   }
 
   /** One falling entity and its rebound bookkeeping */
