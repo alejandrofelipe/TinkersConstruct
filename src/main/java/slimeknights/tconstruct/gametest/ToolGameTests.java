@@ -38,6 +38,7 @@ import net.neoforged.neoforge.fluids.FluidType;
 import net.minecraft.world.entity.animal.pig.Pig;
 import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.gadgets.TinkerGadgets;
+import slimeknights.tconstruct.gadgets.item.PiggyBackPackItem;
 import slimeknights.tconstruct.library.fluid.FluidAction;
 import slimeknights.tconstruct.library.modifiers.fluid.EffectLevel;
 import slimeknights.tconstruct.library.modifiers.fluid.FluidEffectContext;
@@ -722,6 +723,13 @@ public class ToolGameTests {
       InteractionResult control = interactAt(stick, other, new Vec3(0, 0.5, 0));
       helper.assertFalse(control.consumesAction(), Component.literal("control: a pig clicked with a stick consumed the action (" + control + "), so the pack check proves nothing"));
       helper.assertFalse(InteractionHandler.hasCapturedClickLocation(), Component.literal("click location left captured after the pickup"));
+      // the pack's permit covers its own passenger only: another mob mounting the same player while it is held (e.g. from a mount event listener) is refused
+      Player carrier = helper.makeMockPlayer(GameType.SURVIVAL);
+      carrier.setPos(other.position().add(-1.5, 0, 0));
+      boolean leaked = PiggyBackPackItem.withMountPermit(pig, carrier, () -> other.startRiding(carrier, true, true));
+      helper.assertFalse(leaked || other.getVehicle() != null, Component.literal("a mob mounted a player under the permit for another passenger, the piggyback exception is keyed by the vehicle only"));
+      boolean permitted = PiggyBackPackItem.withMountPermit(other, carrier, () -> other.startRiding(carrier, true, true));
+      helper.assertTrue(permitted && other.getVehicle() == carrier, Component.literal("control: the permit for this passenger did not let it mount, it rides " + other.getVehicle()));
     } finally {
       pig.stopRiding();
       other.stopRiding();

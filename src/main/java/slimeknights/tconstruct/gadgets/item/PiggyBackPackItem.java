@@ -32,6 +32,7 @@ import slimeknights.tconstruct.gadgets.capability.PiggybackCapability;
 import slimeknights.tconstruct.gadgets.capability.PiggybackHandler;
 
 import org.jspecify.annotations.Nullable;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 public class PiggyBackPackItem extends TooltipItem {
@@ -113,14 +114,8 @@ public class PiggyBackPackItem extends TooltipItem {
       // todo: possibly throw off all passengers of the target
       // 1.21.9: startRiding gained sendGameEvent; true keeps the ENTITY_MOUNT game event (emitted by addPassenger before 1.21.9) and the start-riding criterion trigger
       // 1.21.4: startRiding refuses a vehicle whose type does not save (the player), EntityMixin lets this one mount through
-      mountingVehicle = toRide;
-      boolean mounted;
-      try {
-        mounted = target.startRiding(toRide, true, true);
-      } finally {
-        mountingVehicle = null;
-      }
-      if (mounted) {
+      Entity vehicle = toRide;
+      if (withMountPermit(target, vehicle, () -> target.startRiding(vehicle, true, true))) {
         if (player instanceof ServerPlayer) {
           TinkerNetwork.getInstance().sendVanillaPacket(player, new ClientboundSetPassengersPacket(player));
         }
@@ -130,17 +125,33 @@ public class PiggyBackPackItem extends TooltipItem {
     return false;
   }
 
-  /** Vehicle the pack is mounting its target on right now (server thread), null otherwise */
+  /** Passenger and vehicle of the mount the pack is making right now (server thread), null otherwise */
   @Nullable
-  private static Entity mountingVehicle;
+  private static Entity mountingPassenger, mountingVehicle;
 
   /**
-   * Checks if the pack is mounting an entity on the given vehicle right now. Since 1.21.4 {@code Entity#startRiding} refuses a vehicle whose type
-   * does not save, which includes every player ({@code EntityType.PLAYER} is {@code noSave()}), so the pack could never pick anything up;
-   * {@code EntityMixin} skips that one check for this mount only, restoring the 1.21.1 behaviour (a carried mob is dismounted on logout).
+   * Runs the mount with the permit for exactly this passenger on this vehicle, see {@link #isMountingOn}. Public for the gametest that checks no
+   * other mount gets through while the permit is held.
    */
-  public static boolean isMountingOn(Entity vehicle) {
-    return mountingVehicle != null && mountingVehicle == vehicle;
+  public static boolean withMountPermit(Entity passenger, Entity vehicle, BooleanSupplier mount) {
+    mountingPassenger = passenger;
+    mountingVehicle = vehicle;
+    try {
+      return mount.getAsBoolean();
+    } finally {
+      mountingPassenger = null;
+      mountingVehicle = null;
+    }
+  }
+
+  /**
+   * Checks if the pack is mounting this passenger on this vehicle right now. Since 1.21.4 {@code Entity#startRiding} refuses a vehicle whose type
+   * does not save, which includes every player ({@code EntityType.PLAYER} is {@code noSave()}), so the pack could never pick anything up;
+   * {@code EntityMixin} skips that one check for this mount only, restoring the 1.21.1 behaviour (a carried mob is dismounted on logout). Keyed by
+   * both entities, so another entity mounting the same player meanwhile (e.g. from a mount event listener) is still refused.
+   */
+  public static boolean isMountingOn(Entity passenger, Entity vehicle) {
+    return mountingVehicle != null && mountingVehicle == vehicle && mountingPassenger == passenger;
   }
 
   private int getEntitiesCarriedCount(LivingEntity player) {
