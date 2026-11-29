@@ -112,7 +112,15 @@ public class PiggyBackPackItem extends TooltipItem {
     if (!toRide.isVehicle() && count < MAX_ENTITY_STACK) {
       // todo: possibly throw off all passengers of the target
       // 1.21.9: startRiding gained sendGameEvent; true keeps the ENTITY_MOUNT game event (emitted by addPassenger before 1.21.9) and the start-riding criterion trigger
-      if (target.startRiding(toRide, true, true)) {
+      // 1.21.4: startRiding refuses a vehicle whose type does not save (the player), EntityMixin lets this one mount through
+      mountingVehicle = toRide;
+      boolean mounted;
+      try {
+        mounted = target.startRiding(toRide, true, true);
+      } finally {
+        mountingVehicle = null;
+      }
+      if (mounted) {
         if (player instanceof ServerPlayer) {
           TinkerNetwork.getInstance().sendVanillaPacket(player, new ClientboundSetPassengersPacket(player));
         }
@@ -120,6 +128,19 @@ public class PiggyBackPackItem extends TooltipItem {
       }
     }
     return false;
+  }
+
+  /** Vehicle the pack is mounting its target on right now (server thread), null otherwise */
+  @Nullable
+  private static Entity mountingVehicle;
+
+  /**
+   * Checks if the pack is mounting an entity on the given vehicle right now. Since 1.21.4 {@code Entity#startRiding} refuses a vehicle whose type
+   * does not save, which includes every player ({@code EntityType.PLAYER} is {@code noSave()}), so the pack could never pick anything up;
+   * {@code EntityMixin} skips that one check for this mount only, restoring the 1.21.1 behaviour (a carried mob is dismounted on logout).
+   */
+  public static boolean isMountingOn(Entity vehicle) {
+    return mountingVehicle != null && mountingVehicle == vehicle;
   }
 
   private int getEntitiesCarriedCount(LivingEntity player) {
