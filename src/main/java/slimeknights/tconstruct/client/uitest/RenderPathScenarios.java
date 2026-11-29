@@ -181,8 +181,10 @@ final class RenderPathScenarios {
   }
 
   /**
-   * How strongly the frame repeats itself horizontally: the lag in pixels at which the brightness (red + green + blue) correlates best with itself
-   * shifted right, that correlation, and the brightness deviation of the frame. A flat frame has no deviation and no correlation.
+   * How strongly the frame repeats itself horizontally: the lag in pixels at which the brightness (red + green + blue), minus the mean of its row,
+   * correlates best with itself shifted right, that correlation, and the deviation of the brightness from its row mean. Taking out the row means
+   * leaves only what changes along a row: a flat frame or one that only changes from row to row (a vertical gradient) has no deviation and no
+   * correlation, so a fog gradient cannot correlate at every lag and leave the best lag to the noise on top of it.
    */
   record Periodicity(int lag, double correlation, double deviation) {
     @Override
@@ -206,33 +208,40 @@ final class RenderPathScenarios {
   /** Finds the {@link Periodicity} of rows of brightness values (all the same width) for lags in [{@code minLag}, {@code maxLag}], every other column */
   static Periodicity horizontalPeriodicity(int[][] rows, int minLag, int maxLag) {
     int width = rows[0].length;
-    double sum = 0, sumSquared = 0;
-    for (int[] row : rows) {
-      for (int brightness : row) {
-        sum += brightness;
-        sumSquared += (double) brightness * brightness;
+    // brightness minus the row mean
+    double[][] centered = new double[rows.length][width];
+    double sumSquared = 0;
+    for (int y = 0; y < rows.length; y++) {
+      double mean = 0;
+      for (int brightness : rows[y]) {
+        mean += brightness;
+      }
+      mean /= width;
+      for (int x = 0; x < width; x++) {
+        centered[y][x] = rows[y][x] - mean;
+        sumSquared += centered[y][x] * centered[y][x];
       }
     }
-    double count = (double) rows.length * width;
-    double deviation = Math.sqrt(Math.max(0, sumSquared / count - (sum / count) * (sum / count)));
+    double deviation = Math.sqrt(sumSquared / ((double) rows.length * width));
     int bestLag = 0;
     double best = 0;
     for (int lag = minLag; lag <= maxLag && lag < width; lag++) {
       double a = 0, b = 0, aa = 0, bb = 0, ab = 0;
       int pairs = 0;
-      for (int[] row : rows) {
+      for (double[] row : centered) {
         for (int x = 0; x + lag < width; x += 2) {
-          int left = row[x], right = row[x + lag];
+          double left = row[x], right = row[x + lag];
           a += left;
           b += right;
-          aa += (double) left * left;
-          bb += (double) right * right;
-          ab += (double) left * right;
+          aa += left * left;
+          bb += right * right;
+          ab += left * right;
           pairs++;
         }
       }
       double varianceA = aa / pairs - (a / pairs) * (a / pairs), varianceB = bb / pairs - (b / pairs) * (b / pairs);
-      if (varianceA > 0 && varianceB > 0) {
+      // rounding leaves a few 1e-30 of variance on rows that were all one value
+      if (varianceA > 1e-9 && varianceB > 1e-9) {
         double correlation = (ab / pairs - (a / pairs) * (b / pairs)) / Math.sqrt(varianceA * varianceB);
         if (correlation > best) {
           best = correlation;
@@ -243,14 +252,15 @@ final class RenderPathScenarios {
     return new Periodicity(bestLag, best, deviation);
   }
 
-  /** Least brightness deviation (red + green + blue) of the frame and least correlation at the tile period, for {@link #cameraTilingProblem} */
+  /** Least brightness deviation (red + green + blue) along the rows and least correlation at the tile period, for {@link #cameraTilingProblem} */
   static final double MIN_TILING_DEVIATION = 0.5, MIN_TILING_CORRELATION = 0.9;
   /** Range of the tile period of the fluid camera overlay as a fraction of the width: about 0.4 at 16:9 (4 tiles over the quad) */
   static final double MIN_TILING_PERIOD = 0.30, MAX_TILING_PERIOD = 0.50;
 
   /**
-   * Checks that the periodicity is the camera texture's tiling: enough contrast, a strong correlation, and at the expected period. The period matters:
-   * a frame that only changes from row to row (a vertical gradient) correlates fully at every lag, and its best lag is the first one searched.
+   * Checks that the periodicity is the camera texture's tiling: enough contrast along the rows, a strong correlation, and at the expected period. A
+   * frame that only changes from row to row (a fog gradient) has neither contrast nor correlation once the row means are out
+   * ({@link #horizontalPeriodicity}); the period window still rejects a frame repeating at some other period.
    * @return  the problem, or null if the frame shows the tiling
    */
   static @Nullable String cameraTilingProblem(Periodicity periodicity, int width) {

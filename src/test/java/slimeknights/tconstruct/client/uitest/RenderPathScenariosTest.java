@@ -56,7 +56,7 @@ class RenderPathScenariosTest extends BaseMcTest {
     assertThat(RenderPathScenarios.cameraTilingProblem(periodicity, WIDTH)).isNull();
   }
 
-  /** A frame that only changes from row to row correlates fully at every lag: only the expected period tells it from the tiled texture */
+  /** A frame that only changes from row to row has nothing left once the row means are out: no contrast, no correlation */
   @Test
   void verticalGradientFailsTheCameraTilingCheck() {
     int[][] rows = new int[ROWS][WIDTH];
@@ -64,9 +64,41 @@ class RenderPathScenariosTest extends BaseMcTest {
       Arrays.fill(rows[y], 300 + y / 4);
     }
     Periodicity periodicity = RenderPathScenarios.horizontalPeriodicity(rows, MIN_LAG, MAX_LAG);
-    assertThat(periodicity.correlation()).isGreaterThan(0.99);
-    assertThat(periodicity.deviation()).isGreaterThan(0.5);
-    assertThat(RenderPathScenarios.cameraTilingProblem(periodicity, WIDTH)).isNotNull().contains("period");
+    assertThat(periodicity.correlation()).isZero();
+    assertThat(periodicity.deviation()).isZero();
+    assertThat(RenderPathScenarios.cameraTilingProblem(periodicity, WIDTH)).isNotNull();
+  }
+
+  /**
+   * A vertical gradient with noise on top: with the raw brightness the gradient correlates at about 1 at every lag and the noise picks the best lag,
+   * landing in the accepted period window for about 40 % of the lags searched. With the row means out only the noise is left, which does not repeat.
+   */
+  @Test
+  void noisyVerticalGradientFailsTheCameraTilingCheck() {
+    Random random = new Random(11);
+    int[][] rows = new int[ROWS][WIDTH];
+    for (int y = 0; y < ROWS; y++) {
+      for (int x = 0; x < WIDTH; x++) {
+        rows[y][x] = 300 + y / 4 + random.nextInt(3);
+      }
+    }
+    Periodicity periodicity = RenderPathScenarios.horizontalPeriodicity(rows, MIN_LAG, MAX_LAG);
+    assertThat(periodicity.correlation()).isLessThan(0.2);
+    assertThat(RenderPathScenarios.cameraTilingProblem(periodicity, WIDTH)).isNotNull().contains("correlation");
+  }
+
+  /** The tiled texture over a fog gradient still shows its period: the gradient goes with the row means */
+  @Test
+  void faintTilesOverAVerticalGradientPassTheCameraTilingCheck() {
+    int[][] rows = faintTiles(514.3);
+    for (int y = 0; y < ROWS; y++) {
+      for (int x = 0; x < WIDTH; x++) {
+        rows[y][x] += y / 4;
+      }
+    }
+    Periodicity periodicity = RenderPathScenarios.horizontalPeriodicity(rows, MIN_LAG, MAX_LAG);
+    assertThat(periodicity.lag()).isBetween(512, 516);
+    assertThat(RenderPathScenarios.cameraTilingProblem(periodicity, WIDTH)).isNull();
   }
 
   @Test
