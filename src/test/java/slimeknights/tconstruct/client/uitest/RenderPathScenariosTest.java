@@ -101,31 +101,62 @@ class RenderPathScenariosTest extends BaseMcTest {
     assertThat(RenderPathScenarios.cameraTilingProblem(periodicity, WIDTH)).isNull();
   }
 
+  /** A horizontal ramp one brightness level up every {@code step} pixels, plus noise of 0 to {@code noise - 1} levels (none if 0) from the seed */
+  private static int[][] horizontalRamp(int step, int noise, long seed) {
+    Random random = new Random(seed);
+    int[][] rows = new int[ROWS][WIDTH];
+    for (int[] row : rows) {
+      for (int x = 0; x < WIDTH; x++) {
+        row[x] = 300 + x / step + (noise > 0 ? random.nextInt(noise) : 0);
+      }
+    }
+    return rows;
+  }
+
   /**
-   * A horizontal gradient with noise survives the row means and correlates with itself at every lag (over 0.9), so only the period window rejects it.
-   * The correlation falls as the lag grows (the overlapping stretch of the ramp gets shorter, so the noise weighs more) and peaks where the brightness
-   * steps of the quantized ramp line up: the search minimum for steps of 4 and 16 pixels, three steps (192) for steps of 64. For the peak to reach
-   * the window (0.30 of the width) the steps must be about 128 pixels wide or more, i.e. the ramp spans 10 brightness levels or fewer, and then
-   * noise of one level keeps the correlation under 0.9 (about 0.89 for steps of 128).
+   * A horizontal gradient survives the row means and correlates with itself at every lag; the correlation falls as the lag grows (the overlapping
+   * stretch of the ramp gets shorter, so the noise weighs more) and peaks where the brightness steps of the quantized ramp line up. For steps of 4 to
+   * 128 pixels with noise of 0 to 2 levels that peak is at 0.125 to 0.151 of the width, below the period window, which rejects them; the correlation
+   * is over 0.9 for steps of 4, 16 and 64 (0.9999, 0.998, 0.973), so only the window rejects those. Measured over 15 seeds per step (60 for 128),
+   * the peak's period varies by 0.002 of the width at most, so the fixed seeds are not lucky ones. Steps of 128 also correlate under 0.9 (0.892 to
+   * 0.894 over the 60 seeds): a margin of 0.006 only, so that is not asserted.
    */
   @Test
-  void noisyHorizontalGradientFailsTheCameraTilingCheck() {
-    for (int divisor : new int[] {4, 16, 64, 128}) {
-      Random random = new Random(divisor);
-      int[][] rows = new int[ROWS][WIDTH];
-      for (int[] row : rows) {
-        for (int x = 0; x < WIDTH; x++) {
-          row[x] = 300 + x / divisor + random.nextInt(3);
-        }
+  void noisyNarrowStepGradientFailsOnThePeriodWindow() {
+    for (int step : new int[] {4, 16, 64, 128}) {
+      Periodicity periodicity = RenderPathScenarios.horizontalPeriodicity(horizontalRamp(step, 3, step), MIN_LAG, MAX_LAG);
+      if (step < 128) {
+        assertThat(periodicity.correlation()).as("ramp x / %d", step).isGreaterThan(0.95);
       }
-      Periodicity periodicity = RenderPathScenarios.horizontalPeriodicity(rows, MIN_LAG, MAX_LAG);
-      if (divisor < 128) {
-        assertThat(periodicity.correlation()).as("ramp x / %d", divisor).isGreaterThan(0.9);
-        assertThat(periodicity.lag() / (double) WIDTH).as("ramp x / %d", divisor).isLessThan(RenderPathScenarios.MIN_TILING_PERIOD);
-      } else {
-        assertThat(periodicity.correlation()).as("ramp x / %d", divisor).isLessThan(RenderPathScenarios.MIN_TILING_CORRELATION);
-      }
-      assertThat(RenderPathScenarios.cameraTilingProblem(periodicity, WIDTH)).as("ramp x / %d", divisor).isNotNull();
+      assertThat(periodicity.lag() / (double) WIDTH).as("ramp x / %d", step).isLessThan(0.2);
+      assertThat(RenderPathScenarios.cameraTilingProblem(periodicity, WIDTH)).as("ramp x / %d", step).isNotNull();
+    }
+  }
+
+  /**
+   * Steps of 400 to 500 pixels line up inside the period window, and only noise of about the step size rejects them: with noise of one level
+   * (0 or 1) the correlation is 0.53 to 0.63 over 30 seeds per step, far under 0.9.
+   */
+  @Test
+  void noisyWideStepGradientFailsOnCorrelation() {
+    for (int step : new int[] {400, 450, 500}) {
+      Periodicity periodicity = RenderPathScenarios.horizontalPeriodicity(horizontalRamp(step, 2, step), MIN_LAG, MAX_LAG);
+      assertThat(periodicity.correlation()).as("ramp x / %d", step).isLessThan(0.75);
+      assertThat(RenderPathScenarios.cameraTilingProblem(periodicity, WIDTH)).as("ramp x / %d", step).isNotNull();
+    }
+  }
+
+  /**
+   * Known limit, pinned: clean bands 400 to 500 pixels wide correlate 1.0 at periods of 0.31 to 0.39 of the width and pass the check. Acceptable
+   * because the frame under the fluid camera overlay is the flat fog of the fluid, with no gradient; this case fails if the check gets stricter.
+   */
+  @Test
+  void cleanWideBandsPassTheCameraTilingCheck() {
+    for (int step : new int[] {400, 500}) {
+      Periodicity periodicity = RenderPathScenarios.horizontalPeriodicity(horizontalRamp(step, 0, 0), MIN_LAG, MAX_LAG);
+      assertThat(periodicity.lag()).as("bands of %d", step).isEqualTo(step);
+      assertThat(periodicity.correlation()).as("bands of %d", step).isGreaterThan(0.999);
+      assertThat(RenderPathScenarios.cameraTilingProblem(periodicity, WIDTH)).as("bands of %d", step).isNull();
     }
   }
 
