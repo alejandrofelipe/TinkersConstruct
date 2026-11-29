@@ -208,8 +208,9 @@ public class PiggyBackPackItem extends TooltipItem {
       return true;
     }
 
-    // 1.21.4: MobEffect#initializeClient was removed; GadgetClientEvents registers this on RegisterClientExtensionsEvent (it was never
+    // 1.21.4: MobEffect#initializeClient was removed; CommonsClientEvents registers this on RegisterClientExtensionsEvent (it was never
     // registered from 1.21.4 to the M8 review, so the icons fell back to the plain effect sprite)
+    @Override
     public void initializeClient(Consumer<IClientMobEffectExtensions> consumer) {
       consumer.accept(new IClientMobEffectExtensions() {
         private static final Identifier[] ICONS = {

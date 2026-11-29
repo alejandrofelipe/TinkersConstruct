@@ -385,6 +385,7 @@ public class TinkerUiTestScenarios {
     register.accept(new FluidDepthTestScenario());
     register.accept(new WoodSignsScenario());
     RenderPathScenarios.register(register);
+    ClientExtensionScenarios.register(register);
     for (int i = 0; i < WoodSignsScenario.WOODS.size(); i++) {
       register.accept(new SignEditScreenScenario(i));
     }

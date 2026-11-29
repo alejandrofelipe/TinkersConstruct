@@ -514,8 +514,7 @@ public class ModifiableItem extends Item implements IModifiableDisplay {
     return toolForRendering;
   }
 
-  // PORT 1.21.4: IItemExtension#initializeClient was removed; client item extensions now register via
-  // RegisterClientExtensionsEvent. Kept as a plain helper until the client phase rewires it.
+  /** Creates the client extensions (first person arm transforms). 1.21.4: {@code IItemExtension#initializeClient} was removed, {@code ToolClientEvents} calls this */
   public void initializeClient(Consumer<IClientItemExtensions> consumer) {
     consumer.accept(ModifiableItemClientExtension.INSTANCE);
   }
