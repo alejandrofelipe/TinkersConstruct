@@ -34,6 +34,7 @@ import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsE
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -210,9 +211,12 @@ public class ToolClientEvents extends ClientEventBase {
   /**
    * 1.21.4: {@code IItemExtension#initializeClient} was removed, so register the client extensions of Tinkers items here: the worn armor renderers of
    * armor items, and the first person arm transforms of tools, launchers and the crossbow (its loaded arm pose too). The tool ones were never
-   * registered from 1.21.4 to the post-M8 patch.
+   * registered from 1.21.4 to the post-M8 patch. Every Tinkers item class in the registry, whatever its namespace: JSON Things tools and armor
+   * ({@code FlexItemTypes}) live in their pack's namespace and nothing else registers theirs. Lowest priority, after every mod's normal listeners
+   * ({@code ModLoader#postEvent} runs each priority across all mods), so an addon registering its own extension for its item comes first and is
+   * skipped here instead of failing as a duplicate.
    */
-  @SubscribeEvent
+  @SubscribeEvent(priority = EventPriority.LOWEST)
   static void registerClientExtensions(RegisterClientExtensionsEvent event) {
     for (Item item : BuiltInRegistries.ITEM) {
       if (!event.isItemRegistered(item)) {
