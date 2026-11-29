@@ -286,7 +286,8 @@ public class BounceGameTests {
   private static final List<String> CEILINGS = List.of("stone", "congealed_earth", "slimesteel", "slime_block");
   /** Damage taken and rebound below the ceiling contact measured on 26.1.2, as {@code damage, rebound} */
   private static final Map<String, double[]> CEILING_REFERENCE = Map.of(
-    // on 26.1.2 no ceiling rebounds: the effect sets the upwards speed and the block hooks only reverse a downwards one; slime cancels the damage
+    // no ceiling rebounds (upstream behaviour, kept on purpose by the post-M8 patch: nothing in the upstream code or commit says a ceiling bounce
+    // was meant): the effect sets the upwards speed and the block hooks only reverse a downwards one; slime cancels the damage
     "stone", new double[] {1, 0},
     "congealed_earth", new double[] {0, 0},
     "slimesteel", new double[] {0, 0},
@@ -294,7 +295,8 @@ public class BounceGameTests {
 
   /**
    * The antigravity effect makes a mob fall up into a ceiling: {@code AntigravityEffect} deals the fall damage of the ceiling block (none for slime)
-   * and calls the block's bounce hook with the upwards speed. Records the damage taken and how far the mob rebounds away from the ceiling.
+   * and calls the block's bounce hook with the upwards speed. Records the damage taken and how far the mob rebounds away from the ceiling. Documented
+   * upstream behaviour, not a known issue: no ceiling rebounds, slime only cancels the damage (see the post-M8 patch plan, item 3).
    */
   @TinkerGameTest(template = "gametest/empty_9x9x9", timeoutTicks = 200)
   public static void antigravity_ceiling_bounce(GameTestHelper helper) {
