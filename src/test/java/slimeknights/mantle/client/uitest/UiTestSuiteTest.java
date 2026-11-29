@@ -8,6 +8,7 @@ import net.neoforged.fml.ModLoadingIssue;
 import net.neoforged.neoforgespi.language.IModInfo;
 import net.neoforged.neoforgespi.locating.IModFile;
 import org.junit.jupiter.api.Test;
+import org.lwjgl.glfw.GLFW;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
@@ -88,6 +89,16 @@ class UiTestSuiteTest {
   void worldPromptCallbacksResolve() {
     assertThat(UiTestSuite.CONFIRM_CALLBACK.get().getType()).isEqualTo(BooleanConsumer.class);
     assertThat(UiTestSuite.BACKUP_PROCEED.get().getType()).isEqualTo(BackupConfirmScreen.Listener.class);
+  }
+
+  /** The uitest window must not take the focus: GLFW_FOCUS_ON_SHOW off, set while the window was still hidden (before vanilla shows it) */
+  @Test
+  void windowFocusProblemNeedsFocusOnShowOffBeforeTheShow() {
+    assertThat(UiTestWindow.focusProblem(GLFW.GLFW_FALSE, true)).isNull();
+    // never set (the hook did not run), set too late (early loading window, already shown and focused), or set but still on
+    assertThat(UiTestWindow.focusProblem(GLFW.GLFW_TRUE, null)).contains("never turned off");
+    assertThat(UiTestWindow.focusProblem(GLFW.GLFW_FALSE, false)).contains("after the window was shown");
+    assertThat(UiTestWindow.focusProblem(GLFW.GLFW_TRUE, true)).contains("expected GLFW_FALSE");
   }
 
   /** A forced backend that fails to start makes vanilla fall back to the other one ({@code Minecraft} catches {@code BackendCreationException}) */

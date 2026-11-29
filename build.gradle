@@ -204,35 +204,29 @@ tasks.matching { it.name == 'runClientUiTest' }.configureEach {
         }
         // every run starts like a fresh instance, on the first-launch accessibility screen, so UiTestSuite's skip of it is
         // exercised each time (a fresh run dir without options.txt opens it anyway)
+        // the suite runs without the window focus (the window never takes it, UiTestWindow), so losing it must not pause the game:
+        // pauseOnLostFocus off from the first frame (UiTestInput also turns it off in memory once the suite arms)
         def uiTestOptions = file('run/clientUiTest/options.txt')
         if (uiTestOptions.isFile()) {
-            uiTestOptions.text = uiTestOptions.text.replaceAll(/(?m)^onboardAccessibility:false$/, 'onboardAccessibility:true')
+            uiTestOptions.text = uiTestOptions.text
+                .replaceAll(/(?m)^onboardAccessibility:false$/, 'onboardAccessibility:true')
+                .replaceAll(/(?m)^pauseOnLostFocus:true$/, 'pauseOnLostFocus:false')
         }
-        // 26.2 (NeoForge 26.2.0.95): the game takes over FML's early loading window, which holds an OpenGL context, whatever the
-        // backend; Vulkan then fails to create its window surface (boot error dialog). Vulkan runs go without the early window
-        // (the value a Vulkan run replaced is kept in a marker file and restored by the next other run; a manual setting is left alone)
-        def vulkan = project.findProperty('uitestBackend')?.toString()?.trim()?.equalsIgnoreCase('vulkan')
+        // uitest runs go without FML's early loading window (run/clientUiTest only, runClient keeps it):
+        // - FML creates and shows it, focused, before any mod code runs, and the game takes it over, so UiTestWindow can only keep a window
+        //   vanilla creates (hidden until glfwShowWindow) from taking the focus;
+        // - 26.2 (NeoForge 26.2.0.95): the game takes it over whatever the backend, holding an OpenGL context, and Vulkan then fails to
+        //   create its window surface (boot error dialog)
         def fmlConfig = file('run/clientUiTest/config/fml.toml')
-        def earlyWindowMarker = file('run/clientUiTest/config/uitest-vulkan-early-window.txt')
         def earlyWindowLine = /(?m)^earlyWindowControl = (true|false)$/
-        if (vulkan) {
-            if (fmlConfig.isFile()) {
-                def matcher = fmlConfig.text =~ earlyWindowLine
-                if (matcher.find() && matcher.group(1) != 'false') {
-                    earlyWindowMarker.text = matcher.group(1)
-                    fmlConfig.text = fmlConfig.text.replaceAll(earlyWindowLine, 'earlyWindowControl = false')
-                }
-            } else {
-                fmlConfig.parentFile.mkdirs()
-                fmlConfig.text = 'earlyWindowControl = false\n'
-                earlyWindowMarker.text = 'true' // FML's default
-            }
-        } else if (earlyWindowMarker.isFile()) {
-            if (fmlConfig.isFile()) {
-                fmlConfig.text = fmlConfig.text.replaceAll(earlyWindowLine, "earlyWindowControl = ${earlyWindowMarker.text.trim()}")
-            }
-            delete earlyWindowMarker
+        if (fmlConfig.isFile()) {
+            fmlConfig.text = fmlConfig.text.replaceAll(earlyWindowLine, 'earlyWindowControl = false')
+        } else {
+            fmlConfig.parentFile.mkdirs()
+            fmlConfig.text = 'earlyWindowControl = false\n'
         }
+        // left by the Vulkan-only handling of earlier runs
+        delete file('run/clientUiTest/config/uitest-vulkan-early-window.txt')
     }
     doLast {
         if (!uiTestResultsFile.isFile() || uiTestResultsFile.lastModified() < startedAt) {
