@@ -2945,9 +2945,10 @@ public class TinkerUiTestScenarios {
   }
 
   /**
-   * Pins a known issue (since our 1.21.1 port, Mantle {@code 7548e78e}): Mantle's extra hearts draw in creative mode, where vanilla draws no health
-   * row (upstream checked {@code shouldDrawSurvivalElements}). Same rig as {@code extra_hearts}, in creative and without armor: asserts the hearts DO
-   * draw, so a fix has to flip this scenario deliberately.
+   * Mantle's extra hearts must not draw in creative mode, where vanilla draws no health row: from our 1.21.1 port (Mantle {@code 7548e78e}) to the
+   * post-M8 patch they did (NeoForge posts the layer event before the vanilla layer checks {@code canHurtPlayer}; upstream checked
+   * {@code shouldDrawSurvivalElements}). Same rig as {@code extra_hearts} (40 max health, black wall), in creative and without armor: no orange
+   * (Mantle) or red (vanilla) heart pixels and nothing bright at all in the health row. {@code extra_hearts} is the positive control.
    */
   private static class ExtraHeartsCreativeScenario extends ExtraHeartsScenario {
     @Override
@@ -2974,10 +2975,12 @@ public class TinkerUiTestScenarios {
       int left = guiWidth / 2 - 91;
       try (NativeImage image = ctx.captureFrame()) {
         float[] hearts = guiRegion(left, guiHeight - 39, left + 80, guiHeight - 30, guiWidth, guiHeight);
-        int orange = countFrameRegion(image, hearts, "extra_hearts_creative: orange hearts in the health row (known issue)", hued(10, 45, 0.5f, 150));
-        if (orange < 150) {
-          throw new IllegalStateException("extra_hearts_creative: only " + orange + " orange heart pixels in creative. Known issue since the 1.21.1 port: "
-                                          + "Mantle draws its hearts in creative; if they are gone, the bug was fixed: flip this scenario to assert no hearts");
+        int orange = countFrameRegion(image, hearts, "extra_hearts_creative: orange (Mantle) hearts in the health row", hued(10, 45, 0.5f, 150));
+        int red = countFrameRegion(image, hearts, "extra_hearts_creative: red (vanilla) hearts in the health row", hued(0, 10, 0.5f, 120).or(hued(345, 360, 0.5f, 120)));
+        int bright = countFrameRegion(image, hearts, "extra_hearts_creative: anything drawn over the black wall in the health row", color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) >= 80);
+        if (orange >= 10 || red >= 10 || bright >= 30) {
+          throw new IllegalStateException("extra_hearts_creative: a health row draws in creative (" + orange + " orange, " + red + " red, " + bright
+                                          + " bright pixels); Mantle's extra hearts must skip creative like the vanilla health layer");
         }
       }
     }
