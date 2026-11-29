@@ -251,11 +251,13 @@ public class ToolClientEvents extends ClientEventBase {
   static void clientSetupEvent(FMLClientSetupEvent event) {
     NeoForge.EVENT_BUS.addListener(ToolClientEvents::handleKeyBindings);
     NeoForge.EVENT_BUS.addListener(ToolClientEvents::handleInput);
+    // the render thread is the only client thread where tools may give stacks their own data, see ToolDataOwnership. Not from enqueueWork: that runs
+    // on FML's modloading-sync-worker, so from M5 to the post-M8 review every client-side tool write (e.g. the active modifier when starting to use a
+    // tool) went into a detached copy, and the local player started using interaction tools with 0 ticks left (no first person or F5 use pose)
+    ToolDataOwnership.setClientThread(Minecraft.getInstance().getRunningThread());
 
     // keybinds
     event.enqueueWork(() -> {
-      // enqueued work runs on the client main thread: the only client thread where tools may give stacks their own data, see ToolDataOwnership
-      ToolDataOwnership.setClientThread(Thread.currentThread());
       // fake ingot showing in the book is a little nicer than the repair kits
       AbstractMaterialContent.registerFallbackPart(TinkerToolParts.fakeIngot);
       AbstractMaterialContent.registerFallbackPart(TinkerToolParts.fakeStorageBlockItem);
