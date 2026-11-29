@@ -4,34 +4,45 @@ import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.model.HumanoidModel.ArmPose;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ARGB;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.extensions.common.IClientBlockExtensions;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
@@ -45,12 +56,18 @@ import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.fluids.TinkerFluids;
 import slimeknights.tconstruct.fluids.fluids.PotionFluidType;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariant;
+import slimeknights.tconstruct.library.tools.item.ranged.ModifiableCrossbowItem;
 import slimeknights.tconstruct.library.tools.nbt.MaterialNBT;
+import slimeknights.tconstruct.library.tools.nbt.ToolDataOwnership;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
+import slimeknights.tconstruct.shared.CommonsClientEvents;
 import slimeknights.tconstruct.tools.TinkerModifiers;
 import slimeknights.tconstruct.tools.TinkerTools;
+import slimeknights.tconstruct.tools.ToolClientEvents;
+import slimeknights.tconstruct.tools.data.ModifierIds;
 import slimeknights.tconstruct.tools.data.material.MaterialIds;
 
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -58,6 +75,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.IntPredicate;
@@ -86,6 +104,8 @@ final class ClientExtensionScenarios {
     register.accept(new HiddenEffectsInventoryScenario());
     register.accept(new PotionFluidTintScenario());
     register.accept(new CrossbowChargePoseScenario());
+    register.accept(new ShieldBlockPoseScenario());
+    register.accept(new ZoomUsePoseScenario());
   }
 
 
@@ -145,8 +165,10 @@ final class ClientExtensionScenarios {
   /**
    * No menu: every class of the Tinkers mod file implementing a NeoForge client extension interface (directly or through a superclass, Mantle's
    * included), other than abstract ones, is the class of an extension registered for some block, item, mob effect or fluid type; and every Tinkers
-   * item, mob effect and fluid type whose class has an {@code initializeClient(Consumer)} method has a registered extension. A class written for an
-   * extension that nothing registers is how the 1.21.4 removal of {@code initializeClient} went unnoticed for six releases.
+   * block, item, mob effect and fluid type whose class (or a superclass) declares an {@code initializeClient(Consumer)} method, of any visibility, has
+   * a registered extension. A class written for an extension that nothing registers is how the 1.21.4 removal of {@code initializeClient} went
+   * unnoticed for six releases. Also checks that the two listeners registering every Tinkers item and effect class run at the lowest priority, after
+   * an addon's own registrations.
    */
   private static class RegisteredScenario implements UiTestScenario {
     private static final String NAME = "client_extensions_registered";
@@ -171,13 +193,32 @@ final class ClientExtensionScenarios {
       ctx.parkMouse();
     }
 
-    /** Checks if the object's class has a public {@code initializeClient(Consumer)} method */
+    /** Checks if the object's class or a superclass declares an {@code initializeClient(Consumer)} method, of any visibility */
     private static boolean hasInitializeClient(Object object) {
+      for (Class<?> type = object.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+        for (Method method : type.getDeclaredMethods()) {
+          if (method.getName().equals("initializeClient") && method.getParameterCount() == 1 && method.getParameterTypes()[0] == Consumer.class) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    /**
+     * Problem if the listener registering the extensions of every Tinkers item or effect class in the registry (addon and JSON Things objects included)
+     * is not at the lowest priority: an addon registering its own extension for its object must come first, or its registration fails as a duplicate
+     */
+    @Nullable
+    private static String priorityProblem(Class<?> listener) {
       try {
-        object.getClass().getMethod("initializeClient", Consumer.class);
-        return true;
+        SubscribeEvent subscribe = listener.getDeclaredMethod("registerClientExtensions", RegisterClientExtensionsEvent.class).getAnnotation(SubscribeEvent.class);
+        if (subscribe == null || subscribe.priority() != EventPriority.LOWEST) {
+          return listener.getSimpleName() + "#registerClientExtensions is not a lowest priority listener (" + subscribe + "), an addon's own registration would be a duplicate";
+        }
+        return null;
       } catch (NoSuchMethodException e) {
-        return false;
+        return listener.getSimpleName() + "#registerClientExtensions not found";
       }
     }
 
@@ -214,7 +255,12 @@ final class ClientExtensionScenarios {
       // every registered extension
       Set<Class<?>> registered = new HashSet<>();
       for (Block block : BuiltInRegistries.BLOCK) {
-        registered.add(IClientBlockExtensions.of(block).getClass());
+        IClientBlockExtensions extensions = IClientBlockExtensions.of(block);
+        registered.add(extensions.getClass());
+        // no Tinkers block declares one as of 26.2, checked so a new one cannot go unregistered
+        if (TConstruct.MOD_ID.equals(BuiltInRegistries.BLOCK.getKey(block).getNamespace()) && hasInitializeClient(block) && extensions == IClientBlockExtensions.DEFAULT) {
+          problems.add("block " + BuiltInRegistries.BLOCK.getKey(block) + " (" + block.getClass().getSimpleName() + ") has initializeClient but no registered extension");
+        }
       }
       for (Item item : BuiltInRegistries.ITEM) {
         IClientItemExtensions extensions = IClientItemExtensions.of(item);
@@ -268,6 +314,12 @@ final class ClientExtensionScenarios {
       TConstruct.LOG.info("{}: {} client extension classes in the Tinkers mod file, all checked: {}", NAME, found.size(), found);
       if (found.isEmpty()) {
         problems.add("no client extension class found in the Tinkers mod file, the scan proves nothing");
+      }
+      for (Class<?> listener : List.of(ToolClientEvents.class, CommonsClientEvents.class)) {
+        String problem = priorityProblem(listener);
+        if (problem != null) {
+          problems.add(problem);
+        }
       }
       if (!problems.isEmpty()) {
         throw new IllegalStateException(NAME + ": " + String.join("; ", problems));
@@ -442,15 +494,40 @@ final class ClientExtensionScenarios {
     }
   }
 
+  /** Tint of the potion fluid texture ({@code mantle/fluid_texture/potion.json}), kept by an empty potion */
+  private static final int POTION_TEXTURE_COLOR = 0xFFF800F8;
+  /** Custom color of the custom color case, a green far from the fire resistance orange it overrides */
+  private static final int CUSTOM_POTION_COLOR = 0xFF30D040;
+
+  /** A potion fluid stack of {@link PotionFluidTintScenario} and the tint it must resolve to, worked out from vanilla's colors, not from the extension */
+  private record PotionCase(String label, FluidStack stack, int tint) {}
+
+  /**
+   * Checks the average color of a square drawn with the grey potion texture follows the tint: each channel close to the tint's scaled by the square's
+   * overall brightness ratio (about 0.89, the texture's grey), that ratio plausible, and the square plain (low red deviation). The missing model (the
+   * magenta and black checker, #7C007C on average) fails all three: ratio 0.5 against the magenta texture color, red deviation about 124.
+   */
+  static boolean followsTint(RenderPathScenarios.RegionStats stats, int tint) {
+    int average = stats.averageColor();
+    int r = ARGB.red(average), g = ARGB.green(average), b = ARGB.blue(average);
+    int tr = ARGB.red(tint), tg = ARGB.green(tint), tb = ARGB.blue(tint);
+    double ratio = (r + g + b) / (double) Math.max(1, tr + tg + tb);
+    if (ratio < 0.7 || ratio > 1.05 || stats.redDeviation() >= 60) {
+      return false;
+    }
+    return Math.abs(r - ratio * tr) <= 24 && Math.abs(g - ratio * tg) <= 24 && Math.abs(b - ratio * tb) <= 24;
+  }
+
   /**
    * The potion fluid's client extension tints its texture with the stored potion color (an empty potion keeps the texture color, magenta): a GUI
-   * draws Swiftness (light blue), Fire Resistance (orange) and an empty potion as tinted squares. Checks the tint each stack resolves to and the
-   * average color of each square. Without the extension (1.21.4 to the post-M8 patch) the potion fluids had no fluid model: a missing texture
-   * square, the same for every potion.
+   * draws Swiftness (light blue), Fire Resistance (orange), an empty potion (no contents), explicit water contents (vanilla's base potion blue, as
+   * upstream's {@code PotionUtils.getColor} gave a water tag) and Fire Resistance with a custom color (the custom color wins) as tinted squares.
+   * Checks the tint each stack resolves to and the average color of each square ({@link #followsTint}). Without the extension (1.21.4 to the post-M8
+   * patch) the potion fluids had no fluid model: a missing texture square, the same for every potion.
    */
   private static class PotionFluidTintScenario implements UiTestScenario {
     private static final String NAME = "potion_fluid_tint";
-    private List<FluidStack> fluids = List.of();
+    private List<PotionCase> cases = List.of();
 
     @Override
     public Identifier id() {
@@ -464,25 +541,27 @@ final class ClientExtensionScenarios {
 
     @Override
     public void prepare(UiTestContext ctx) {
-      fluids = List.of(PotionFluidType.potionFluid(Potions.SWIFTNESS, 1000), PotionFluidType.potionFluid(Potions.FIRE_RESISTANCE, 1000), PotionFluidType.potionFluid(null, 1000));
+      FluidStack water = new FluidStack(TinkerFluids.potion.get(), 1000);
+      water.set(DataComponents.POTION_CONTENTS, new PotionContents(Potions.WATER));
+      FluidStack custom = new FluidStack(TinkerFluids.potion.get(), 1000);
+      custom.set(DataComponents.POTION_CONTENTS, new PotionContents(Optional.of(Potions.FIRE_RESISTANCE), Optional.of(CUSTOM_POTION_COLOR), List.of(), Optional.empty()));
+      cases = List.of(
+        new PotionCase("swiftness", PotionFluidType.potionFluid(Potions.SWIFTNESS, 1000), new PotionContents(Potions.SWIFTNESS).getColor() | 0xFF000000),
+        new PotionCase("fire resistance", PotionFluidType.potionFluid(Potions.FIRE_RESISTANCE, 1000), new PotionContents(Potions.FIRE_RESISTANCE).getColor() | 0xFF000000),
+        new PotionCase("empty potion", PotionFluidType.potionFluid(null, 1000), POTION_TEXTURE_COLOR),
+        new PotionCase("explicit water", water, PotionContents.BASE_POTION_COLOR | 0xFF000000),
+        new PotionCase("custom color", custom, CUSTOM_POTION_COLOR));
     }
 
     @Override
     public void open(UiTestContext ctx) {
-      ctx.setScreen(new FluidSquaresScreen(fluids));
+      ctx.setScreen(new FluidSquaresScreen(cases.stream().map(PotionCase::stack).toList()));
       ctx.parkMouse();
     }
 
     @Override
     public int settleTicks() {
       return 5;
-    }
-
-    /** Expected tint of the stack: the potion color, or null for the empty potion */
-    @Nullable
-    private static Integer potionColor(FluidStack stack) {
-      PotionContents contents = PotionFluidType.getContents(stack);
-      return contents.potion().isEmpty() ? null : contents.getColor() | 0xFF000000;
     }
 
     @Override
@@ -493,29 +572,22 @@ final class ClientExtensionScenarios {
       List<String> problems = new ArrayList<>();
       float guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
       try (NativeImage image = ctx.captureFrame()) {
-        for (int i = 0; i < fluids.size(); i++) {
-          FluidStack stack = fluids.get(i);
-          FluidRenderInfo info = FluidRenderInfo.of(stack);
-          Integer expected = potionColor(stack);
-          String label = expected == null ? "empty potion" : PotionFluidType.getContents(stack).potion().map(Holder::getRegisteredName).orElse("?");
+        for (int i = 0; i < cases.size(); i++) {
+          PotionCase potion = cases.get(i);
+          FluidRenderInfo info = FluidRenderInfo.of(potion.stack());
           if (info == null) {
-            problems.add(label + " has no render info");
+            problems.add(potion.label() + " has no render info");
             continue;
           }
-          if (expected != null && info.color() != expected) {
-            problems.add(String.format(Locale.ROOT, "%s tints #%08X, expected the potion color #%08X", label, info.color(), expected));
+          if (info.color() != potion.tint()) {
+            problems.add(String.format(Locale.ROOT, "%s tints #%08X, expected #%08X", potion.label(), info.color(), potion.tint()));
           }
           int x = FluidSquaresScreen.LEFT + i * (FluidSquaresScreen.SIZE + FluidSquaresScreen.GAP), y = FluidSquaresScreen.TOP;
           RenderPathScenarios.RegionStats stats = RenderPathScenarios.regionStats(image, new float[] {
-            (x + 4) / guiWidth, (y + 4) / guiHeight, (x + FluidSquaresScreen.SIZE - 4) / guiWidth, (y + FluidSquaresScreen.SIZE - 4) / guiHeight}, NAME + ": " + label + " square", color -> true);
-          int average = stats.averageColor(), r = ARGB.red(average), g = ARGB.green(average), b = ARGB.blue(average);
-          int tint = expected != null ? expected : 0xFFF800F8;
-          // the texture is grey, so the square follows the tint: compare which channels lead
-          boolean matches = expected == null
-            ? r - g >= 60 && b - g >= 60
-            : Integer.signum(r - b) == Integer.signum(ARGB.red(tint) - ARGB.blue(tint)) && Math.abs(r - b) >= 30;
-          if (!matches) {
-            problems.add(String.format(Locale.ROOT, "%s square averages #%06X, does not follow the tint #%06X", label, average & 0xFFFFFF, tint & 0xFFFFFF));
+            (x + 4) / guiWidth, (y + 4) / guiHeight, (x + FluidSquaresScreen.SIZE - 4) / guiWidth, (y + FluidSquaresScreen.SIZE - 4) / guiHeight}, NAME + ": " + potion.label() + " square", color -> true);
+          if (!followsTint(stats, potion.tint())) {
+            problems.add(String.format(Locale.ROOT, "%s square averages #%06X (red deviation %.1f), does not follow the tint #%06X", potion.label(), stats.averageColor() & 0xFFFFFF,
+                                       stats.redDeviation(), potion.tint() & 0xFFFFFF));
           }
         }
       }
@@ -535,21 +607,21 @@ final class ClientExtensionScenarios {
   /* Tool arm transforms */
 
   /**
-   * First person, in front of a black wall: the player holds a Tinkers crossbow and keeps the use key down, so it charges. Tinkers' item extension
-   * ({@code ModifiableItemClientExtension#applyForgeHandTransform}, the crossbow's {@code ModifiableCrossbowClientExtension}) turns a charging
-   * crossbow toward the view like vanilla's crossbow: it lies low across the bottom, right of the hotbar. Without it the generic path draws a charging
-   * Tinkers crossbow in its idle pose, held up diagonally at the right of the view. Checks the right of the view above the hotbar row is empty and the
-   * crossbow shows right of the hotbar (the control that it is drawn at all).
+   * Base of the first person use pose scenarios: in front of a black wall the player holds a Tinkers item built on the server in the first hotbar slot
+   * and keeps the use key down, so the game uses it for the whole capture.
    */
-  private static class CrossbowChargePoseScenario implements UiTestScenario {
-    private static final String NAME = "crossbow_charge_pose";
-    private final BlockPos pos = SITE.offset(440, 0, 0);
-    /** Most crossbow pixels allowed where the idle pose holds it (right of the view, above the hotbar row), and the least right of the hotbar */
-    private static final int MAX_IDLE_PIXELS = 300, MIN_LOW_PIXELS = 1500;
+  private abstract static class UsePoseScenario implements UiTestScenario {
+    protected final String name;
+    private final BlockPos pos;
+
+    UsePoseScenario(String name, BlockPos pos) {
+      this.name = name;
+      this.pos = pos;
+    }
 
     @Override
     public Identifier id() {
-      return TConstruct.getResource(NAME);
+      return TConstruct.getResource(name);
     }
 
     @Override
@@ -557,16 +629,20 @@ final class ClientExtensionScenarios {
       return Set.of(WORLD, RENDER);
     }
 
+    /** Builds the held item, on the server thread */
+    protected abstract ItemStack createStack();
+
+    /** Adds anything else the player needs, on the server thread */
+    protected void addItems(Inventory inventory) {}
+
     @Override
     public void prepare(UiTestContext ctx) {
       buildWall(ctx, pos);
       ctx.runOnServer(() -> {
-        ToolStack crossbow = ToolStack.createTool(TinkerTools.crossbow.get(), TinkerTools.crossbow.get().getToolDefinition(), MaterialNBT.of(
-          MaterialVariant.of(MaterialIds.wood, ""), MaterialVariant.of(MaterialIds.wood, ""), MaterialVariant.of(MaterialIds.string, "")));
         Inventory inventory = ctx.serverLevel().getServer().getPlayerList().getPlayers().getFirst().getInventory();
         inventory.clearContent();
-        inventory.setItem(0, crossbow.createStack());
-        inventory.setItem(1, new ItemStack(Items.ARROW, 64));
+        inventory.setItem(0, createStack());
+        addItems(inventory);
         inventory.setSelectedSlot(0);
       });
       ctx.player().getInventory().setSelectedSlot(0);
@@ -582,7 +658,7 @@ final class ClientExtensionScenarios {
     public void open(UiTestContext ctx) {
       ctx.setScreen(null);
       ctx.parkMouse();
-      // hold the use key: the game starts using the crossbow and keeps charging it while the key is down
+      // hold the use key: the game starts using the item and keeps using it while the key is down
       ctx.mc().options.keyUse.setDown(true);
     }
 
@@ -591,12 +667,143 @@ final class ClientExtensionScenarios {
       return 15;
     }
 
+    /**
+     * Checks the player is using the item with the animation, with use ticks left: the first person and third person use poses only apply while
+     * {@code getUseItemRemainingTicks() > 0}. From M5 to the post-M8 review the client started using interaction tools with 0 ticks left (their use
+     * duration comes from the active modifier, which the client wrote into a detached copy of the tool data, see {@code ToolDataOwnership}), so
+     * the local player never showed a block, zoom or throw pose.
+     */
+    protected LocalPlayer assertUsing(UiTestContext ctx, Item item, ItemUseAnimation animation) {
+      LocalPlayer player = ctx.player();
+      if (!player.isUsingItem() || !player.getUseItem().is(item) || player.getUseItem().getUseAnimation() != animation) {
+        throw new IllegalStateException(name + ": expected the player using " + BuiltInRegistries.ITEM.getKey(item) + " with the " + animation + " animation, using "
+                                        + player.getUseItem() + " (" + player.isUsingItem() + ", " + player.getUseItem().getUseAnimation() + ")");
+      }
+      if (player.getUseItemRemainingTicks() <= 0) {
+        throw new IllegalStateException(name + ": the client uses the item with " + player.getUseItemRemainingTicks() + " ticks left (use duration "
+                                        + player.getUseItem().getUseDuration(player) + "), so no use pose applies: client-side tool data detached from the stack "
+                                        + "(ToolDataOwnership client thread " + (ToolDataOwnership.canOwnOnThisThread() ? "ok" : "wrong") + ")?");
+      }
+      return player;
+    }
+
+    @Override
+    public void cleanup(UiTestContext ctx) {
+      ctx.mc().options.keyUse.setDown(false);
+      if (ctx.player().isUsingItem()) {
+        ctx.player().stopUsingItem();
+      }
+      ctx.clearInventory();
+    }
+  }
+
+  /** Vanilla's third person arm pose for the arm ({@code AvatarRenderer#getArmPose(Avatar, HumanoidArm)}, private) */
+  private static ArmPose thirdPersonPose(Avatar avatar, HumanoidArm arm) {
+    try {
+      Method method = AvatarRenderer.class.getDeclaredMethod("getArmPose", Avatar.class, HumanoidArm.class);
+      method.setAccessible(true);
+      return (ArmPose) method.invoke(null, avatar, arm);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException("cannot call AvatarRenderer#getArmPose(Avatar, HumanoidArm)", e);
+    }
+  }
+
+  /** Vanilla's third person arm pose for the stack in the hand ({@code AvatarRenderer#getArmPose(Avatar, ItemStack, InteractionHand)}, private) */
+  private static ArmPose thirdPersonPose(Avatar avatar, ItemStack stack, InteractionHand hand) {
+    try {
+      Method method = AvatarRenderer.class.getDeclaredMethod("getArmPose", Avatar.class, ItemStack.class, InteractionHand.class);
+      method.setAccessible(true);
+      return (ArmPose) method.invoke(null, avatar, stack, hand);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException("cannot call AvatarRenderer#getArmPose(Avatar, ItemStack, InteractionHand)", e);
+    }
+  }
+
+  /** Logs the bright pixels of a 8 x 4 grid over the frame (left to right, top to bottom), to recalibrate the first person pose zones */
+  private static void logGrid(NativeImage image, String description) {
+    int width = image.getWidth(), height = image.getHeight();
+    StringBuilder grid = new StringBuilder();
+    for (int row = 0; row < 4; row++) {
+      grid.append(row == 0 ? "" : " / ");
+      for (int column = 0; column < 8; column++) {
+        int count = 0;
+        for (int y = row * height / 4; y < (row + 1) * height / 4; y++) {
+          for (int x = column * width / 8; x < (column + 1) * width / 8; x++) {
+            if (BRIGHT.test(image.getPixel(x, y))) {
+              count++;
+            }
+          }
+        }
+        grid.append(column == 0 ? "" : " ").append(count);
+      }
+    }
+    TConstruct.LOG.info("{}: bright pixels of an 8 x 4 grid: {}", description, grid);
+  }
+
+  /**
+   * First person, in front of a black wall: the player holds a Tinkers crossbow and keeps the use key down, so it charges. Tinkers' item extension
+   * ({@code ModifiableItemClientExtension#applyForgeHandTransform}, the crossbow's {@code ModifiableCrossbowClientExtension}) turns a charging
+   * crossbow toward the view like vanilla's crossbow: it lies low across the bottom, right of the hotbar. Without it the generic path draws a charging
+   * Tinkers crossbow in its idle pose, held up diagonally at the right of the view. Checks the right of the view above the hotbar row is empty and the
+   * crossbow shows right of the hotbar (the control that it is drawn at all).
+   * <p>
+   * Third person: NeoForge's {@code AvatarRenderer#getArmPose} asks the item extension before vanilla's use animation poses and keeps any non-null
+   * pose, so the crossbow extension must return null unless loaded. Checks the arm poses vanilla resolves for the player: {@code CROSSBOW_CHARGE}
+   * while charging (it returned {@code ITEM} until the post-M8 review), {@code BLOCK} for a crossbow that blocks while charging, {@code CROSSBOW_HOLD}
+   * for a loaded crossbow and {@code ITEM} for an unloaded one in the hand not in use.
+   */
+  private static class CrossbowChargePoseScenario extends UsePoseScenario {
+    private static final String NAME = "crossbow_charge_pose";
+    /** Most crossbow pixels allowed where the idle pose holds it (right of the view, above the hotbar row), and the least right of the hotbar */
+    private static final int MAX_IDLE_PIXELS = 300, MIN_LOW_PIXELS = 1500;
+
+    CrossbowChargePoseScenario() {
+      super(NAME, SITE.offset(440, 0, 0));
+    }
+
+    @Override
+    protected ItemStack createStack() {
+      return ToolStack.createTool(TinkerTools.crossbow.get(), TinkerTools.crossbow.get().getToolDefinition(), MaterialNBT.of(
+        MaterialVariant.of(MaterialIds.wood, ""), MaterialVariant.of(MaterialIds.wood, ""), MaterialVariant.of(MaterialIds.string, ""))).createStack();
+    }
+
+    @Override
+    protected void addItems(Inventory inventory) {
+      inventory.setItem(1, new ItemStack(Items.ARROW, 64));
+    }
+
+    /** Problem if the third person pose differs from the expected one */
+    @Nullable
+    private static String poseProblem(String what, ArmPose pose, ArmPose expected) {
+      return pose == expected ? null : what + ": third person arm pose " + pose + ", expected " + expected;
+    }
+
     @Override
     public void close(UiTestContext ctx) {
-      LocalPlayer player = ctx.player();
-      if (!player.isUsingItem() || !player.getUseItem().is(TinkerTools.crossbow.get())) {
-        throw new IllegalStateException(NAME + ": expected the player charging the Tinkers crossbow, using " + player.getUseItem() + " (" + player.isUsingItem() + ")");
+      LocalPlayer player = assertUsing(ctx, TinkerTools.crossbow.get(), ItemUseAnimation.CROSSBOW);
+      // third person poses
+      List<String> problems = new ArrayList<>();
+      ItemStack held = player.getMainHandItem();
+      ToolStack blocking = ToolStack.copyFrom(held);
+      blocking.addModifier(ModifierIds.blocking, 1);
+      ToolStack loaded = ToolStack.copyFrom(held);
+      CompoundTag ammo = new CompoundTag();
+      ammo.putString("id", "minecraft:arrow");
+      ammo.putInt("count", 1);
+      loaded.getPersistentData().put(ModifiableCrossbowItem.KEY_CROSSBOW_AMMO, ammo);
+      for (String problem : new String[] {
+        poseProblem("charging", thirdPersonPose(player, player.getMainArm()), ArmPose.CROSSBOW_CHARGE),
+        poseProblem("charging with blocking", thirdPersonPose(player, blocking.createStack(), InteractionHand.MAIN_HAND), ArmPose.BLOCK),
+        poseProblem("loaded, in the other hand", thirdPersonPose(player, loaded.createStack(), InteractionHand.OFF_HAND), ArmPose.CROSSBOW_HOLD),
+        poseProblem("control: unloaded, in the other hand", thirdPersonPose(player, held, InteractionHand.OFF_HAND), ArmPose.ITEM)}) {
+        if (problem != null) {
+          problems.add(problem);
+        }
       }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(NAME + ": " + String.join("; ", problems) + " (the crossbow client extension must return null unless loaded)");
+      }
+      // first person
       int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
       // right of the hotbar (182 GUI pixels wide, centered); the charging crossbow reaches up to about 86 % of the height, the idle one far higher
       int hotbarRight = guiWidth / 2 + 91 + 2, lowTop = guiHeight * 4 / 5;
@@ -612,14 +819,80 @@ final class ClientExtensionScenarios {
         }
       }
     }
+  }
+
+  /**
+   * First person, in front of a black wall: the player blocks with a Tinkers plate shield (use key down, {@code BLOCK} animation). Tinkers' item
+   * extension keeps upstream's block pose, the plain arm transform (the 1.20.1 vanilla block pose, still vanilla's pose for a {@code ShieldItem}); a
+   * plate shield is no {@code ShieldItem}, so without the extension 26.2 vanilla turns it into its sword block pose.
+   */
+  private static class ShieldBlockPoseScenario extends UsePoseScenario {
+    ShieldBlockPoseScenario() {
+      super("shield_block_pose", SITE.offset(450, 0, 0));
+    }
 
     @Override
-    public void cleanup(UiTestContext ctx) {
-      ctx.mc().options.keyUse.setDown(false);
-      if (ctx.player().isUsingItem()) {
-        ctx.player().stopUsingItem();
+    protected ItemStack createStack() {
+      return ToolStack.createTool(TinkerTools.plateShield.get(), TinkerTools.plateShield.get().getToolDefinition(), MaterialNBT.of(
+        MaterialVariant.of(MaterialIds.wood, ""), MaterialVariant.of(MaterialIds.iron, ""))).createStack();
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      assertUsing(ctx, TinkerTools.plateShield.get(), ItemUseAnimation.BLOCK);
+      try (NativeImage image = ctx.captureFrame()) {
+        logGrid(image, name);
+        // measured: upstream's pose holds the shield up at the right, about 7200 bright pixels in the upper zone; vanilla's sword block pose lays it
+        // edge on along the bottom, 0 there and about 3100 right of the hotbar
+        int up = RenderPathScenarios.regionStats(image, new float[] {5 / 8f, 1 / 2f, 1, 3 / 4f}, name + ": right of the view, below the center (shield held up)", BRIGHT).matching();
+        int low = RenderPathScenarios.regionStats(image, new float[] {3 / 4f, 3 / 4f, 1, 1}, name + ": control, bottom right corner (shield drawn)", BRIGHT).matching();
+        if (low < 1000) {
+          throw new IllegalStateException(name + ": control, the shield does not show in the bottom right corner (" + low + " bright pixels)");
+        }
+        if (up < 2000) {
+          throw new IllegalStateException(name + ": the blocking plate shield is not held up at the right (" + up + " bright pixels, expected at least 2000): "
+                                          + "turned into vanilla's sword block pose? (Tinkers item client extension must keep upstream's block pose)");
+        }
       }
-      ctx.clearInventory();
+    }
+  }
+
+  /**
+   * First person, in front of a black wall: the player zooms with a Tinkers pickaxe with the zoom modifier (use key down, {@code SPYGLASS} animation).
+   * Tinkers' item extension has no case for it and leaves it to vanilla, which draws the item in its plain arm transform, where it is held when idle;
+   * before the post-M8 review the extension drew it with no arm transform at all.
+   */
+  private static class ZoomUsePoseScenario extends UsePoseScenario {
+    ZoomUsePoseScenario() {
+      super("zoom_use_pose", SITE.offset(460, 0, 0));
+    }
+
+    @Override
+    protected ItemStack createStack() {
+      ToolStack pickaxe = ToolStack.createTool(TinkerTools.pickaxe.get(), TinkerTools.pickaxe.get().getToolDefinition(), MaterialNBT.of(
+        MaterialVariant.of(MaterialIds.iron, ""), MaterialVariant.of(MaterialIds.wood, ""), MaterialVariant.of(MaterialIds.wood, "")));
+      pickaxe.addModifier(ModifierIds.zoom, 1);
+      return pickaxe.createStack();
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      assertUsing(ctx, TinkerTools.pickaxe.get(), ItemUseAnimation.SPYGLASS);
+      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+      try (NativeImage image = ctx.captureFrame()) {
+        logGrid(image, name);
+        // measured: in the plain arm transform the pickaxe head shows at the right, about 7300 bright pixels; with no arm transform nothing of it is
+        // on screen
+        int head = RenderPathScenarios.regionStats(image, new float[] {3 / 4f, 1 / 2f, 1, 3 / 4f}, name + ": right of the view, below the center (pickaxe head)", BRIGHT).matching();
+        int hotbar = brightPixels(ctx, image, guiWidth / 2 - 91, guiHeight - 22, guiWidth / 2 + 91, guiHeight, name + ": control, the hotbar");
+        if (hotbar < 3000) {
+          throw new IllegalStateException(name + ": control, the hotbar is not drawn (" + hotbar + " bright pixels), the frame proves nothing");
+        }
+        if (head < 2000) {
+          throw new IllegalStateException(name + ": the zooming pickaxe is not drawn in its arm transform (" + head + " bright pixels at the right, expected at least 2000): "
+                                          + "the Tinkers item client extension must leave SPYGLASS to vanilla");
+        }
+      }
     }
   }
 }
