@@ -22,9 +22,11 @@ full `runClientUiTest` on OpenGL; push `26.2` (no tags).
   `EntityTypes.PLAYER` is `noSave()`, so `PiggyBackPackItem#pickupEntity` can never mount a mob on the player. Checked in the decompiled
   trees: absent on 1.21.1, present on 1.21.4, 1.21.5, 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2.
 - **Fix (match upstream / 1.21.1):** a narrow mixin on `Entity#startRiding`: the `canSerialize` check of the vehicle passes while the
-  piggyback pack is mounting its target (a flag set only around that call). The rest of vanilla's checks (mount event, boarding cooldown,
-  passenger loops) still run. Upstream's trade-off stays as it was: a carried mob is not saved with the chunk while riding (the player does not
-  save into chunks), it is dismounted on logout (`ServerPlayer#disconnect` ejects passengers), as on 1.20.1/1.21.1.
+  piggyback pack is mounting its target (a permit set only around that call, keyed by passenger and vehicle since the release review). The pack
+  mounts with `force = true` as upstream did, so `canRide` (the boarding cooldown) and `canAddPassenger` are skipped; the other checks
+  (`couldAcceptPassenger`, passenger loops, the mount event) still run. Upstream's trade-off stays as it was: a carried mob is not saved with the
+  chunk while riding (the player does not save into chunks), it is dismounted on logout (`ServerPlayer#disconnect` ejects passengers), as on
+  1.20.1/1.21.1.
 - **Guard:** `ToolGameTests#piggybackpack_picks_up_the_clicked_mob` flipped: the pig rides the player, one pack moves to the chest slot,
   one stays in hand. Plus a control: a plain `startRiding` on the player (no pack) is still refused (the bypass does not leak).
 
@@ -73,10 +75,13 @@ the methods below are dead (carry and helmet charging were fixed on 26.2 in `59c
 | `PotionFluidType` client extension | `ClientTextureFluidType` tinted by the stored `PotionContents` (empty potion: the texture color) | 26.1+: textures and tint live in the `FluidModel`; register a `ClientTextureFluidType` subclass for the potion type whose tint source reads the potion color from the stack; Mantle's `RegisterFluidModelsEvent` listener then builds the model (fixes the known `Missing FluidModel for fluid 'tconstruct:potion'`) | uitest: a potion fluid stack drawn in a GUI shows the potion's color (two potions, plus the empty fallback) |
 | `ModifiableItemClientExtension` (tools, launchers) and `ModifiableCrossbowClientExtension` (crossbow) | first-person arm transforms for Tinkers use animations (bow/crossbow draw scaled by draw time, crossbow merged into the general path, trident-style throw with the tool diagonal, eat/drink, brush); the crossbow adds the `CROSSBOW_HOLD` third-person arm pose when loaded | `ToolClientEvents#registerClientExtensions` registers every `ModifiableItem` / `ModifiableLauncherItem` (crossbow included, which supplies its own instance) | uitest: first-person crossbow charge pose (the held crossbow moves while charging; without the extension it stays put); registration of tool, bow and crossbow |
 
-Plus a **sweep guard** so this cannot regress silently: a unit test scans the compiled Tinkers classes (`java.lang.classfile`) for every
-class implementing a NeoForge `IClient*Extensions` interface and every `initializeClient(Consumer)` method, and fails when an
-`initializeClient` has no caller or an extension class is never instantiated/referenced outside itself; and a runtime check (uitest) asserts
-that every registered Tinkers item, mob effect and fluid type whose class declares `initializeClient` has a non-default extension.
+Plus a **sweep guard** so this cannot regress silently (as shipped: one uitest, no unit test): `client_extensions_registered` reads FML's
+`ModFileScanData` for every non-abstract class of the Tinkers mod file implementing a NeoForge `IClient*Extensions` interface (directly or
+through a superclass, Mantle's included) and fails when its class is not the class of an extension registered for some block, item, mob effect or
+fluid type; and it fails when a Tinkers block, item, mob effect or fluid type whose class (or a superclass) declares an
+`initializeClient(Consumer)` method, of any visibility, has no registered extension. Since the release review it also checks that the two
+listeners registering every Tinkers item and effect class (`ToolClientEvents`, `CommonsClientEvents#registerClientExtensions`) run at the lowest
+priority (item 9 of the review fixes).
 
 ### 6. Test/perf nits from the release-end delta review (26.2 only)
 
@@ -134,3 +139,31 @@ Cost vs value: the stable 1.21.1 line gets items 2 and 4 (gameplay/HUD bugs play
 >   classes outside the mod file; the HUD/inventory effect checks run in front of a black wall and only on the left 10 px of the inventory
 >   entries (JEI's ingredient list overlaps the rest); holding `options.keyUse` down is enough for the game to charge a crossbow in a uitest;
 >   the selected item's name fades after about 2 s, so the crossbow scenario waits 60 ticks before it starts charging.
+>
+> ### Review fixes (independent release review, 2026-11-29)
+>
+> Tinkers `f66843d202`, `ac6cc18b13`, `6d5238b2c1`, `58b3e3c331`, `13e5cb45e3`, `00e01304d4` (+ this docs commit); Mantle docs only (migration
+> guide). N1 (`SPEAR` → `TRIDENT`) untouched, awaiting the user's decision.
+>
+> | # | Finding | Fix | Guard | Red without the fix (mutation) |
+> |---|---|---|---|---|
+> | 1 | Crossbow `getArmPose` fell back to `ITEM`; NeoForge's `AvatarRenderer` asks the extension first, so charging lost `CROSSBOW_CHARGE` / `BLOCK` | returns null unless loaded (Forge 1.20.1 asked it last, so upstream's `ITEM` was harmless) | `crossbow_charge_pose` resolves the third person poses through `AvatarRenderer#getArmPose` (reflection): `CROSSBOW_CHARGE` charging, `BLOCK` with the blocking modifier, `CROSSBOW_HOLD` loaded, `ITEM` control | `return ITEM`: "charging: ITEM, expected CROSSBOW_CHARGE; charging with blocking: ITEM, expected BLOCK" |
+> | 2 | `applyForgeHandTransform` always true | `default: return false` for the use animations the copy has no case for (`SPYGLASS`, `TOOT_HORN`, `BUNDLE`, `TRIDENT`: no arm transform at all before, as in 1.20.1 vanilla) and the idle swing (vanilla's `WHACK` is the same transform and honours `swing_animation`). Kept as upstream parity: `BLOCK` = plain arm transform (Tinkers shields are no `ShieldItem`; vanilla's non-shield pose turns them edge on), bow/crossbow draw, throw pose (`SPEAR`, N1), eat/drink/brush (identical to vanilla), riptide 105° (upstream's change, about its diagonal-tool correction) | new uitests `shield_block_pose` (plate shield held up at the right: about 7200 bright px in the zone) and `zoom_use_pose` (zoom pickaxe in its arm transform: about 7300 px) | `BLOCK` → vanilla: 0 px (shield edge on along the bottom); `default: break` (old copy): 0 px (pickaxe off screen) |
+> | 2b | **New (found by the guard):** the local player used interaction tools with 0 use ticks left, so no block/zoom/throw pose ever applied in first person or F5 | `ToolDataOwnership`'s client thread came from `FMLClientSetupEvent#enqueueWork`, which runs on `modloading-sync-worker`; every client-side tool write (the active modifier at use start) went into a detached copy. Now `Minecraft#getRunningThread()` from the setup event. Since M5; same code on `1.21.10`, `1.21.11`, `26.1.2` | `UsePoseScenario#assertUsing`: use ticks left on the client > 0 | old thread: "the client uses the item with -15 ticks left (use duration 72000 / 1200)" |
+> | 3 | `fluid_camera_overlay` lag decided by noise on a vertical gradient | brightness minus each row's mean before correlating; the period window stays | unit `noisyVerticalGradientFailsTheCameraTilingCheck` (correlation < 0.2), `faintTilesOverAVerticalGradientPassTheCameraTilingCheck`; real frame 514 px, 0.998, deviation 1.09 | means kept: the noisy gradient correlates ≈ 1 (red) |
+> | 4 | Plan text vs the shipped sweep; `hasInitializeClient` public only | plan text rewritten (one uitest, no unit test); declared methods of any visibility up the class chain; blocks checked too (no Tinkers block declares one today) | `client_extensions_registered` | potion registration removed + `initializeClient` private: "fluid type tconstruct:potion (PotionFluidType) has initializeClient but no registered extension" |
+> | 6 | Docs claimed the boarding cooldown still applies | `EntityMixin` and plan: `force = true` skips `canRide` and `canAddPassenger`, as upstream | — (docs) | — |
+> | 7 | `extra_hearts_creative` had no positive control | fails if the HUD is hidden or the hotbar has < 3000 bright px (measured 11 900) | itself | HUD hidden: "the hotbar is not drawn (0 bright pixels)" |
+> | 8 | Empty-potion predicate accepted the missing model (#7C007C) | `followsTint`: channels within 24 of the tint scaled by the brightness ratio (0.7–1.05), red deviation < 60; cases explicit water (vanilla base blue, as upstream's `PotionUtils.getColor`) and Fire Resistance with a custom green (custom wins) | unit `ClientExtensionScenariosTest` (3 tests) + `potion_fluid_tint` | old predicate: `missingModelDoesNotFollowTheTextureColor` red; extension unregistered: all 5 squares red (#7C007C, deviation 124) |
+> | 9 | Extension loops over every `TinkerEffect` / `ModifiableItem` could make an addon's own registration a duplicate | **not** restricted to `tconstruct` (that would drop JSON Things tools and armor, registered in their pack's namespace by `FlexItemTypes`): both listeners run at `EventPriority.LOWEST`, after every mod's normal listeners (`ModLoader#postEvent` loops priorities across all mods), and skip registered objects. Documented in the 26.2 guide | sweep checks the priority | priority removed: "ToolClientEvents#registerClientExtensions is not a lowest priority listener" |
+> | 10 | Piggyback permit keyed by vehicle only | keyed by passenger and vehicle (`withMountPermit`) | `piggybackpack_picks_up_the_clicked_mob`: another mob mounting the same player under the permit is refused, the permitted one mounts (control) | vehicle-only key: "a mob mounted a player under the permit for another passenger" |
+>
+> - **Battery (final tree):** Tinkers `build` **860 unit** (858 + 2 skipped; +5); `runGameTestServer` **199/199**; full `runClientUiTest` on
+>   OpenGL **82/82** ok (80 + `shield_block_pose`, `zoom_use_pose`) + the known `warn: mantle:world_upgrade`. Client log: 0 `Missing FluidModel`,
+>   `Duplicate sprite`, `Error drawing entity`, `Can't create item stack`, FATAL, `Duplicate client extensions`. Mantle: docs only, no build.
+> - **Gotchas:** `FMLClientSetupEvent#enqueueWork` is not the render thread on NeoForge 26.2 (`modloading-sync-worker`); a client-side
+>   interaction tool use shows a wrong client state only through `getUseItemRemainingTicks()` (the server and other players are right), so the use
+>   pose guards assert it; the plate shield's upstream block pose and vanilla's sword block pose differ in a single zone (right of the view, below
+>   the center).
+> - **Backport note:** 2b (client thread) is a one-line fix with real visual impact on `1.21.10`, `1.21.11`, `26.1.2`; recommended with the
+>   26.1.2 backport of the patch.
