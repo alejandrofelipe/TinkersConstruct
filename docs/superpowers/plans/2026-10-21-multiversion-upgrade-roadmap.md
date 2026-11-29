@@ -139,6 +139,24 @@ releases piggyback onto the next checkpoint), gating each with the full test bat
   no JSON Things; 26.4 is not released (`26.4-pre-2`). Decisions pending with the user: D-TARGET (recommended: release
   26.2, then M9 = 26.3), D-PUSH, D-REL (Mantle `1.19` / Tinkers `3.18.0`), D-R3 (no new seam), D-VK, D-TAGS, D-BOUNCE,
   D-TOOL, D-GUARD. Branch `26.2`. Detailed plan: [`2026-11-27-m8-26.2-port.md`](2026-11-27-m8-26.2-port.md).
+  **Decisions taken 2026-11-27: all nine recommended options** (D-TARGET (1) release 26.2, then M9 = 26.3; D-PUSH (1); D-REL (1)
+  Mantle `1.19` / Tinkers `3.18.0`; D-R3 (1) no new seam; D-VK (1) OpenGL gate + Vulkan smoke; D-TAGS (1) one Mantle appender;
+  D-BOUNCE (1) parity port, re-based in Phase 4 with ratio asserts; D-TOOL (1) `field` + `moved` rules; D-GUARD (1) guards committed
+  on `26.1.2`).
+- **M8 status (2026-11-28): Phases 0–6 done, Phase 7 (release Mantle `1.19` / Tinkers `3.18.0`, tags `v26.2-1.19` / `v26.2-3.18.0`)
+  pending the user's OK — not released yet.** Compile errors: **Mantle 114 → 62 by the class + field map → 46 by the applier → 0;
+  Tinkers 985 → 330 → 316 → 309 (AT) → 0** (the 750–950 estimate held at the top). R4 grew two rule kinds (`field`, `moved`) because the
+  biggest mechanical groups were *moves*. Datagen: every change explained (663 Tinkers changes: vanilla codecs omitting defaults, the
+  10 entity-predicate files, sign models, structure `DataVersion`), **tags byte-identical**. Battery on the final code: `build` both
+  repos + **840 unit** (2 skipped) + **199 gametest** (198 + vanilla `always_pass`) + **69/69 uitest** on OpenGL (68 scenarios +
+  `mantle:suite_setup`, plus the expected `warn: mantle:world_upgrade`) + **43/43 Vulkan smoke** (`render,fluid,book,smoke`), side by side with a
+  26.1.2 reference run in Phase 4 (62 shared pairs viewed); 0 JEI `[removal]` warnings. Silent breaks found and guarded: the
+  uitest capture's `GlFence` wait, the world-upgrade-done prompt, `logoFile` → `bannerFile`, `Entity#getId()` before a level
+  (station crash, JEI entities falling back), bounce on entities (items need `stepOn`), knockback overloads (dragon/creaking),
+  unifont half-pixel advances (books 3 % wider), a server menu left open by `setScreen(null)`. User decisions on the way: S5 bounce
+  absolutes re-based plus ratio asserts, a uitest window that takes no focus. Known issues (guide): the NeoForge 26.2.0.95 early-window
+  dialog on Vulkan, the dev asset cache gaps, 4 pre-existing gameplay bugs pinned by guards (post-M8 patch). Gotchas:
+  [`repo/docs/migration/26.1.2-to-26.2.md`](../../../../repo/docs/migration/26.1.2-to-26.2.md).
 
 ## Global constraints (apply to every milestone)
 
@@ -170,7 +188,7 @@ Above 1.21.1: `1.21.2 → 1.21.3 → 1.21.4 → 1.21.5 → 1.21.6 → 1.21.7 →
 | **M5** | 1.21.10 / NF 21.10.64 (was 1.21.9) | 1.21.9 | 🔴 NeoForge **transfer API rework** (`ResourceHandler<FluidResource/ItemResource>`, `ItemAccess`, transactions; old capabilities removed); **two-phase rendering** (BER/entity/layer/particle extract + `submit`, `ExtractBlockOutlineRenderStateEvent`, `AtlasManager`); **event-based input** (`MouseButtonEvent`/`KeyEvent`/`InputWithModifiers`, `KeyMapping.Category`); `Level#isClientSide()`, `Entity#getServer()` removed, reload `SharedState`, FML `getDist()`/`isProduction()`, `TypedEntityData`, `ContainerUser`, `entityInside(…, boolean)` | 🔴 **Alto** (actual; predicted 🟠 médio-alto) — Mantle 100 errors / 48 files, Tinkers **594 / 239** (est. 450–650; 202 of them `isClientSide`); the transfer API was done twice: native registered handlers + new → legacy bridges to compile, then a full migration of 713 legacy references / 123 Tinkers files to 0 `[removal]`; two-phase rendering (9 BERs, 5 entity renderers, particles) and event input broke silently; `verifyComponentsAfterLoad` removal needed a design (lazy verification + Tinkers' first mixin). Battery 674 → 793 unit, 58 → 138 gametest, 31 → 43 uitest |
 | **M6** | 1.21.11 / NF 21.11.48 | — (1.21.10 moved into M5) | **`ResourceLocation` → `Identifier`** (Mojang rename, confirmed); vanilla `MethodsReturnNonnullByDefault`/`FieldsAreNonnullByDefault` removed (breaks every `package-info`); `BakedQuad` no longer `int[]`; vanilla render types → `RenderTypes`; game rules, buttons, `FMLLoader.isProduction()` | 🟠 **Mecânico mas pervasivo** (actual: as predicted for volume; the judgment went to render/atlas) — `ResourceLocation` in Mantle 174 / Tinkers 511 files; `package-info` 78 + 278; `BakedQuad` 6 + 24; render types 7 + 15. Phase 0: `javax.annotation` (jsr305) **still ships** (NeoForm library list) — no forced migration; `FMLLoader`/`FMLEnvironment.isProduction()` still exist; added: item atlas split, permissions. Actual: Mantle 1172 errors / 263 files, Tinkers **3570 / 869**; the R4 scripts left 145 / 221. The silent part: **item atlas split** (per-atlas item layers, `BLOCK_OR_ITEM`, trims on the items atlas), `RenderSetup` render types, `BakedQuad` records, JEI 27 behaviour (dead `getRegistryName`, empty stacks dropped), an AT the rename never sees — and worn Tinkers armor found drawn as iron since 1.21.4. Battery 793 → 796 unit, 143 → 159 gametest, 43 → 48 uitest. Pins: NF `21.11.48`, JEI `27.55.0.122`, CT `21.11.5` / Balm `21.11.9.1`, Parchment `2025.12.20`, JSON Things `0.17.0`, NeoGradle 7.1.39 / Gradle 9.2.1 / **Java 21** |
 | **M7** | 26.1.2 / NF 26.1.2.130 | 26.1, 26.1.1 (NeoForge beta-only) | 🔴 **Java 25**; **unobfuscated jar → no Parchment** (drop the Parchment block); `ItemStack`/`FluidStack` require loaded registries; `ItemStackTemplate` in recipes; `RecipeSerializer` becomes a record; `GuiGraphics` → `GuiGraphicsExtractor` + renamed render methods; loot `*Type`s removed | 🔴 **Alto** — the biggest jump: `FluidStack` in 188 Tinkers files; `RecipeSerializer` 11 + 68; `GuiGraphics` 29 + 52. Actual: 🔴 as predicted, but smaller in volume than M6 and deeper in semantics — Mantle 770 errors / 90 files, Tinkers **1246 / 285** (est. 2000–2600; unresolved classes hide member errors); the jar-diff tools left 237 / 647. The silent part: **stacks need bound data components** (decode, datagen, static init, unit tests — recipes/loot/advancements dropped with a log line), **per-quad render layers** (`render_type` removed), fluid models, pipelines without a default depth test, non-abstract `renderBg` successor, head items' skull transform, creative tabs rejecting repeated stacks, GLM index gone. Battery 796 → 814 unit, 159 → 172 gametest, 48 → 57 uitest. Pins: NF `26.1.2.130` (4-part versions from 26.x), JEI `29.54.0.123`, CT `26.1.2.4` / Balm `26.1.2.15` (new transitive dep `kuma-api-neoforge` — repository filters may block it, like JSON Things did), JSON Things `0.18.5`, NeoGradle 7.1.39 / Gradle 9.2.1 / **Java 25** (installed: `C:\Users\aleja\scoop\apps\temurin25-jdk\current`) |
-| **M8** 🏁 | 26.2 / NF 26.2.0.95 | — | 🔴 **Rendering rewrite**: `MultiBufferSource` removed, **inverted depth test**; advancements packages + `EntityPredicate` changed; `EntityType.X` → `EntityTypes` | 🟠 **Médio-alto** — tank/smeltery renderers, the 42-advancement provider rewritten, `EntityTypes` 25 Tinkers files. Pins: NF `26.2.0.95`, JEI `30.48.0.244` (no new builds since 2026-10-28), CT `26.2.0.4` / Balm `26.2.0.9`, JSON Things `0.19.0`, Java 25. Legacy transfer API still present (deprecated) — removed only in 26.3, so M5 Phase 6 (full transfer migration) keeps us ahead |
+| **M8** 🏁 | 26.2 / NF 26.2.0.95 | — | 🔴 **Rendering rewrite**: `MultiBufferSource` removed, **inverted depth test**; advancements packages + `EntityPredicate` changed; `EntityType.X` → `EntityTypes` | 🟠 **Médio-alto** — tank/smeltery renderers, the 42-advancement provider rewritten, `EntityTypes` 25 Tinkers files. Pins: NF `26.2.0.95`, JEI `30.48.0.244` (no new builds since 2026-10-28), CT `26.2.0.4` / Balm `26.2.0.9`, JSON Things `0.19.0`, Java 25. Legacy transfer API still present (deprecated) — removed only in 26.3, so M5 Phase 6 (full transfer migration) keeps us ahead. **Actual: 🟠 as predicted for volume, wrong wall again** — `MultiBufferSource` was in 3 + 2 files (R3/M5 had moved rendering to the collector); Mantle **114 errors / 25 files**, Tinkers **985 / 105** (est. 750–950); the R4 tools (now with `field` and `moved` rules) left 46 / 309. The silent part: **reverse-Z**, **a Vulkan backend**, the uitest capture's `GlFence` wait, the `EntityPredicate` JSON map shape, vanilla codecs omitting defaults, signs as block models, bounce on entities, cube mobs, `Entity#getId()` before a level, the `Gui`/`Hud` split, unifont half-pixel advances (books 3 % wider). Battery 814 → 840 unit, 172 → 199 gametest, 57 → 69 uitest (+ 43 Vulkan smoke). Pins as predicted, kuma pin dropped |
 
 > Sources to pull each milestone's exact checklist from: NeoForge release notes
 > ([21.4](https://neoforged.net/news/21.4release/), [21.5](https://neoforged.net/news/21.5release/),
@@ -370,6 +388,47 @@ incremental measures folded into the recipe above:
   - **Make the uitest suite get past new startup screens without hiding problems:** proceed past third-party warnings and a
     plain world upgrade (`warn:`), fail on our own mods' warnings and any other world prompt.
 
+- **Lessons from M8 (26.2):**
+  - **The roadmap row named the wrong wall again.** "Rendering rewrite, `MultiBufferSource` removed" was 5 files because R3
+    and M5 had already moved rendering to the collector; the cost sat in reverse-Z, bind group layouts, a second backend, the GPU
+    readback, and data/entity semantics. Read the primer **and** measure usage before trusting a row's headline; the Phase 0
+    compile baseline (114 / 25) and a grep estimate for Tinkers set the real size.
+  - **Moves are a mechanical class of their own.** The jar diff pairs renames, not relocations: static fields moved to another class
+    (`EntityType.X` → `EntityTypes.X`), members moved behind another object (`mc.screen` → `mc.gui.screen()`), constants folded into
+    collections (`Items.RED_DYE` → `Items.DYE.pick(…)`). D-TOOL added `field` rules and `moved` lines (fixture-tested, idempotent,
+    refusing stale logs) and took Mantle 114 → 46 and Tinkers 985 → 309 before any hand fix; the compiler still finds moved static *methods*. Review the tool
+    before it touches the tree: the independent review found a non-idempotent rule before it did harm.
+  - **Write the guards on the green previous line, with numbers.** D-GUARD (test code on `26.1.2`, mutation-checked, merged forward)
+    gave every silent behaviour a reference: bounce apexes, knockback speeds, sign pixels, hearts, entity predicates. When 26.2 moved
+    the numbers (bounce, in proportion, vanilla's slime block included) the decision was a re-base **plus ratio asserts against the
+    vanilla block in the same run**. Some risks cannot be guarded (the export's depth clear value is inert on 26.1.2): find those by
+    reading, and write that down.
+  - **Prove the test harness's own eyes first, and review its glue code.** `RenderTargetCapture` changed API in the milestone that
+    also flipped depth and added a backend; the capture self-check ran first, and the Phase 1 review found by reading that 26.2's
+    `GlFence` waits for a frame submit (a mid-frame capture can't). Runtime proof came with the first uitest run.
+  - **A "Vulkan-only" flake was an ordering bug.** `trimmed_armor` failed in a tag subset on Vulkan; the cause was a server menu left
+    open by the test helper, reproducible on OpenGL once known. Check the other backend before blaming the new one; a flaky scenario
+    is a hidden ordering dependency (fix the scenario, not the profile).
+  - **The reference run again found real regressions**: the world-upgrade-done prompt stalling the suite, `logoFile` tripping our own
+    mod-loading check, the station crash on `Entity#getId()`, JEI entity ingredients silently falling back to the missing egg
+    (a renderer that catches and blacklists hides it — make the harness fail on the fallback), and books 3 % wider. Keep viewing every
+    PNG pair, add a pixel/state assert per fix, and **chase a visual diff to its cause** (the unifont advance, `fdiv` vs `idiv`, found by
+    `javap -c` on both jars, not by tuning).
+  - **Vanilla codec changes show up as data noise, not errors.** `optionalFieldOf` removed every default-valued field from generated
+    JSON (663 files); the golden diff with one `-Allow` glob per cause kept the real changes (the 10 entity-predicate files, signs)
+    visible, and tags stayed byte-identical as the D-TAGS proof.
+  - **Check API overloads, not only names.** `knockback`'s 6-argument form compiled and pushed a sitting ender dragon and a frozen
+    creaking, which override only the 5-argument one. When a signature gains parameters, read who overrides which overload.
+  - **A new graphics backend is a platform decision, not a port item.** Keep OpenGL as the gate, add a Vulkan smoke slice
+    (`-PuitestBackend`, fail on a silent fallback), fix what is local (shader `#version 330`, bind group layouts) and record the
+    rest as a known issue (the NeoForge 26.2.0.95 early-window dialog; the workaround is `earlyWindowControl = false`).
+  - **Re-test compat pins every milestone, and drop the ones that stopped being needed** (kuma-api); keep deploy notes for required
+    non-bundled mods (`mezz_config` 0.6.6 next to JEI 30). JEI's 26.2 line is frozen: a milestone can land on a line that lags the
+    next one.
+  - **Find pre-existing bugs with the guards you write** — the 0.5c guards pinned four gameplay bugs that predate M8 (piggyback pack,
+    slime width, antigravity ceiling rebound, extra hearts in creative). They were not fixed in the port (parity only) and go to a
+    post-M8 patch, each guard flipping deliberately.
+
 ## Progress
 
 - [x] **M1** — 1.21.4 / NF 21.4.161 (1.21.2 + 1.21.3 + old M2 folded in) 🏁 2026-10-24 — Mantle `1.13` / Tinkers `3.12.0`, tags `v1.21.4-1.13` / `v1.21.4-3.12.0`; battery: build + 672 unit + 31 gametest + 14/14 uitest (visual verified). Gotchas: [`repo/docs/migration/1.21.1-to-1.21.4.md`](../../../../repo/docs/migration/1.21.1-to-1.21.4.md)
@@ -381,4 +440,4 @@ incremental measures folded into the recipe above:
 - [x] **M5** — **1.21.10** / NF 21.10.64 (1.21.9 folded in) 🔴 — **FECHADO 🏁 2026-11-25**: Fases 0–8 ✅ (2026-11-23 → 2026-11-25), release Mantle `1.16` / Tinkers `3.15.0`, tags `v1.21.10-1.16` / `v1.21.10-3.15.0` pushadas; battery: build + 793 unit + 143 gametest + 43/43 uitest (42 scenarios + `mantle:suite_setup`); 0 transfer/JEI `[removal]` warnings. Plano [`2026-11-23-m5-1.21.10-port.md`](2026-11-23-m5-1.21.10-port.md); gotchas [`repo/docs/migration/1.21.8-to-1.21.10.md`](../../../../repo/docs/migration/1.21.8-to-1.21.10.md)
 - [x] **M6** — 1.21.11 / NF 21.11.48 (1.21.10 moved into M5) 🟠 — **FECHADO 🏁 2026-11-26**: Fases 0–7 ✅ (2026-11-25 → 2026-11-26), release Mantle `1.17` / Tinkers `3.16.0`, tags `v1.21.11-1.17` / `v1.21.11-3.16.0` pushadas; battery: build + 796 unit (2 skipped) + 159 gametest (158 + vanilla `always_pass`) + 48/48 uitest (47 scenarios + `mantle:suite_setup`); 0 JEI `[removal]` warnings. Plano [`2026-11-25-m6-1.21.11-port.md`](2026-11-25-m6-1.21.11-port.md); gotchas [`repo/docs/migration/1.21.10-to-1.21.11.md`](../../../../repo/docs/migration/1.21.10-to-1.21.11.md)
 - [x] **M7** — 26.1.2 / NF 26.1.2.130 (26.1 + 26.1.1 folded in; Java 25, unobfuscated → no Parchment) 🔴 — **FECHADO 🏁 2026-11-27**: Fases 0–7 ✅ (2026-11-26 → 2026-11-27, incl. 0.5 tooling/guards e 0.6 JSpecify), release Mantle `1.18` / Tinkers `3.17.0`, tags `v26.1.2-1.18` / `v26.1.2-3.17.0` pushadas (template `repo/docs/RELEASE-TAGS.md`), branch padrão `26.1.2`; battery: build + 814 unit (2 skipped) + 172 gametest + 57/57 uitest (56 scenarios + `mantle:suite_setup`; visual verified vs 1.21.11 reference); 0 JEI `[removal]` warnings; não deployado. Plano [`2026-11-26-m7-26.1.2-port.md`](2026-11-26-m7-26.1.2-port.md); gotchas [`repo/docs/migration/1.21.11-to-26.1.2.md`](../../../../repo/docs/migration/1.21.11-to-26.1.2.md)
-- [ ] **M8** — 26.2 / NF 26.2.0.95 (Java 25) 🏁 target — revisit 26.3 (NeoForge-stable since 2026-10-11) after M8
+- [ ] **M8** — 26.2 / NF 26.2.0.95 (Java 25) 🏁 target — **em andamento (2026-11-28): Fases 0–6 ✅, Fase 7 (release Mantle `1.19` / Tinkers `3.18.0`, tags `v26.2-1.19` / `v26.2-3.18.0`) aguarda o OK do usuário**; battery: build + 840 unit (2 skipped) + 199 gametest + 69/69 uitest OpenGL + 43/43 Vulkan smoke (visual verified vs 26.1.2 reference). Plano [`2026-11-27-m8-26.2-port.md`](2026-11-27-m8-26.2-port.md); gotchas [`repo/docs/migration/26.1.2-to-26.2.md`](../../../../repo/docs/migration/26.1.2-to-26.2.md). Depois: patch com os 4 bugs pré-existentes, então **M9 = 26.3** (NeoForge-stable desde 2026-10-11; sem JSON Things)
