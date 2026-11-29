@@ -101,6 +101,34 @@ class RenderPathScenariosTest extends BaseMcTest {
     assertThat(RenderPathScenarios.cameraTilingProblem(periodicity, WIDTH)).isNull();
   }
 
+  /**
+   * A horizontal gradient with noise survives the row means and correlates with itself at every lag (over 0.9), so only the period window rejects it.
+   * The correlation falls as the lag grows (the overlapping stretch of the ramp gets shorter, so the noise weighs more) and peaks where the brightness
+   * steps of the quantized ramp line up: the search minimum for steps of 4 and 16 pixels, three steps (192) for steps of 64. For the peak to reach
+   * the window (0.30 of the width) the steps must be about 128 pixels wide or more, i.e. the ramp spans 10 brightness levels or fewer, and then
+   * noise of one level keeps the correlation under 0.9 (about 0.89 for steps of 128).
+   */
+  @Test
+  void noisyHorizontalGradientFailsTheCameraTilingCheck() {
+    for (int divisor : new int[] {4, 16, 64, 128}) {
+      Random random = new Random(divisor);
+      int[][] rows = new int[ROWS][WIDTH];
+      for (int[] row : rows) {
+        for (int x = 0; x < WIDTH; x++) {
+          row[x] = 300 + x / divisor + random.nextInt(3);
+        }
+      }
+      Periodicity periodicity = RenderPathScenarios.horizontalPeriodicity(rows, MIN_LAG, MAX_LAG);
+      if (divisor < 128) {
+        assertThat(periodicity.correlation()).as("ramp x / %d", divisor).isGreaterThan(0.9);
+        assertThat(periodicity.lag() / (double) WIDTH).as("ramp x / %d", divisor).isLessThan(RenderPathScenarios.MIN_TILING_PERIOD);
+      } else {
+        assertThat(periodicity.correlation()).as("ramp x / %d", divisor).isLessThan(RenderPathScenarios.MIN_TILING_CORRELATION);
+      }
+      assertThat(RenderPathScenarios.cameraTilingProblem(periodicity, WIDTH)).as("ramp x / %d", divisor).isNotNull();
+    }
+  }
+
   @Test
   void degenerateRegionFails() {
     // a face seen edge on: zero width

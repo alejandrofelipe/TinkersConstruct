@@ -260,7 +260,10 @@ final class RenderPathScenarios {
   /**
    * Checks that the periodicity is the camera texture's tiling: enough contrast along the rows, a strong correlation, and at the expected period. A
    * frame that only changes from row to row (a fog gradient) has neither contrast nor correlation once the row means are out
-   * ({@link #horizontalPeriodicity}); the period window still rejects a frame repeating at some other period.
+   * ({@link #horizontalPeriodicity}); the period window still rejects a frame repeating at some other period, and a horizontal gradient, which
+   * correlates at every lag but most where its brightness steps first line up, below the window (a gradient whose steps are wide enough to line up
+   * only inside it spans so few levels that one level of noise keeps its correlation under the minimum; and the frame under the overlay is the flat
+   * fog of the fluid, with no gradient).
    * @return  the problem, or null if the frame shows the tiling
    */
   static @Nullable String cameraTilingProblem(Periodicity periodicity, int width) {
