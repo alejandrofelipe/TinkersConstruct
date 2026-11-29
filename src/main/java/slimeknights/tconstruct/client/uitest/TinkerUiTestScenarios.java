@@ -121,6 +121,7 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -283,6 +284,17 @@ public class TinkerUiTestScenarios {
     registerAll(UiTestScenarios::register, ModList.get().isLoaded("craftingtweaks"));
   }
 
+  /**
+   * uitest only, normal priority: registers the client extension sentinels of {@code client_extensions_registered} the way an addon registers its own,
+   * before Tinkers' lowest priority listeners ({@link ClientExtensionScenarios#registerSentinels}).
+   */
+  @SubscribeEvent
+  static void registerSentinelExtensions(RegisterClientExtensionsEvent event) {
+    if (UiTestScenarios.isActive()) {
+      ClientExtensionScenarios.registerSentinels(event);
+    }
+  }
+
   /** Hands every Tinkers scenario to the registry; separate from {@link #clientSetup} so unit tests can check the scenarios' tags. */
   static void registerAll(Consumer<UiTestScenario> register, boolean craftingTweaks) {
     register.accept(new BlockGuiScenario("tinker_station", SITE.offset(0, 0, 0), () -> TinkerTables.tinkerStation.get().defaultBlockState(), Set.of(GUI, STATION, SMOKE)));
@@ -350,6 +362,8 @@ public class TinkerUiTestScenarios {
     register.accept(new BookExportScenario());
     register.accept(new FluidDepthTestScenario());
     register.accept(new WoodSignsScenario());
+    RenderPathScenarios.register(register);
+    ClientExtensionScenarios.register(register);
     if (craftingTweaks) {
       register.accept(new CraftingTweaksRotateScenario());
     }
