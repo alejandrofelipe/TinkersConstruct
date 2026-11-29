@@ -9,8 +9,12 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -20,6 +24,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
 import slimeknights.tconstruct.TConstruct;
+import slimeknights.tconstruct.gadgets.TinkerGadgets;
 import slimeknights.tconstruct.library.materials.definition.MaterialId;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariant;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariantId;
@@ -543,5 +548,44 @@ public class ToolGameTests {
       throw new IllegalStateException("Part " + BuiltInRegistries.ITEM.getKey(part.asItem()) + " rejected material " + material);
     }
     return stack;
+  }
+
+  /**
+   * Clicking a mob with the piggyback pack ({@code PiggyBackPackItem#interactLivingEntity}, reached through {@code Player#interactOn}) puts the mob on
+   * the player's back: the pig rides the player and exactly one pack moves from the hand to the chest slot. Broken from 1.21.4 to the post-M8 patch
+   * ({@code Entity#startRiding} refuses a vehicle whose type does not save, and {@code EntityType.PLAYER} is {@code noSave()}); {@code EntityMixin}
+   * lets the pack's mount through. Controls: a plain {@code startRiding} onto a player is still refused, and a pig clicked with a stick is not picked up.
+   */
+  @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 20)
+  public static void piggybackpack_picks_up_the_clicked_mob(GameTestHelper helper) {
+    Pig pig = helper.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(2, 1, 2));
+    Pig other = helper.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(1, 1, 1));
+    Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+    player.setPos(pig.position().add(-1.5, 0, 0));
+    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(TinkerGadgets.piggyBackpack.get(), 2));
+    InteractionResult result = player.interactOn(pig, InteractionHand.MAIN_HAND);
+    try {
+      helper.assertTrue(result.consumesAction(), Component.literal("the pack did not reach its entity interaction: " + result));
+      ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
+      helper.assertTrue(pig.getVehicle() == player, Component.literal("the pack did not pick up the pig, it rides " + pig.getVehicle()
+                                                                     + " (Entity#startRiding refuses the noSave() player unless the pack mounts it)"));
+      helper.assertTrue(chest.is(TinkerGadgets.piggyBackpack.get()) && chest.getCount() == 1, Component.literal("expected one pack in the chest slot, found " + chest));
+      helper.assertTrue(player.getMainHandItem().is(TinkerGadgets.piggyBackpack.get()) && player.getMainHandItem().getCount() == 1,
+                        Component.literal("expected one pack left in hand, found " + player.getMainHandItem()));
+      Player plain = helper.makeMockPlayer(GameType.SURVIVAL);
+      plain.setPos(other.position().add(-1.5, 0, 0));
+      helper.assertFalse(other.startRiding(plain, true, true) || other.getVehicle() != null,
+                         Component.literal("control: a plain startRiding onto a player was accepted, the piggyback exception leaks to other mounts"));
+      Player stick = helper.makeMockPlayer(GameType.SURVIVAL);
+      stick.setPos(other.position().add(-1.5, 0, 0));
+      stick.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+      InteractionResult control = stick.interactOn(other, InteractionHand.MAIN_HAND);
+      helper.assertFalse(control.consumesAction() || other.getVehicle() != null,
+                         Component.literal("control: a pig clicked with a stick consumed the action (" + control + ") or mounted, so the pack check proves nothing"));
+    } finally {
+      pig.stopRiding();
+      other.stopRiding();
+    }
+    helper.succeed();
   }
 }
