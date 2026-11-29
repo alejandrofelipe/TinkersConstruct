@@ -161,6 +161,69 @@ final class RenderPathScenarios {
     return stats;
   }
 
+  /**
+   * How strongly the frame repeats itself horizontally: the lag in pixels at which the brightness (red + green + blue) correlates best with itself
+   * shifted right, that correlation, and the brightness deviation of the frame. A flat frame has no deviation and no correlation.
+   */
+  record Periodicity(int lag, double correlation, double deviation) {
+    @Override
+    public String toString() {
+      return String.format(Locale.ROOT, "best horizontal period %d pixels (correlation %.3f), brightness deviation %.2f", lag, correlation, deviation);
+    }
+  }
+
+  /** Finds the {@link Periodicity} of the frame for lags in [{@code minLag}, {@code maxLag}], sampling every fourth row */
+  static Periodicity horizontalPeriodicity(NativeImage image, int minLag, int maxLag) {
+    int[][] rows = new int[image.getHeight() / 4][image.getWidth()];
+    for (int row = 0; row < rows.length; row++) {
+      for (int x = 0; x < rows[row].length; x++) {
+        int color = image.getPixel(x, row * 4);
+        rows[row][x] = ARGB.red(color) + ARGB.green(color) + ARGB.blue(color);
+      }
+    }
+    return horizontalPeriodicity(rows, minLag, maxLag);
+  }
+
+  /** Finds the {@link Periodicity} of rows of brightness values (all the same width) for lags in [{@code minLag}, {@code maxLag}], every other column */
+  static Periodicity horizontalPeriodicity(int[][] rows, int minLag, int maxLag) {
+    int width = rows[0].length;
+    double sum = 0, sumSquared = 0;
+    for (int[] row : rows) {
+      for (int brightness : row) {
+        sum += brightness;
+        sumSquared += (double) brightness * brightness;
+      }
+    }
+    double count = (double) rows.length * width;
+    double deviation = Math.sqrt(Math.max(0, sumSquared / count - (sum / count) * (sum / count)));
+    int bestLag = 0;
+    double best = 0;
+    for (int lag = minLag; lag <= maxLag && lag < width; lag++) {
+      double a = 0, b = 0, aa = 0, bb = 0, ab = 0;
+      int pairs = 0;
+      for (int[] row : rows) {
+        for (int x = 0; x + lag < width; x += 2) {
+          int left = row[x], right = row[x + lag];
+          a += left;
+          b += right;
+          aa += (double) left * left;
+          bb += (double) right * right;
+          ab += (double) left * right;
+          pairs++;
+        }
+      }
+      double varianceA = aa / pairs - (a / pairs) * (a / pairs), varianceB = bb / pairs - (b / pairs) * (b / pairs);
+      if (varianceA > 0 && varianceB > 0) {
+        double correlation = (ab / pairs - (a / pairs) * (b / pairs)) / Math.sqrt(varianceA * varianceB);
+        if (correlation > best) {
+          best = correlation;
+          bestLag = lag;
+        }
+      }
+    }
+    return new Periodicity(bestLag, best, deviation);
+  }
+
   /** The block entity at the position in the client level */
   private static <T> T clientBlockEntity(UiTestContext ctx, BlockPos pos, Class<T> type, String scenario) {
     BlockEntity be = Objects.requireNonNull(ctx.mc().level).getBlockEntity(pos);
@@ -352,7 +415,10 @@ final class RenderPathScenarios {
    * No menu: the camera inside a pool of mushroom stew under a glass roof (the overlay takes the light at the eye: black in the dark). Mantle's
    * {@code ClientTextureFluidType#renderOverlay} draws the fluid's camera texture over the screen at 10 % opacity through
    * {@code FluidRenderer#submitCamera} (26.2: submitted to the collector). Every side of the pool is past the stew's fog end (2 blocks) and out of
-   * reach (no block outline), so without the overlay the frame is one flat fog color; asserts the tiled camera texture shows as several colors.
+   * reach (no block outline), so without the overlay the frame is one flat fog color. At 10 % opacity the overlay moves the frame by about one
+   * brightness step only, so instead of thresholds on that faint contrast the assert looks for what only the overlay draws: the camera texture
+   * tiled across the screen (4 tiles over the quad, about 2.5 across a 16:9 frame), i.e. a frame that repeats itself horizontally every
+   * {@code width / 2.5} pixels almost exactly (measured correlation 0.999 at 514 of 1280 pixels; a flat frame has none).
    */
   private static class FluidCameraOverlayScenario implements UiTestScenario {
     private static final String NAME = "fluid_camera_overlay";
@@ -360,8 +426,8 @@ final class RenderPathScenarios {
     /** Inside of the pool: 11x11, 6 deep, above the superflat ground */
     private static final int SIZE = 11, DEPTH = 6;
     private final BlockPos center = corner.offset(1 + SIZE / 2, 1, 1 + SIZE / 2);
-    /** Most of the frame */
-    private static final float[] REGION = {0.1f, 0.1f, 0.9f, 0.9f};
+    /** Least brightness deviation (red + green + blue) of the frame and least correlation at the tile period */
+    private static final double MIN_DEVIATION = 0.5, MIN_CORRELATION = 0.9;
     private boolean wasFlying;
 
     @Override
@@ -422,9 +488,12 @@ final class RenderPathScenarios {
         throw new IllegalStateException(NAME + ": the eye is too dark (light " + light + ") for the overlay to show its texture");
       }
       try (NativeImage image = ctx.captureFrame()) {
-        RegionStats stats = regionStats(image, REGION, NAME + ": camera texture over the fog (light " + light + ")", color -> true);
-        if (stats.distinctColors() < 4 || stats.redDeviation() < 0.5) {
-          throw new IllegalStateException(NAME + ": the fluid camera overlay is missing (the frame is flat fog), " + stats);
+        // the tile period is about 0.4 of the width at 16:9; search well around it
+        Periodicity periodicity = horizontalPeriodicity(image, image.getWidth() / 8, image.getWidth() * 3 / 5);
+        TConstruct.LOG.info("{}: camera texture over the fog (light {}): {}", NAME, light, periodicity);
+        if (periodicity.deviation() < MIN_DEVIATION || periodicity.correlation() < MIN_CORRELATION) {
+          throw new IllegalStateException(NAME + ": the fluid camera overlay is missing (expected the tiled camera texture over flat fog: brightness deviation at least "
+                                          + MIN_DEVIATION + ", correlation at least " + MIN_CORRELATION + "), " + periodicity);
         }
       }
     }
@@ -488,9 +557,9 @@ final class RenderPathScenarios {
 
   /**
    * Compares the opaque texels of the sprite rows [{@code fromRow}, {@code toRow}) with the frame where an 18x18 icon at the GUI position draws them,
-   * failing when fewer than 90 % match. The icons draw untinted (white), so an opaque texel shows as itself.
+   * adding a problem when fewer than 90 % match. The icons draw untinted (white), so an opaque texel shows as itself.
    */
-  private static void assertIcon(UiTestContext ctx, NativeImage frame, NativeImage sprite, int guiX, int guiY, int fromRow, int toRow, String description) {
+  private static void checkIcon(UiTestContext ctx, NativeImage frame, NativeImage sprite, int guiX, int guiY, int fromRow, int toRow, String description, List<String> problems) {
     double scale = (double) frame.getWidth() / ctx.mc().getWindow().getGuiScaledWidth();
     int texelSize = 18 / sprite.getWidth();
     int compared = 0, matching = 0;
@@ -517,7 +586,14 @@ final class RenderPathScenarios {
                                  mismatches.isEmpty() ? "" : ", e.g. texel vs frame " + mismatches);
     TConstruct.LOG.info("{}: {}", description, stats);
     if (compared == 0 || matching * 10 < compared * 9) {
-      throw new IllegalStateException(description + " is not drawn: " + stats);
+      problems.add(description + " is not drawn: " + stats);
+    }
+  }
+
+  /** Fails with every problem the icon checks found (each names its scenario), so one run shows each missing icon */
+  private static void assertNoProblems(List<String> problems) {
+    if (!problems.isEmpty()) {
+      throw new IllegalStateException(String.join("; ", problems));
     }
   }
 
@@ -597,10 +673,12 @@ final class RenderPathScenarios {
            NativeImage carry = readSprite(ctx, CARRY_3);
            NativeImage chargingIcon = readSprite(ctx, HELMET_CHARGING);
            NativeImage bar = readSprite(ctx, HELMET_CHARGING_BAR)) {
-        assertIcon(ctx, frame, carry, carryPos[0], carryPos[1], 0, 18, NAME + ": carry level 3 icon");
+        List<String> problems = new ArrayList<>();
+        checkIcon(ctx, frame, carry, carryPos[0], carryPos[1], 0, 18, NAME + ": carry level 3 icon", problems);
         // the bar covers 5 to 11 of the 18 rows from the bottom while the effect runs down: top rows show the icon, bottom rows the bar
-        assertIcon(ctx, frame, chargingIcon, chargingPos[0], chargingPos[1], 0, 6, NAME + ": helmet charging icon above the bar");
-        assertIcon(ctx, frame, bar, chargingPos[0], chargingPos[1], 14, 18, NAME + ": helmet charging bar (duration " + charging.getDuration() + ")");
+        checkIcon(ctx, frame, chargingIcon, chargingPos[0], chargingPos[1], 0, 6, NAME + ": helmet charging icon above the bar", problems);
+        checkIcon(ctx, frame, bar, chargingPos[0], chargingPos[1], 14, 18, NAME + ": helmet charging bar (duration " + charging.getDuration() + ")", problems);
+        assertNoProblems(problems);
       }
     }
 
@@ -662,7 +740,9 @@ final class RenderPathScenarios {
       // EffectsInInventory: the list starts right of the inventory, the icon 7 pixels into the entry
       int x0 = screen.leftPos + screen.imageWidth + 2;
       try (NativeImage frame = ctx.captureFrame(); NativeImage carry = readSprite(ctx, CARRY_3)) {
-        assertIcon(ctx, frame, carry, x0 + 7, screen.topPos + 7, 0, 18, NAME + ": carry level 3 icon in the inventory");
+        List<String> problems = new ArrayList<>();
+        checkIcon(ctx, frame, carry, x0 + 7, screen.topPos + 7, 0, 18, NAME + ": carry level 3 icon in the inventory", problems);
+        assertNoProblems(problems);
       }
       ctx.setScreen(null);
     }
