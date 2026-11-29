@@ -84,8 +84,9 @@ public class ModifierClientEvents {
     if (player == null) {
       return;
     }
-    // zoom modifier: while zooming spyglass style (a tool use or the helmet keybind, whatever the use animation) neither hand is drawn, as vanilla
-    // skips both hands while scoping with a spyglass (Player#isScoping, which a Tinkers tool or helmet is not)
+    // zoom modifier: while zooming spyglass style as the action itself (a right click the zoom modifier handles, or the helmet keybind) neither hand
+    // is drawn, as vanilla skips both hands while scoping with a spyglass (Player#isScoping, which a Tinkers tool or helmet is not); a zoom riding
+    // along another use (drawing a bow, charging a throw, blocking, eating) keeps the hands
     if (ZoomModule.isSpyglassZooming(player)) {
       event.setCanceled(true);
       return;

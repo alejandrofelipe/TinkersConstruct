@@ -47,7 +47,9 @@ public enum ZoomModule implements ModifierModule, GeneralInteractionModifierHook
       if (timeLeft == useDuration) {
         living.playSound(SoundEvents.SPYGLASS_USE, 1.0F, 1.0F);
         if (living.level().isClientSide()) {
-          startSpyglassZoom(modifier, living);
+          // the hands hide only when zooming is the action (this modifier started the use), not when the zoom rides along another use
+          // (drawing a bow, charging a throw, blocking, eating)
+          startSpyglassZoom(modifier, living, modifier.getId().equals(activeModifier.getId()));
         }
       }
     }
@@ -94,14 +96,19 @@ public enum ZoomModule implements ModifierModule, GeneralInteractionModifierHook
   /* Helpers */
 
   /**
-   * Modifiers zooming {@link #SPYGLASS} style on the entity, client side: set and cleared together with their {@link TinkerDataKeys#FOV_MODIFIER}
-   * entry, from a tool use or the helmet keybind. While any is, first person rendering of both hands is skipped
-   * ({@code ModifierClientEvents#renderHand}), as vanilla does while scoping with a spyglass ({@code Player#isScoping}). The tinker data lives on the
-   * entity, so a new local player (respawn, dimension change, relog) starts without it.
+   * Modifiers zooming {@link #SPYGLASS} style on the entity as the action itself, client side: a tool use the zoom modifier started (right click), or
+   * the helmet keybind; not a zoom riding along another use (drawing a bow, charging a throw, blocking, eating), which narrows the FOV the same but
+   * leaves the hands drawn. Set together with the {@link TinkerDataKeys#FOV_MODIFIER} entry, cleared with it on every stop path. While any is, first
+   * person rendering of both hands is skipped ({@code ModifierClientEvents#renderHand}), as vanilla does while scoping with a spyglass
+   * ({@code Player#isScoping}). The tinker data lives on the entity, so a new local player (respawn, dimension change, relog) starts without it.
    */
   private static final ComputableDataKey<Set<Identifier>> SPYGLASS_ZOOM = TConstruct.createKey("spyglass_zoom", HashSet::new);
 
-  /** Whether the entity is zooming {@link #SPYGLASS} style, from a tool use or the helmet keybind (client side, the local player) */
+  /**
+   * Whether the entity is zooming {@link #SPYGLASS} style as the action itself (a tool use the zoom modifier started, or the helmet keybind), client
+   * side. Only meaningful for the local player, the only entity read ({@code Minecraft.player} in {@code ModifierClientEvents#renderHand}): a remote
+   * player may carry stale entries, as its stop hooks need not run on this client.
+   */
   public static boolean isSpyglassZooming(LivingEntity living) {
     TinkerDataCapability.Holder data = living.getCapability(TinkerDataCapability.CAPABILITY);
     if (data != null) {
@@ -119,12 +126,14 @@ public enum ZoomModule implements ModifierModule, GeneralInteractionModifierHook
     }
   }
 
-  /** Starts spyglass style zooming: the 10x zoom, and the hands hidden while it lasts */
-  private static void startSpyglassZoom(ModifierEntry modifier, LivingEntity living) {
+  /** Starts spyglass style zooming: the 10x zoom, and if zooming is the action itself, the hands hidden while it lasts */
+  private static void startSpyglassZoom(ModifierEntry modifier, LivingEntity living, boolean hideHands) {
     setZoom(modifier, living, 0.1f);
-    TinkerDataCapability.Holder data = living.getCapability(TinkerDataCapability.CAPABILITY);
-    if (data != null) {
-      data.computeIfAbsent(SPYGLASS_ZOOM).add(modifier.getId().getLocation());
+    if (hideHands) {
+      TinkerDataCapability.Holder data = living.getCapability(TinkerDataCapability.CAPABILITY);
+      if (data != null) {
+        data.computeIfAbsent(SPYGLASS_ZOOM).add(modifier.getId().getLocation());
+      }
     }
   }
 
@@ -162,7 +171,7 @@ public enum ZoomModule implements ModifierModule, GeneralInteractionModifierHook
     player.playSound(SoundEvents.SPYGLASS_USE, 1.0F, 1.0F);
     if (player.level().isClientSide()) {
       // TODO: consider allowing scope on helmets, is that even useful?
-      startSpyglassZoom(modifier, player);
+      startSpyglassZoom(modifier, player, true);
     }
     return true;
   }
