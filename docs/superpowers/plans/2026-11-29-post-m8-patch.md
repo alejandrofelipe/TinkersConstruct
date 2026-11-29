@@ -116,7 +116,8 @@ Cost vs value: the stable 1.21.1 line gets items 2 and 4 (gameplay/HUD bugs play
   `ThrowingModule#getUseAction`, `TinkerItemProperties` (charging property) and `ModifiableItemClientExtension` (`case SPEAR`) kept the name, so
   they now mean the jab. First person still looks right once the item extension is registered (its `case SPEAR` draws the old trident pose),
   but in third person `AvatarRenderer` gives the jab's `ArmPose.SPEAR` instead of upstream's `THROW_TRIDENT`. Fix = `SPEAR` → `TRIDENT` in those three
-  places (1.21.11, 26.1.2, 26.2), with a guard on the use animation of a throwing tool. Recommended as its own small patch.
+  places (1.21.11, 26.1.2, 26.2), with a guard on the use animation of a throwing tool. Recommended as its own small patch. **Fixed on 26.2 in
+  the final round** (see the result block).
 
 ## Result
 
@@ -167,3 +168,46 @@ Cost vs value: the stable 1.21.1 line gets items 2 and 4 (gameplay/HUD bugs play
 >   the center).
 > - **Backport note:** 2b (client thread) is a one-line fix with real visual impact on `1.21.10`, `1.21.11`, `26.1.2`; recommended with the
 >   26.1.2 backport of the patch.
+>
+> ### Final round (user decisions 2026-11-29)
+>
+> Decisions: antigravity stays upstream behaviour (no change); the client extension listeners keep `LOWEST` + skip-if-registered; the zooming
+> tool goes back to hidden; N1 fixed now. Tinkers `85271b0bc4`, `e5f1558004`, `3c093ece41` (+ this docs commit); Mantle `ee3984ca` (guide only, no Mantle code, no Mantle build).
+>
+> | # | Change | Guard | Red without the fix (mutation) |
+> |---|---|---|---|
+> | 1 N1 | `ThrowingModule#getUseAction`, `TinkerItemProperties.Charging` (1.75) and `ModifiableItemClientExtension` (`case TRIDENT`, upstream's diagonal throw pose with the draw time, not vanilla's trident pose) move from `SPEAR` to `TRIDENT`; Javadoc fixed | new uitest `throw_use_pose` (javelin charging in front of the black wall): use animation `TRIDENT`, third person `AvatarRenderer#getArmPose` → `THROW_TRIDENT`, `tconstruct:charging` 1.75, first person upstream's pose (non-wall pixels: about 7800 at the top right, 0 at the right of the view below it; vanilla's trident pose: about 6600 / 22 200) | only `ThrowingModule` changed: "charging is 1.0; first person, the javelin is drawn in vanilla's trident pose (22154 pixels…)"; all three back on `SPEAR`: "use animation SPEAR, expected TRIDENT; third person arm pose SPEAR, expected THROW_TRIDENT" (first person still right, as noted in N1) |
+> | 2 Zoom | `case SPYGLASS: break;` (return true, no arm transform), as upstream's switch without default. Measured from source: 1.20.1 and our 1.21.1 copy have no `SPYGLASS` case and return true, so the tool is drawn at the camera and does not show (vanilla hides a scoping spyglass through `Player#isScoping`, which a Tinkers tool is not); on 26.2 the review's `default: return false` drew it in vanilla's idle arm transform | `zoom_use_pose` inverted: nothing bright right of the crosshair above the hotbar row (measured 0), control: the same pickaxe without zoom in the off hand shows at the left (7294 bright pixels) | `case SPYGLASS` removed (vanilla's transform): "the zooming pickaxe shows at the right (7295 bright pixels, at most 100)" |
+> | 3 Addon guard | a uitest-only normal priority `RegisterClientExtensionsEvent` listener (`TinkerUiTestScenarios#registerSentinelExtensions`, gated on `mantle.uitest`) registers sentinels before Tinkers' lowest priority listeners: the dagger (an anonymous `ModifiableItemClientExtension` subclass, same behaviour), Venom and helmet charging (each effect's own `initializeClient` extension, a new instance). No scenario holds a dagger or shows Venom, and every sentinel draws exactly like Tinkers' own, so no screenshot changes | `client_extensions_registered` asserts `IClientItemExtensions.of(dagger)` / `IClientMobEffectExtensions.of(venom / helmet charging)` are the sentinels | `!event.isItemRegistered(item)` removed: the client dies at boot, "Duplicate client extensions registration for tconstruct:dagger (old: ClientExtensionScenarios$1, new: ModifiableItemClientExtension)" (exit -1, task red); `!isMobEffectRegistered` removed in `CommonsClientEvents`: same for Venom (`TinkerEffect$1`) |
+> | 4 Helmet NIT | `ToolClientEvents` registers helmet charging only if not registered | sentinel of 3 | check removed: boot dies on "Duplicate … HelmetChargingEffect" |
+> | 5 Thread NIT | — (guard only) | new uitest `tool_data_client_thread`: `ToolDataOwnership#canOwnOnThisThread` true on the client thread (the scenario checks it runs there), false on a new thread | old `enqueueWork(() -> setClientThread(Thread.currentThread()))`: "tools may not give stacks their own data on the client thread Render thread" |
+> | 6 Camera tiling NIT | not accepted, no code change: a horizontal ramp survives the row means and correlates over 0.9 at every lag, but most where its quantized steps first line up, below the 0.30 period window (search minimum for 4 and 16 pixel steps, 193 for 64); steps wide enough to line up only inside the window (about 128 px or more, 10 levels or fewer) leave the correlation under 0.9 with one level of noise (0.89 for 128). The real frame under the overlay is the flat fluid fog. Javadoc of `cameraTilingProblem` says so | unit `noisyHorizontalGradientFailsTheCameraTilingCheck` (ramps x/4, x/16, x/64, x/128 with noise) | period window removed: the test goes red |
+> | 7 Guide | 26.2 guide "Addons": which armor gets an extension (`MultilayerArmorItem`, `SlimeskullItem`; basic `ModifiableArmorItem` / JSON Things `basic_armor` none), helmet charging, an addon at `LOWEST` loaded after Tinkers still duplicates (register higher or override `initializeClient`); TRIDENT rename and zoom parity documented | — | — |
+> | 8 Release notes | guide: Tinkers `3.18.1` notes must mention the vanilla slime hitbox (gameplay: `Mob#checkSpawnObstruction` tests the small box, so slimes spawn next to water or other mobs where the wide box refused them; the natural spawn block box keeps its size) and the use poses visible again (thread fix) | — | — |
+>
+> - **Battery (final tree):** Tinkers `build` **861 unit** (859 + 2 skipped; +1); `runGameTestServer` **199/199**; full `runClientUiTest` on
+>   OpenGL **84/84** ok (82 + `throw_use_pose`, `tool_data_client_thread`) + the known `warn: mantle:world_upgrade`. Client log: 0 `Missing FluidModel`, `Duplicate sprite`, `Error drawing entity`, `Can't create item stack`, FATAL, `Duplicate client extensions`; the sweep found 9 extension classes (the dagger sentinel included).
+> - **Gotchas:** a duplicate client extension registration does not reach the loading error screen: `ClientExtensionsManager#init` runs in the
+>   `Minecraft` constructor and the client exits (-1), so the uitest task fails without results; PowerShell `String.Replace` with `` `n `` does
+>   not match the CRLF working tree (a first mutation silently did nothing, caught because the frame did not change): apply mutations with exact
+>   edits and grep them before the run.
+> - **Found on the way (not fixed):** the generated 26.2 item models (`assets/tconstruct/items/*.json`) select only on `tconstruct:broken`; the
+>   `tconstruct:charging` / `charge` states of the legacy `tool_models/*.json` overrides (bow pulling, javelin throwing, shield blocking models)
+>   are not wired in since the 1.21.4 item model rework, as far as the generated files and `ToolModel` show. To confirm with a uitest (held
+>   javelin model idle vs throwing) before a fix.
+>
+> **Commits on `26.2` since the M8 release and backport grouping** (Tinkers since `49bc043b2d`, Mantle since `08e30923`):
+>
+> | Commit | What | `26.1.2` | `1.21.1` |
+> |---|---|---|---|
+> | Mantle `832ad43e` | extra hearts skip creative/spectator | yes (as is) | yes (same `renderHealthbar`) |
+> | Mantle `27cb6777` | static formatting `Pattern` (perf nit) | no | no |
+> | Mantle `e8ffe5ce`, `48e4e852`, `ee3984ca` | 26.2 guide / COMMANDS docs | no (write the line's own notes) | no |
+> | `c83e98eb7a`, `f66843d202` | piggyback mount (mixin + gametest), permit by passenger and vehicle | yes (same `startRiding` descriptor) | no (vanilla 1.21.1 has no check) |
+> | `a901e74136` | slime size + `tinker_slimes_size` | yes | yes, **adapted**: the 1.21.1 `TinkerWorld` lines carry the spawn egg colors in the same calls, and 1.21.1 has no `SlimeEntityGameTests` (the guard becomes a new gametest class) |
+> | `f4d437835b`, `13e5cb45e3` | `extra_hearts_creative` flipped + positive control (Mantle hearts guard) | yes | **adapted**: 1.21.1 has only `ExtraHeartsScenario`, the creative variant is new there |
+> | `b7439e5a01`, `ac6cc18b13`, `00e01304d4`, `85271b0bc4`, `e5f1558004` | client extensions registered (effects show/hide, potion fluid, tool/crossbow transforms), lowest priority + skip, crossbow null arm pose and transform fallbacks, zoom hidden, helmet skip, N1 `TRIDENT`, their uitests | yes, **adapted per line**: 26.1.2 has the older hooks (`HelmetChargingEffect#renderGuiIcon`, the pre-26.2 GUI/fluid model paths), and the uitests (`ClientExtensionScenarios`) use `RenderPathScenarios` helpers that exist only on 26.2 | no (`initializeClient` still honoured on 1.21.1; N1 is 1.21.11+) |
+> | `6d5238b2c1` | `ToolDataOwnership` client thread from the render thread (+ `tool_data_client_thread` in `e5f1558004`) | yes, one line (26.1.2 sets it inside `enqueueWork`); also `1.21.10`, `1.21.11` if ever patched | no (`ToolDataOwnership` is 1.21.10+) |
+> | `4e5c047690` | antigravity gametest relabelled | optional (test text only) | no |
+> | `8a3199f24d`, `58b3e3c331`, `3c093ece41` | render path asserts, camera overlay correlation, horizontal gradient case | no (`RenderPathScenarios` is 26.2 only) | no |
+> | `05c43ffb96`, `831f0b3b0b`, `c8944e20a2`, `c77207f0c3` and this round's docs commit | plan / boundary contracts docs | no | no |
