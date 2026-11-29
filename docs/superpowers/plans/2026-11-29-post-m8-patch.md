@@ -285,3 +285,50 @@ Cost vs value: the stable 1.21.1 line gets items 2 and 4 (gameplay/HUD bugs play
 >   the vanilla-transform counts match the final round's mutation exactly). Not investigated: the parity code no longer ships.
 > - **Backport:** to `26.1.2` together with the other client extension fixes (`b7439e5a01`, `ac6cc18b13`, `00e01304d4`, `85271b0bc4`,
 >   `e5f1558004`, adapted per line); not to `1.21.1` (upstream behaviour there, `initializeClient` path).
+>
+> ### Zoom: hands hidden only when zooming is the action (user decision 2026-11-29)
+>
+> The review of `b54f8901fa` found that upstream starts the 10x zoom on the first use tick of **any** use of a tool with `zoom`
+> (`ZoomModule.SPYGLASS#onUsingTick`, "zoom will work if another modifier clicks as well"), so drawing a longbow or crossbow with `zoom`,
+> charging a javelin, blocking, eating, brushing or slurping also hid the hands. User decision: keep the hands visible when the zoom rides along
+> another use; hide them only when zooming **is** the action. The FOV zoom itself is unchanged in every case (0.1 while drawing a bow with
+> `zoom`, as upstream). Tinkers `08ea047caa` (code + uitests) + this docs commit (plan, boundary contracts); Mantle `fab04d2d` (26.2 guide +
+> COMMANDS, no Mantle code, no Mantle build).
+>
+> - **Change:** `startSpyglassZoom(modifier, living, hideHands)` always sets the 0.1 `FOV_MODIFIER` entry and enters `tconstruct:spyglass_zoom`
+>   only when `hideHands`: in `onUsingTick` when the active modifier is the zoom modifier itself (`modifier.getId().equals(activeModifier.getId())`,
+>   i.e. `ZoomModule#onToolUse` started the use with its right click), and always from the helmet keybind (`startInteract`). `stopZoom` is
+>   unchanged and still clears both (FOV entry and set) from `afterStopUsing`, `stopInteract` and `onUnequip`. Javadoc of `isSpyglassZooming`:
+>   only meaningful for the local player (remote players may carry stale entries; only `Minecraft.player` is read).
+> - **Consequence to check (user):** a zoom tool that also blocks (`zoom` + `blocking`) now keeps its hands: `blocking` (module priority 50)
+>   handles the right click before `zoom` (10), so the use is a block with the zoom along. It was `zoom_hides_hands_blocking` (0 / 0), now
+>   `zoom_hands_blocking` (FOV 0.1, hands drawn). Such a tool cannot zoom "as the action" with right click at all (upstream ordering).
+>
+> | Scenario | Setup | Green (main / off hand side, pixels not of the wall) | Mutation → result |
+> |---|---|---|---|
+> | `zoom_hides_hands` / `_sword` / `_cleaver` | zoom tool right-clicked (`SPYGLASS` animation, zoom is the active modifier) | 0 / 0, hidden, FOV 0.1 | — (unchanged guards) |
+> | `zoom_hides_hands_helmet` | helmet keybind | 0 / 0, hidden, FOV 0.1 | helmet path skipped (`startInteract` with `false`): **red** 41 079 / 9782, "hands hidden false, FOV 0.1"; also red `zoom_hands_helmet_after_stop` and `zoom_hands_helmet_removed` ("the zoom never started before the key was released or the item removed") |
+> | `zoom_hands_blocking` (was `zoom_hides_hands_blocking`) | pickaxe with `zoom` + `blocking`, torch (`BLOCK`) | 41 079 / 9782, not hidden, FOV 0.1 | set entered for any use (`true`): **red** 0 / 0, "hands hidden true" |
+> | `zoom_hands_bow` (new) | longbow with `zoom` + arrows drawn (`BOW`, no active modifier) | 75 015 / —, not hidden, FOV 0.1 | any use: **red** 0 / 0 |
+> | `zoom_hands_throw` (new) | javelin with `zoom` charging (`TRIDENT`, `throwing` active) | 8065 / —, not hidden, FOV 0.1 | any use: **red** 0 / 0 |
+> | `zoom_hands_after_drop` (new, review MINOR) | zoom pickaxe right-clicked, use key held, main hand emptied on the server at tick 15, captured 25 ticks later (empty off hand, or the held key would place the torch) | 17 888 (bare arm) / 0, not hidden, FOV 1 | `onUnequip` clear removed: **green** (expected: vanilla's `LivingEntity#updatingUsingItem` stops the use in `tick()` and `ModifiableItem#onStopUsing` → `afterStopUsing` clears first; the client equipment watcher runs later, at `PlayerTickEvent.Post`); `onUnequip` **and** `afterStopUsing` clears removed: **red** 0 / 0, "hands hidden true, FOV 0.058" (the leak also turns `zoom_hands_control` / `_after_stop` red) |
+> | `zoom_hands_helmet_removed` (new, review MINOR) | helmet keybind held, helmet removed on the server at tick 15 | 41 079 / 9782, not hidden, FOV 1 | `onUnequip` clear removed: **red** 0 / 0, "hands hidden true, FOV 0.1" (nothing else stops a helmet zoom while the key is held) |
+>
+> All mutations were applied with exact edits, grepped (`MUTATION` marker) before each run, run with `-PuitestOnly=hands` (13 scenarios),
+> and reverted (grep empty, `git diff` only the intended change).
+>
+> - **Battery (final tree):** Tinkers `build` **863 unit** (861 + 2 skipped; unchanged); `runGameTestServer` **199/199**; full
+>   `runClientUiTest` on OpenGL **96/96** ok (92 + `zoom_hands_bow`, `_throw`, `_after_drop`, `_helmet_removed`; `zoom_hides_hands_blocking`
+>   renamed) + the known `warn: mantle:world_upgrade`. Client log: 0 `Missing FluidModel`, `Duplicate sprite`, `Error drawing entity`,
+>   `Can't create item stack`, FATAL, `Duplicate client extensions`; the sweep found 9 extension classes. Mantle: docs only, no build.
+> - **Backport to `26.1.2`, in apply order** (Tinkers since `49bc043b2d`, Mantle since `08e30923`; docs commits not cherry-picked, the line
+>   gets its own notes): Mantle `832ad43e` (hearts); Tinkers `c83e98eb7a` + `f66843d202` (piggyback mixin, permit by passenger and vehicle),
+>   `a901e74136` (slime size), `f4d437835b` + `13e5cb45e3` (hearts guard + control), `b7439e5a01` (client extensions registered),
+>   `ac6cc18b13` (lowest priority + skip), `6d5238b2c1` (client thread), `00e01304d4` (crossbow null pose, transform fallbacks), `85271b0bc4`
+>   (helmet skip), `e5f1558004` (N1 `TRIDENT` + `throw_use_pose` / `tool_data_client_thread`), `8b4c5a7dbc` (zoom pose per tool, superseded
+>   next; picked only so the next cherry-picks apply cleanly), `b54f8901fa` + `08ea047caa` (zoom hides the hands, only when zooming is the
+>   action). Adaptation per commit as in the final round's commit table (26.1.2's older client hooks; the uitests use `RenderPathScenarios`
+>   helpers that exist only on 26.2).
+> - **Gotchas:** the client never fires `LivingEquipmentChangeEvent` (`detectEquipmentUpdates` is server-only in `LivingEntity#tick`); the
+>   client-side `onUnequip` comes from `EquipmentChangeWatcher`'s `PlayerTickEvent.Post` comparison, after vanilla's use update in the same
+>   tick. NeoGradle shared cache gotcha from the 1.21.1 backport documented in COMMANDS (troubleshooting table).
