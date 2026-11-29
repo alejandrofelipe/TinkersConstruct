@@ -217,6 +217,8 @@ public class ToolClientEvents extends ClientEventBase {
         }
       }
     }
+    // MobEffect#initializeClient was removed too: the helmet charging icon with its charge bar, hidden in the inventory
+    TinkerModifiers.helmetCharging.get().initializeClient(extensions -> event.registerMobEffect(extensions, TinkerModifiers.helmetCharging.get()));
   }
 
   @SubscribeEvent

@@ -6,6 +6,7 @@ import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableIt
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent.RegisterStandalone;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import slimeknights.tconstruct.TConstruct;
@@ -32,5 +33,11 @@ public class GadgetClientEvents extends ClientEventBase {
     EntityRendererProvider<ShurikenEntityBase> shuriken = ctx -> new ThrownShurikenRenderer<>(ctx);
     event.registerEntityRenderer(TinkerGadgets.quartzShurikenEntity.get(), shuriken);
     event.registerEntityRenderer(TinkerGadgets.flintShurikenEntity.get(), shuriken);
+  }
+
+  /** 1.21.4: {@code MobEffect#initializeClient} was removed; the carry effect's icon per level (HUD and inventory) registers here */
+  @SubscribeEvent
+  static void registerClientExtensions(RegisterClientExtensionsEvent event) {
+    TinkerGadgets.carryEffect.get().initializeClient(extensions -> event.registerMobEffect(extensions, TinkerGadgets.carryEffect.get()));
   }
 }
