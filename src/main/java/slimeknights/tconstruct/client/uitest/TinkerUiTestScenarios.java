@@ -2470,8 +2470,9 @@ public class TinkerUiTestScenarios {
    * For features smaller than the region, where {@link #assertRegion}'s 3/4 share does not fit.
    */
   private static int countFrameRegion(NativeImage image, float[] region, String description, IntPredicate test) {
-    int x0 = Math.round(region[0] * image.getWidth()), y0 = Math.round(region[1] * image.getHeight());
-    int x1 = Math.round(region[2] * image.getWidth()), y1 = Math.round(region[3] * image.getHeight());
+    // fails on a degenerate region, which would pass a "none match" control trivially
+    int[] bounds = RenderPathScenarios.pixelBounds(region, image.getWidth(), image.getHeight(), description);
+    int x0 = bounds[0], y0 = bounds[1], x1 = bounds[2], y1 = bounds[3];
     int matching = 0;
     long red = 0, green = 0, blue = 0;
     for (int y = y0; y < y1; y++) {
@@ -2485,7 +2486,7 @@ public class TinkerUiTestScenarios {
         }
       }
     }
-    int total = Math.max(1, (x1 - x0) * (y1 - y0));
+    int total = (x1 - x0) * (y1 - y0);
     TConstruct.LOG.info("{}: {} of {} pixels match in [{},{}..{},{}], average #{}", description, matching, total, x0, y0, x1, y1,
                         String.format("%02X%02X%02X", red / total, green / total, blue / total));
     return matching;
@@ -3902,8 +3903,9 @@ public class TinkerUiTestScenarios {
       }
       if (breaking) {
         MultiPlayerGameMode gameMode = Objects.requireNonNull(ctx.mc().gameMode);
-        if (!gameMode.isDestroying() || gameMode.getDestroyStage() < 1) {
-          throw new IllegalStateException(name + " expected the center block partially mined, found stage " + gameMode.getDestroyStage());
+        // MIN_CRACKS was calibrated at stage 5 (where mineTick stops), an earlier stage cracks too little for it
+        if (!gameMode.isDestroying() || gameMode.getDestroyStage() < 5) {
+          throw new IllegalStateException(name + " expected the center block mined to stage 5, found stage " + gameMode.getDestroyStage());
         }
         assertCracks(ctx);
       }

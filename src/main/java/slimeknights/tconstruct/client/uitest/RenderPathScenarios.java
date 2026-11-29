@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions;
+import org.jspecify.annotations.Nullable;
 import slimeknights.mantle.client.uitest.UiTestContext;
 import slimeknights.mantle.client.uitest.UiTestScenario;
 import slimeknights.tconstruct.TConstruct;
@@ -132,10 +133,28 @@ final class RenderPathScenarios {
     }
   }
 
+  /** Fewest pixels a checked region may have: a smaller one (e.g. a face projected edge on) would pass a "no pixels match" control trivially */
+  static final int MIN_REGION_PIXELS = 16;
+
+  /**
+   * Pixel bounds {@code x0, y0, x1, y1} (exclusive ends) of a region given in fractions of a frame of the given size
+   * @throws IllegalStateException  if the region covers fewer than {@link #MIN_REGION_PIXELS} pixels
+   */
+  static int[] pixelBounds(float[] region, int width, int height, String description) {
+    int x0 = Math.round(region[0] * width), y0 = Math.round(region[1] * height);
+    int x1 = Math.round(region[2] * width), y1 = Math.round(region[3] * height);
+    long area = (long) Math.max(0, x1 - x0) * Math.max(0, y1 - y0);
+    if (area < MIN_REGION_PIXELS) {
+      throw new IllegalStateException(String.format(Locale.ROOT, "%s: the region [%d,%d..%d,%d] covers %d pixels, fewer than %d, so its check proves nothing",
+                                                    description, x0, y0, x1, y1, area, MIN_REGION_PIXELS));
+    }
+    return new int[] {x0, y0, x1, y1};
+  }
+
   /** Counts the pixels of a region given in fractions of the frame that pass the test, logging the result to recalibrate */
   static RegionStats regionStats(NativeImage image, float[] region, String description, IntPredicate test) {
-    int x0 = Math.round(region[0] * image.getWidth()), y0 = Math.round(region[1] * image.getHeight());
-    int x1 = Math.round(region[2] * image.getWidth()), y1 = Math.round(region[3] * image.getHeight());
+    int[] bounds = pixelBounds(region, image.getWidth(), image.getHeight(), description);
+    int x0 = bounds[0], y0 = bounds[1], x1 = bounds[2], y1 = bounds[3];
     int matching = 0;
     long red = 0, redSquared = 0, green = 0, blue = 0;
     Set<Integer> colors = new HashSet<>();
@@ -153,7 +172,7 @@ final class RenderPathScenarios {
         }
       }
     }
-    int total = Math.max(1, (x1 - x0) * (y1 - y0));
+    int total = (x1 - x0) * (y1 - y0);
     double meanRed = red / (double) total;
     RegionStats stats = new RegionStats(matching, total, colors.size(), Math.sqrt(Math.max(0, redSquared / (double) total - meanRed * meanRed)),
                                         ARGB.color((int) (red / total), (int) (green / total), (int) (blue / total)));
@@ -222,6 +241,25 @@ final class RenderPathScenarios {
       }
     }
     return new Periodicity(bestLag, best, deviation);
+  }
+
+  /** Least brightness deviation (red + green + blue) of the frame and least correlation at the tile period, for {@link #cameraTilingProblem} */
+  static final double MIN_TILING_DEVIATION = 0.5, MIN_TILING_CORRELATION = 0.9;
+  /** Range of the tile period of the fluid camera overlay as a fraction of the width: about 0.4 at 16:9 (4 tiles over the quad) */
+  static final double MIN_TILING_PERIOD = 0.30, MAX_TILING_PERIOD = 0.50;
+
+  /**
+   * Checks that the periodicity is the camera texture's tiling: enough contrast, a strong correlation, and at the expected period. The period matters:
+   * a frame that only changes from row to row (a vertical gradient) correlates fully at every lag, and its best lag is the first one searched.
+   * @return  the problem, or null if the frame shows the tiling
+   */
+  static @Nullable String cameraTilingProblem(Periodicity periodicity, int width) {
+    double period = periodicity.lag() / (double) width;
+    if (periodicity.deviation() < MIN_TILING_DEVIATION || periodicity.correlation() < MIN_TILING_CORRELATION || period < MIN_TILING_PERIOD || period > MAX_TILING_PERIOD) {
+      return String.format(Locale.ROOT, "expected a brightness deviation of at least %.1f and a correlation of at least %.1f at a period between %.2f and %.2f of the width, "
+                                        + "found %s (period %.3f of the width)", MIN_TILING_DEVIATION, MIN_TILING_CORRELATION, MIN_TILING_PERIOD, MAX_TILING_PERIOD, periodicity, period);
+    }
+    return null;
   }
 
   /** The block entity at the position in the client level */
@@ -426,8 +464,6 @@ final class RenderPathScenarios {
     /** Inside of the pool: 11x11, 6 deep, above the superflat ground */
     private static final int SIZE = 11, DEPTH = 6;
     private final BlockPos center = corner.offset(1 + SIZE / 2, 1, 1 + SIZE / 2);
-    /** Least brightness deviation (red + green + blue) of the frame and least correlation at the tile period */
-    private static final double MIN_DEVIATION = 0.5, MIN_CORRELATION = 0.9;
     private boolean wasFlying;
 
     @Override
@@ -491,9 +527,9 @@ final class RenderPathScenarios {
         // the tile period is about 0.4 of the width at 16:9; search well around it
         Periodicity periodicity = horizontalPeriodicity(image, image.getWidth() / 8, image.getWidth() * 3 / 5);
         TConstruct.LOG.info("{}: camera texture over the fog (light {}): {}", NAME, light, periodicity);
-        if (periodicity.deviation() < MIN_DEVIATION || periodicity.correlation() < MIN_CORRELATION) {
-          throw new IllegalStateException(NAME + ": the fluid camera overlay is missing (expected the tiled camera texture over flat fog: brightness deviation at least "
-                                          + MIN_DEVIATION + ", correlation at least " + MIN_CORRELATION + "), " + periodicity);
+        String problem = cameraTilingProblem(periodicity, image.getWidth());
+        if (problem != null) {
+          throw new IllegalStateException(NAME + ": the fluid camera overlay is missing (expected the tiled camera texture over flat fog), " + problem);
         }
       }
     }
