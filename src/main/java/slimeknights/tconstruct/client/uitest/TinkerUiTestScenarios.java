@@ -256,6 +256,7 @@ import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -383,6 +384,7 @@ public class TinkerUiTestScenarios {
     register.accept(new BookExportScenario());
     register.accept(new FluidDepthTestScenario());
     register.accept(new WoodSignsScenario());
+    RenderPathScenarios.register(register);
     for (int i = 0; i < WoodSignsScenario.WOODS.size(); i++) {
       register.accept(new SignEditScreenScenario(i));
     }
@@ -3839,6 +3841,8 @@ public class TinkerUiTestScenarios {
             level.setBlockAndUpdate(center.offset(0, y, z), Blocks.STONE.defaultBlockState());
           }
         }
+        // outside the 3x3: a stone face in the same light that no breaking overlay touches, the control for the crack asserts
+        level.setBlockAndUpdate(control(), breaking ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
         ToolStack hammer = ToolStack.createTool(TinkerTools.sledgeHammer.get(), TinkerTools.sledgeHammer.get().getToolDefinition(), MaterialNBT.of(
           MaterialVariant.of(MaterialIds.iron, ""), MaterialVariant.of(MaterialIds.wood, ""), MaterialVariant.of(MaterialIds.iron, ""), MaterialVariant.of(MaterialIds.iron, "")));
         Inventory inventory = level.getServer().getPlayerList().getPlayers().getFirst().getInventory();
@@ -3897,8 +3901,46 @@ public class TinkerUiTestScenarios {
         if (!gameMode.isDestroying() || gameMode.getDestroyStage() < 1) {
           throw new IllegalStateException(name + " expected the center block partially mined, found stage " + gameMode.getDestroyStage());
         }
+        assertCracks(ctx);
       }
       ctx.setScreen(null);
+    }
+
+    /** Stone block left of the 3x3 wall, outside the hammer's area */
+    private BlockPos control() {
+      return center.offset(0, 0, -2);
+    }
+
+    /** Crack pixels of the breaking overlay: the destroy stage texture multiplied onto stone, darker than any stone texel in this light */
+    private static final IntPredicate CRACK = color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) < 55;
+    /** Minimum share of crack pixels on a mined face (stage 5: about 28 %), and the most allowed on the untouched control face */
+    private static final double MIN_CRACKS = 0.1, MAX_CONTROL_CRACKS = 0.03;
+
+    /**
+     * The extra block breaking overlay ({@code ToolRenderEvents}, 26.2: {@code SubmitNodeCollector#submitBreakingBlockModel} from the client level's
+     * destroying blocks) must crack the neighbors like vanilla cracks the center block, while the control block outside the 3x3 stays clean. Checks
+     * the middle of each west face (away from the outlines) in the top and middle rows; the bottom row sits behind the hotbar and hearts.
+     */
+    private void assertCracks(UiTestContext ctx) {
+      try (NativeImage image = ctx.captureFrame()) {
+        List<String> problems = new ArrayList<>();
+        double control = RenderPathScenarios.regionStats(image, RenderPathScenarios.westFaceRegion(ctx.mc(), control(), 0.25), name + ": control face outside the 3x3", CRACK).share();
+        if (control > MAX_CONTROL_CRACKS) {
+          problems.add(String.format(Locale.ROOT, "control face %.1f%% cracks", control * 100));
+        }
+        for (int y = 0; y <= 1; y++) {
+          for (int z = -1; z <= 1; z++) {
+            BlockPos pos = center.offset(0, y, z);
+            double cracks = RenderPathScenarios.regionStats(image, RenderPathScenarios.westFaceRegion(ctx.mc(), pos, 0.25), name + ": face at " + y + "," + z, CRACK).share();
+            if (cracks < MIN_CRACKS) {
+              problems.add(String.format(Locale.ROOT, "%s face at %d,%d %.1f%% cracks", y == 0 && z == 0 ? "mined (vanilla)" : "extra", y, z, cracks * 100));
+            }
+          }
+        }
+        if (!problems.isEmpty()) {
+          throw new IllegalStateException(name + ": breaking overlay wrong, " + String.join("; ", problems));
+        }
+      }
     }
 
     @Override
