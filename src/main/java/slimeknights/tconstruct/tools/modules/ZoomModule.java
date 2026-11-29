@@ -1,6 +1,7 @@
 package slimeknights.tconstruct.tools.modules;
 
 import lombok.Getter;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -13,6 +14,7 @@ import slimeknights.mantle.client.TooltipKey;
 import slimeknights.mantle.data.loadable.mapping.SimpleRecordLoadable;
 import slimeknights.mantle.data.loadable.primitive.EnumLoadable;
 import slimeknights.mantle.data.loadable.record.RecordLoadable;
+import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.library.modifiers.ModifierEntry;
 import slimeknights.tconstruct.library.modifiers.ModifierHooks;
 import slimeknights.tconstruct.library.modifiers.hook.armor.EquipmentChangeModifierHook;
@@ -23,12 +25,15 @@ import slimeknights.tconstruct.library.modifiers.hook.interaction.UsingToolModif
 import slimeknights.tconstruct.library.modifiers.modules.ModifierModule;
 import slimeknights.tconstruct.library.module.ModuleHook;
 import slimeknights.tconstruct.library.tools.capability.TinkerDataCapability;
+import slimeknights.tconstruct.library.tools.capability.TinkerDataCapability.ComputableDataKey;
 import slimeknights.tconstruct.library.tools.capability.TinkerDataKeys;
 import slimeknights.tconstruct.library.tools.context.EquipmentChangeContext;
 import slimeknights.tconstruct.library.tools.helper.ModifierUtil;
 import slimeknights.tconstruct.library.tools.nbt.IToolStackView;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Shared logic for {@link slimeknights.tconstruct.tools.data.ModifierIds#scope} and {@link slimeknights.tconstruct.tools.data.ModifierIds#zoom}.
@@ -42,7 +47,7 @@ public enum ZoomModule implements ModifierModule, GeneralInteractionModifierHook
       if (timeLeft == useDuration) {
         living.playSound(SoundEvents.SPYGLASS_USE, 1.0F, 1.0F);
         if (living.level().isClientSide()) {
-          setZoom(modifier, living, 0.1f);
+          startSpyglassZoom(modifier, living);
         }
       }
     }
@@ -88,7 +93,25 @@ public enum ZoomModule implements ModifierModule, GeneralInteractionModifierHook
 
   /* Helpers */
 
-  /** Starts spyglass style zooming */
+  /**
+   * Modifiers zooming {@link #SPYGLASS} style on the entity, client side: set and cleared together with their {@link TinkerDataKeys#FOV_MODIFIER}
+   * entry, from a tool use or the helmet keybind. While any is, first person rendering of both hands is skipped
+   * ({@code ModifierClientEvents#renderHand}), as vanilla does while scoping with a spyglass ({@code Player#isScoping}). The tinker data lives on the
+   * entity, so a new local player (respawn, dimension change, relog) starts without it.
+   */
+  private static final ComputableDataKey<Set<Identifier>> SPYGLASS_ZOOM = TConstruct.createKey("spyglass_zoom", HashSet::new);
+
+  /** Whether the entity is zooming {@link #SPYGLASS} style, from a tool use or the helmet keybind (client side, the local player) */
+  public static boolean isSpyglassZooming(LivingEntity living) {
+    TinkerDataCapability.Holder data = living.getCapability(TinkerDataCapability.CAPABILITY);
+    if (data != null) {
+      Set<Identifier> zooming = data.get(SPYGLASS_ZOOM);
+      return zooming != null && !zooming.isEmpty();
+    }
+    return false;
+  }
+
+  /** Sets the zoom FOV multiplier */
   private static void setZoom(ModifierEntry modifier, LivingEntity living, float amount) {
     TinkerDataCapability.Holder data = living.getCapability(TinkerDataCapability.CAPABILITY);
     if (data != null) {
@@ -96,10 +119,24 @@ public enum ZoomModule implements ModifierModule, GeneralInteractionModifierHook
     }
   }
 
+  /** Starts spyglass style zooming: the 10x zoom, and the hands hidden while it lasts */
+  private static void startSpyglassZoom(ModifierEntry modifier, LivingEntity living) {
+    setZoom(modifier, living, 0.1f);
+    TinkerDataCapability.Holder data = living.getCapability(TinkerDataCapability.CAPABILITY);
+    if (data != null) {
+      data.computeIfAbsent(SPYGLASS_ZOOM).add(modifier.getId().getLocation());
+    }
+  }
+
   /** Stops zooming */
   private static void stopZoom(ModifierEntry modifier, TinkerDataCapability.@Nullable Holder tinkerData) {
     if (tinkerData != null) {
-      tinkerData.computeIfAbsent(TinkerDataKeys.FOV_MODIFIER).remove(modifier.getId().getLocation());
+      Identifier id = modifier.getId().getLocation();
+      tinkerData.computeIfAbsent(TinkerDataKeys.FOV_MODIFIER).remove(id);
+      Set<Identifier> spyglass = tinkerData.get(SPYGLASS_ZOOM);
+      if (spyglass != null) {
+        spyglass.remove(id);
+      }
     }
   }
 
@@ -125,7 +162,7 @@ public enum ZoomModule implements ModifierModule, GeneralInteractionModifierHook
     player.playSound(SoundEvents.SPYGLASS_USE, 1.0F, 1.0F);
     if (player.level().isClientSide()) {
       // TODO: consider allowing scope on helmets, is that even useful?
-      setZoom(modifier, player, 0.1f);
+      startSpyglassZoom(modifier, player);
     }
     return true;
   }

@@ -33,14 +33,14 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
    *   diagonal and the charge scaled by the draw time ({@code TRIDENT}, 1.20.1's {@code SPEAR}: 1.21.11 renamed the trident hold and gave
    *   {@code SPEAR} to the new kinetic spear jab), eat/drink and brush (same as vanilla), {@code BLOCK} drawn like {@code NONE} (the 1.20.1 vanilla
    *   block pose: Tinkers shields are not {@code ShieldItem}s, and 26.2 vanilla's non-shield block pose would turn them sideways), the riptide spin
-   *   at 105 degrees instead of vanilla's 65 (upstream's change, about the 45 degrees its throw pose adds for a diagonal tool), and {@code SPYGLASS}
-   *   of the zoom modifier with no arm transform at all: upstream's switch had no case for it, so a zooming tool is drawn at the camera, which puts
-   *   most tools behind it. That hides them by geometry, not by a rule as vanilla hides a scoping spyglass ({@code Player#isScoping}, which a
-   *   Tinkers tool is not): a pickaxe does not show, but the handle of a sword or a cleaver shows magnified near the camera (uitest
-   *   {@code zoom_use_pose*}).</li>
+   *   at 105 degrees instead of vanilla's 65 (upstream's change, about the 45 degrees its throw pose adds for a diagonal tool).</li>
    *   <li>Vanilla: the other use animations the copy had no case for ({@code TOOT_HORN}, {@code BUNDLE}, the 1.21.11 {@code SPEAR} jab), and the
    *   hand when not using the item, where vanilla's {@code WHACK} swing is the same transform as the copy's and vanilla also honours the
    *   {@code swing_animation} component.</li>
+   *   <li>{@code SPYGLASS}, the zoom modifier's tool zoom: not reached while it zooms, since 3.18.1 both hands are hidden then
+   *   ({@code ModifierClientEvents#renderHand}, keyed on the zoom state, as vanilla hides the hands while scoping with a spyglass); upstream
+   *   drew the zooming tool with no arm transform, which left the handle of a sword or a cleaver magnified near the camera. Any other
+   *   {@code SPYGLASS} use falls back to vanilla's transform.</li>
    * </ul>
    */
   @Override
@@ -160,11 +160,8 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
           // end: applyBrushTransform
           break;
 
-        // upstream parity: no arm transform while zooming (upstream's switch had no case for it), the tool is drawn at the camera, mostly behind it
-        case SPYGLASS:
-          break;
-
-        // change (26.2): no case in the copy, vanilla applies its arm transform (TOOT_HORN, BUNDLE, the 1.21.11 SPEAR jab)
+        // change (26.2): no case in the copy, vanilla applies its arm transform (TOOT_HORN, BUNDLE, the 1.21.11 SPEAR jab). Also SPYGLASS: the zoom
+        // modifier hides both hands while it zooms (ModifierClientEvents#renderHand), so this is only reached by a SPYGLASS use without that zoom
         default:
           return false;
       }

@@ -1,6 +1,7 @@
 package slimeknights.tconstruct.client.uitest;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -23,6 +24,7 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.DyeColor;
@@ -32,17 +34,20 @@ import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.equipment.ArmorType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientBlockExtensions;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
@@ -60,6 +65,11 @@ import slimeknights.tconstruct.library.client.item.ModifiableItemClientExtension
 import slimeknights.tconstruct.library.client.model.TinkerItemProperties;
 import slimeknights.tconstruct.library.materials.definition.MaterialId;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariant;
+import slimeknights.tconstruct.library.modifiers.ModifierId;
+import slimeknights.tconstruct.library.modifiers.data.FloatMultiplier;
+import slimeknights.tconstruct.library.tools.capability.TinkerDataCapability;
+import slimeknights.tconstruct.library.tools.capability.TinkerDataKeys;
+import slimeknights.tconstruct.library.tools.item.IModifiable;
 import slimeknights.tconstruct.library.tools.item.ModifiableItem;
 import slimeknights.tconstruct.library.tools.item.ranged.ModifiableCrossbowItem;
 import slimeknights.tconstruct.library.tools.nbt.MaterialNBT;
@@ -72,6 +82,8 @@ import slimeknights.tconstruct.tools.TinkerTools;
 import slimeknights.tconstruct.tools.ToolClientEvents;
 import slimeknights.tconstruct.tools.data.ModifierIds;
 import slimeknights.tconstruct.tools.data.material.MaterialIds;
+import slimeknights.tconstruct.tools.logic.InteractionHandler;
+import slimeknights.tconstruct.tools.modules.ZoomModule;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -114,12 +126,29 @@ final class ClientExtensionScenarios {
     register.accept(new PotionFluidTintScenario());
     register.accept(new CrossbowChargePoseScenario());
     register.accept(new ShieldBlockPoseScenario());
-    // zooming tools, pinned to the measured upstream parity frames (pixels not of the wall right of the crosshair): the pickaxe is hidden (0), the
-    // sword's handle shows near the camera (75 198), the cleaver's (62 094). Lambdas: the unit tests construct the scenarios without loading TinkerTools
-    register.accept(new ZoomUsePoseScenario("zoom_use_pose", 460, () -> TinkerTools.pickaxe.get(), 0, 100, MaterialIds.iron, MaterialIds.wood, MaterialIds.wood));
-    register.accept(new ZoomUsePoseScenario("zoom_use_pose_sword", 480, () -> TinkerTools.sword.get(), 67_000, 83_000, MaterialIds.iron, MaterialIds.wood, MaterialIds.wood));
-    register.accept(new ZoomUsePoseScenario("zoom_use_pose_cleaver", 490, () -> TinkerTools.cleaver.get(), 55_000, 69_000, MaterialIds.iron, MaterialIds.wood, MaterialIds.wood,
-                                            MaterialIds.iron));
+    // zoom modifier: both hands hidden while it zooms spyglass style (tool use or helmet keybind, whatever the use animation), drawn otherwise; upstream
+    // hid a zooming tool by geometry only (the sword's and the cleaver's handle showed). Lambdas: the unit tests construct the scenarios without
+    // loading TinkerTools
+    register.accept(new ZoomHandsScenario("zoom_hides_hands", 460, ZoomInput.USE, ItemUseAnimation.SPYGLASS, ZoomAtCapture.SPYGLASS, () -> pickaxe(true),
+                                          ClientExtensionScenarios::torch, null));
+    register.accept(new ZoomHandsScenario("zoom_hides_hands_sword", 480, ZoomInput.USE, ItemUseAnimation.SPYGLASS, ZoomAtCapture.SPYGLASS,
+                                          () -> tool(TinkerTools.sword.get(), true, MaterialIds.iron, MaterialIds.wood, MaterialIds.wood), () -> pickaxe(false), null));
+    register.accept(new ZoomHandsScenario("zoom_hides_hands_cleaver", 490, ZoomInput.USE, ItemUseAnimation.SPYGLASS, ZoomAtCapture.SPYGLASS,
+                                          () -> tool(TinkerTools.cleaver.get(), true, MaterialIds.iron, MaterialIds.wood, MaterialIds.wood, MaterialIds.iron),
+                                          ClientExtensionScenarios::torch, null));
+    register.accept(new ZoomHandsScenario("zoom_hides_hands_blocking", 500, ZoomInput.USE, ItemUseAnimation.BLOCK, ZoomAtCapture.SPYGLASS,
+                                          ClientExtensionScenarios::zoomBlockingPickaxe, ClientExtensionScenarios::torch, null));
+    register.accept(new ZoomHandsScenario("zoom_hides_hands_helmet", 530, ZoomInput.HELMET, null, ZoomAtCapture.SPYGLASS, () -> pickaxe(false),
+                                          ClientExtensionScenarios::torch, ClientExtensionScenarios::zoomHelmet));
+    // controls: the same setup without zoom, after the zoom stopped, and the bow's scope (a gradual zoom the rule leaves alone)
+    register.accept(new ZoomHandsScenario("zoom_hands_control", 510, ZoomInput.NONE, null, ZoomAtCapture.NONE, () -> pickaxe(true),
+                                          ClientExtensionScenarios::torch, null));
+    register.accept(new ZoomHandsScenario("zoom_hands_after_stop", 520, ZoomInput.USE_STOPPED, null, ZoomAtCapture.NONE, () -> pickaxe(true),
+                                          ClientExtensionScenarios::torch, null));
+    register.accept(new ZoomHandsScenario("zoom_hands_helmet_after_stop", 540, ZoomInput.HELMET_STOPPED, null, ZoomAtCapture.NONE, () -> pickaxe(false),
+                                          ClientExtensionScenarios::torch, ClientExtensionScenarios::zoomHelmet));
+    register.accept(new ZoomHandsScenario("scope_bow_hands", 550, ZoomInput.USE, ItemUseAnimation.BOW, ZoomAtCapture.SCOPE, ClientExtensionScenarios::scopeLongbow,
+                                          () -> ItemStack.EMPTY, null));
     register.accept(new ThrowUsePoseScenario());
     register.accept(new ToolDataClientThreadScenario());
   }
@@ -944,63 +973,273 @@ final class ClientExtensionScenarios {
     return tool(TinkerTools.pickaxe.get(), zoom, MaterialIds.iron, MaterialIds.wood, MaterialIds.wood);
   }
 
-  /**
-   * First person, in front of a black wall: the player zooms with a Tinkers tool with the zoom modifier in the main hand (use key down,
-   * {@code SPYGLASS} animation) and holds a pickaxe without zoom in the off hand. Upstream (1.20.1, and our 1.21.1) drew a zooming tool with no arm
-   * transform at all, which puts most of it behind the camera: it is hidden by geometry, not by a rule (vanilla hides a scoping spyglass by rule,
-   * {@code Player#isScoping}, which a Tinkers tool is not), so what still shows in front of the near plane depends on the tool's model. Measured on
-   * 26.2: nothing of the pickaxe, but the wooden handle of the sword and of the cleaver shows near the camera, magnified by the zoom into texels a
-   * hundred pixels wide, across the right of the view (about 75 000 and 62 000 pixels right of the crosshair). The post-M8 review left the animation
-   * to vanilla, which drew the zooming pickaxe in its idle arm transform at the right of the view (about 7300 bright pixels below the center); the
-   * user's decision restored upstream's. Counts the pixels not of the wall ({@code NOT_WALL}) right of the crosshair above the hotbar row and pins
-   * them per tool to that measured upstream parity frame, a margin either side; as the control, the off hand pickaxe, not in use, shows mirrored at
-   * the left.
-   */
-  private static class ZoomUsePoseScenario extends UsePoseScenario {
-    /** Least pixels the off hand pickaxe shows at the left */
-    private static final int MIN_CONTROL_PIXELS = 2000;
-    private final Supplier<? extends ModifiableItem> tool;
-    private final MaterialId[] materials;
-    /** Range of the pixels not of the wall right of the crosshair: the measured upstream parity count of this tool, a margin either side */
-    private final int minShown, maxShown;
+  /** A Tinkers tool, launcher or armor piece of the given materials with the given modifiers, level 1 each */
+  private static ItemStack modifiable(IModifiable item, List<ModifierId> modifiers, MaterialId... materials) {
+    ToolStack tool = ToolStack.createTool(item.asItem(), item.getToolDefinition(), MaterialNBT.of(Arrays.stream(materials).map(material -> MaterialVariant.of(material, "")).toArray(MaterialVariant[]::new)));
+    for (ModifierId modifier : modifiers) {
+      tool.addModifier(modifier, 1);
+    }
+    return tool.createStack();
+  }
 
-    ZoomUsePoseScenario(String name, int offset, Supplier<? extends ModifiableItem> tool, int minShown, int maxShown, MaterialId... materials) {
+  /** An iron pickaxe with zoom and blocking: it blocks while it zooms, so its use animation is {@code BLOCK} ({@code ModifierUtil#blockWhileCharging}) */
+  private static ItemStack zoomBlockingPickaxe() {
+    return modifiable(TinkerTools.pickaxe.get(), List.of(ModifierIds.zoom, ModifierIds.blocking), MaterialIds.iron, MaterialIds.wood, MaterialIds.wood);
+  }
+
+  /** An iron plate helmet with zoom, zooming with the helmet interaction keybind */
+  private static ItemStack zoomHelmet() {
+    return modifiable(TinkerTools.plateArmor.get(ArmorType.HELMET), List.of(ModifierIds.zoom), MaterialIds.iron, MaterialIds.iron);
+  }
+
+  /** A wooden longbow with scope, the gradual zoom while drawing */
+  private static ItemStack scopeLongbow() {
+    return modifiable(TinkerTools.longbow.get(), List.of(ModifierIds.scope), MaterialIds.wood, MaterialIds.wood, MaterialIds.wood, MaterialIds.string);
+  }
+
+  /** A torch, the vanilla off hand item of the zoom scenarios */
+  private static ItemStack torch() {
+    return new ItemStack(Items.TORCH);
+  }
+
+  /** How a {@link ZoomHandsScenario} zooms */
+  private enum ZoomInput {
+    /** Nothing pressed: the control, both hands drawn */
+    NONE,
+    /** The use key held: the main hand tool zooms (or the bow draws) */
+    USE,
+    /** The use key held, released before the capture */
+    USE_STOPPED,
+    /** The helmet interaction keybind held: the helmet zooms, nothing is used */
+    HELMET,
+    /** The helmet interaction keybind held, released before the capture */
+    HELMET_STOPPED;
+
+    boolean stops() {
+      return this == USE_STOPPED || this == HELMET_STOPPED;
+    }
+
+    boolean helmet() {
+      return this == HELMET || this == HELMET_STOPPED;
+    }
+
+    boolean use() {
+      return this == USE || this == USE_STOPPED;
+    }
+  }
+
+  /** Zoom a {@link ZoomHandsScenario} expects at the capture */
+  private enum ZoomAtCapture {
+    /** Not zooming: the hands are drawn */
+    NONE,
+    /** The zoom modifier's spyglass zoom: the hands are hidden */
+    SPYGLASS,
+    /** The scope modifier's gradual zoom while drawing a bow: the hands are drawn */
+    SCOPE
+  }
+
+  /**
+   * First person, in front of a black wall: since 3.18.1 the zoom modifier hides both hands while it zooms spyglass style, from a tool use or the
+   * helmet keybind and whatever the use animation, as vanilla hides both hands while scoping with a spyglass ({@code Player#isScoping}, which a
+   * Tinkers tool or helmet is not). The rule is keyed on the zoom state ({@code ZoomModule#isSpyglassZooming}) and cancels {@code RenderHandEvent}
+   * for both hands ({@code ModifierClientEvents#renderHand}). Upstream drew a zooming tool with no arm transform, hiding it by geometry only: on 26.2
+   * nothing of a pickaxe showed, but the handle of a sword (about 75 000 pixels) or a cleaver (about 62 000) did, and the off hand item stayed.
+   * <p>
+   * Counts the pixels not of the wall ({@code NOT_WALL}) left and right of the crosshair above the hotbar row, where the off hand and the main hand
+   * draw: none of either while zooming; at least {@link #MIN_HAND_PIXELS} of each hand that holds something when not zooming (the control without
+   * zoom, after the zoom stopped, and the bow drawn with {@code scope}, a gradual zoom the rule leaves alone). The zoom state is checked with the
+   * frame (the zoom FOV multiplier and the hide state), so a frame without zoom cannot pass as hidden; the hotbar must show, so a frame with the HUD
+   * hidden (which skips the hands too) cannot either.
+   */
+  private static class ZoomHandsScenario extends UsePoseScenario {
+    /** Least pixels each hand holding something shows when the hands are drawn; least bright hotbar pixels (the frame control) */
+    private static final int MIN_HAND_PIXELS = 1000, MIN_HOTBAR_PIXELS = 3000;
+    /** Client ticks after {@link #open} at which the stopped variants release the key, and the ticks they settle after it */
+    private static final int STOP_TICK = 15, AFTER_STOP_TICKS = 25;
+    /** Name of the helmet interaction key mapping, {@code ToolClientEvents#HELMET_INTERACT} */
+    private static final String HELMET_KEY = TConstruct.makeTranslationKey("key", "helmet_interact");
+
+    private final Supplier<ItemStack> mainHand, offHand;
+    @Nullable
+    private final Supplier<ItemStack> helmet;
+    private final ZoomInput input;
+    /** Use animation expected while using the main hand item, null if nothing is used */
+    @Nullable
+    private final ItemUseAnimation animation;
+    /** Whether the capture expects the spyglass zoom (hands hidden), the scope zoom (FOV narrowed, hands drawn) or no zoom */
+    private final ZoomAtCapture zoom;
+
+    /** Ticks since {@link #open}, for the stopped variants */
+    private int ticks = 0;
+    /** Zoom state when the stopped variants released the key: whether the hands were hidden, and the FOV multiplier */
+    private boolean hiddenAtStop = false;
+    private float fovAtStop = 1;
+    private final Consumer<ClientTickEvent.Post> stopper = event -> this.tick();
+
+    ZoomHandsScenario(String name, int offset, ZoomInput input, @Nullable ItemUseAnimation animation, ZoomAtCapture zoom, Supplier<ItemStack> mainHand,
+                      Supplier<ItemStack> offHand, @Nullable Supplier<ItemStack> helmet) {
       super(name, SITE.offset(offset, 0, 0));
-      this.tool = tool;
-      this.minShown = minShown;
-      this.maxShown = maxShown;
-      this.materials = materials;
+      this.input = input;
+      this.animation = animation;
+      this.zoom = zoom;
+      this.mainHand = mainHand;
+      this.offHand = offHand;
+      this.helmet = helmet;
     }
 
     @Override
     protected ItemStack createStack() {
-      return tool(tool.get(), true, materials);
+      return mainHand.get();
     }
 
     @Override
     protected void addItems(Inventory inventory) {
-      inventory.setItem(Inventory.SLOT_OFFHAND, pickaxe(false));
+      inventory.setItem(Inventory.SLOT_OFFHAND, offHand.get());
+      if (helmet != null) {
+        inventory.player.setItemSlot(EquipmentSlot.HEAD, helmet.get());
+      }
+      // a bow needs ammo to draw
+      inventory.setItem(1, new ItemStack(Items.ARROW, 64));
+    }
+
+    /** The helmet interaction key mapping, registered by Tinkers into the options */
+    private static KeyMapping helmetKey(UiTestContext ctx) {
+      for (KeyMapping mapping : ctx.mc().options.keyMappings) {
+        if (mapping.getName().equals(HELMET_KEY)) {
+          return mapping;
+        }
+      }
+      throw new IllegalStateException("uitest: no key mapping " + HELMET_KEY);
+    }
+
+    /** The key this scenario holds */
+    @Nullable
+    private KeyMapping key(UiTestContext ctx) {
+      if (input.use()) {
+        return ctx.mc().options.keyUse;
+      }
+      if (input.helmet()) {
+        return helmetKey(ctx);
+      }
+      return null;
+    }
+
+    /** The zoom FOV multiplier of the player's tinker data (1 when not zooming) */
+    private static float fov(LocalPlayer player) {
+      TinkerDataCapability.Holder data = TinkerDataCapability.getData(player);
+      FloatMultiplier multiplier = data == null ? null : data.get(TinkerDataKeys.FOV_MODIFIER);
+      return multiplier == null ? 1 : multiplier.getValue();
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.setScreen(null);
+      ctx.parkMouse();
+      ticks = 0;
+      KeyMapping key = key(ctx);
+      if (key != null) {
+        key.setDown(true);
+      }
+      if (input.stops()) {
+        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, stopper);
+      }
+    }
+
+    /** Releases the key of the stopped variants at {@link #STOP_TICK}, after noting the zoom state */
+    private void tick() {
+      ticks++;
+      if (ticks == STOP_TICK) {
+        UiTestContext ctx = UiTestContext.current();
+        hiddenAtStop = ZoomModule.isSpyglassZooming(ctx.player());
+        fovAtStop = fov(ctx.player());
+        KeyMapping key = key(ctx);
+        if (key != null) {
+          key.setDown(false);
+        }
+        NeoForge.EVENT_BUS.unregister(stopper);
+      }
+    }
+
+    @Override
+    public int settleTicks() {
+      return input.stops() ? STOP_TICK + AFTER_STOP_TICKS : 15;
     }
 
     @Override
     public void close(UiTestContext ctx) {
-      assertUsing(ctx, tool.get(), ItemUseAnimation.SPYGLASS);
-      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
-      try (NativeImage image = ctx.captureFrame()) {
-        logGrid(image, name, NOT_WALL);
-        // right of the crosshair (15 GUI pixels wide, centered) down to the hotbar row
-        int shown = pixels(ctx, image, guiWidth / 2 + 10, 0, guiWidth, guiHeight - 24, name + ": right of the crosshair above the hotbar row (zooming tool)", NOT_WALL);
-        int control = RenderPathScenarios.regionStats(image, new float[] {0, 1 / 2f, 1 / 4f, 3 / 4f}, name + ": control, left of the view below the center (off hand pickaxe)", BRIGHT).matching();
-        TConstruct.LOG.info("{}: {} pixels not of the wall right of the crosshair (expected {} to {}), control {}", name, shown, minShown, maxShown, control);
-        if (control < MIN_CONTROL_PIXELS) {
-          throw new IllegalStateException(name + ": control, the off hand pickaxe does not show at the left (" + control + " bright pixels, expected at least "
-                                          + MIN_CONTROL_PIXELS + "), the frame proves nothing");
+      LocalPlayer player = ctx.player();
+      List<String> problems = new ArrayList<>();
+      // what the player does at the capture
+      if (input == ZoomInput.USE && animation != null) {
+        assertUsing(ctx, player.getMainHandItem().getItem(), animation);
+      } else if (player.isUsingItem()) {
+        problems.add("the player uses " + player.getUseItem() + ", expected nothing in use");
+      }
+      if (input.stops() && (!hiddenAtStop || Math.abs(fovAtStop - 0.1f) > 1e-4)) {
+        problems.add("the zoom never started before the key was released (hands hidden " + hiddenAtStop + ", FOV multiplier " + fovAtStop + "), the frame proves nothing");
+      }
+      boolean hidden = ZoomModule.isSpyglassZooming(player);
+      float fov = fov(player);
+      switch (zoom) {
+        case SPYGLASS -> {
+          if (!hidden || Math.abs(fov - 0.1f) > 1e-4) {
+            problems.add("expected the spyglass zoom at the capture, hands hidden " + hidden + ", FOV multiplier " + fov);
+          }
         }
-        if (shown < minShown || shown > maxShown) {
-          throw new IllegalStateException(name + ": the zooming tool shows " + shown + " pixels not of the wall right of the crosshair, expected " + minShown + " to "
-                                          + maxShown + " (upstream parity frame): the Tinkers item client extension must draw SPYGLASS with no arm transform, as upstream");
+        case SCOPE -> {
+          if (hidden || fov >= 1 || fov < 0.4f) {
+            problems.add("expected the scope zoom at the capture (FOV multiplier 0.4 to 1, hands drawn), hands hidden " + hidden + ", FOV multiplier " + fov);
+          }
+        }
+        case NONE -> {
+          if (hidden || fov != 1) {
+            problems.add("expected no zoom at the capture, hands hidden " + hidden + ", FOV multiplier " + fov);
+          }
         }
       }
+      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+      int center = guiWidth / 2;
+      try (NativeImage image = ctx.captureFrame()) {
+        logGrid(image, name, NOT_WALL);
+        // left and right of the crosshair (15 GUI pixels wide, centered) down to the hotbar row
+        int left = pixels(ctx, image, 0, 0, center - 10, guiHeight - 24, name + ": left of the crosshair above the hotbar row", NOT_WALL);
+        int right = pixels(ctx, image, center + 10, 0, guiWidth, guiHeight - 24, name + ": right of the crosshair above the hotbar row", NOT_WALL);
+        int hotbar = brightPixels(ctx, image, center - 91, guiHeight - 22, center + 91, guiHeight, name + ": control, the hotbar");
+        boolean rightHanded = player.getMainArm() == HumanoidArm.RIGHT;
+        int main = rightHanded ? right : left, off = rightHanded ? left : right;
+        TConstruct.LOG.info("{}: pixels not of the wall, main hand side {}, off hand side {}; hotbar {} bright; hands hidden {}, FOV multiplier {}", name, main, off, hotbar, hidden, fov);
+        if (hotbar < MIN_HOTBAR_PIXELS) {
+          problems.add("control, the hotbar is not drawn (" + hotbar + " bright pixels, expected at least " + MIN_HOTBAR_PIXELS + "), the frame proves nothing");
+        } else if (zoom == ZoomAtCapture.SPYGLASS) {
+          if (main > 0 || off > 0) {
+            problems.add("the hands show while zooming: " + main + " pixels not of the wall at the main hand side, " + off + " at the off hand side, expected none "
+                         + "(the zoom modifier must hide both hands while it zooms, keyed on the zoom state, as vanilla's spyglass)");
+          }
+        } else {
+          if (main < MIN_HAND_PIXELS) {
+            problems.add("the main hand does not show (" + main + " pixels not of the wall, expected at least " + MIN_HAND_PIXELS + ")");
+          }
+          if (!player.getOffhandItem().isEmpty() && off < MIN_HAND_PIXELS) {
+            problems.add("the off hand does not show (" + off + " pixels not of the wall, expected at least " + MIN_HAND_PIXELS + ")");
+          }
+        }
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(name + ": " + String.join("; ", problems));
+      }
+    }
+
+    @Override
+    public void cleanup(UiTestContext ctx) {
+      NeoForge.EVENT_BUS.unregister(stopper);
+      if (input.helmet()) {
+        helmetKey(ctx).setDown(false);
+        // the keybind handler stops the helmet zoom on the next tick if the helmet is still worn; stop it now so it cannot leak into the next scenario
+        if (ZoomModule.isSpyglassZooming(ctx.player())) {
+          InteractionHandler.stopArmorInteract(ctx.player(), EquipmentSlot.HEAD);
+        }
+      }
+      super.cleanup(ctx);
     }
   }
 
