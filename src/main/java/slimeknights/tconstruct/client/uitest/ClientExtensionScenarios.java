@@ -126,9 +126,9 @@ final class ClientExtensionScenarios {
     register.accept(new PotionFluidTintScenario());
     register.accept(new CrossbowChargePoseScenario());
     register.accept(new ShieldBlockPoseScenario());
-    // zoom modifier: both hands hidden while it zooms spyglass style (tool use or helmet keybind, whatever the use animation), drawn otherwise; upstream
-    // hid a zooming tool by geometry only (the sword's and the cleaver's handle showed). Lambdas: the unit tests construct the scenarios without
-    // loading TinkerTools
+    // zoom modifier: both hands hidden while it zooms spyglass style as the action itself (a right click it handles, or the helmet keybind), drawn
+    // otherwise; upstream hid a zooming tool by geometry only (the sword's and the cleaver's handle showed). Lambdas: the unit tests construct the
+    // scenarios without loading TinkerTools
     register.accept(new ZoomHandsScenario("zoom_hides_hands", 460, ZoomInput.USE, ItemUseAnimation.SPYGLASS, ZoomAtCapture.SPYGLASS, () -> pickaxe(true),
                                           ClientExtensionScenarios::torch, null));
     register.accept(new ZoomHandsScenario("zoom_hides_hands_sword", 480, ZoomInput.USE, ItemUseAnimation.SPYGLASS, ZoomAtCapture.SPYGLASS,
@@ -136,10 +136,16 @@ final class ClientExtensionScenarios {
     register.accept(new ZoomHandsScenario("zoom_hides_hands_cleaver", 490, ZoomInput.USE, ItemUseAnimation.SPYGLASS, ZoomAtCapture.SPYGLASS,
                                           () -> tool(TinkerTools.cleaver.get(), true, MaterialIds.iron, MaterialIds.wood, MaterialIds.wood, MaterialIds.iron),
                                           ClientExtensionScenarios::torch, null));
-    register.accept(new ZoomHandsScenario("zoom_hides_hands_blocking", 500, ZoomInput.USE, ItemUseAnimation.BLOCK, ZoomAtCapture.SPYGLASS,
-                                          ClientExtensionScenarios::zoomBlockingPickaxe, ClientExtensionScenarios::torch, null));
     register.accept(new ZoomHandsScenario("zoom_hides_hands_helmet", 530, ZoomInput.HELMET, null, ZoomAtCapture.SPYGLASS, () -> pickaxe(false),
                                           ClientExtensionScenarios::torch, ClientExtensionScenarios::zoomHelmet));
+    // the 10x zoom riding along another use (the blocking modifier, priority 50, handles the right click before zoom, 10; a bow draw; a javelin
+    // throw): the FOV narrows the same, the hands stay drawn
+    register.accept(new ZoomHandsScenario("zoom_hands_blocking", 500, ZoomInput.USE, ItemUseAnimation.BLOCK, ZoomAtCapture.ALONG,
+                                          ClientExtensionScenarios::zoomBlockingPickaxe, ClientExtensionScenarios::torch, null));
+    register.accept(new ZoomHandsScenario("zoom_hands_bow", 560, ZoomInput.USE, ItemUseAnimation.BOW, ZoomAtCapture.ALONG, ClientExtensionScenarios::zoomLongbow,
+                                          () -> ItemStack.EMPTY, null));
+    register.accept(new ZoomHandsScenario("zoom_hands_throw", 570, ZoomInput.USE, ItemUseAnimation.TRIDENT, ZoomAtCapture.ALONG, ClientExtensionScenarios::zoomJavelin,
+                                          () -> ItemStack.EMPTY, null));
     // controls: the same setup without zoom, after the zoom stopped, and the bow's scope (a gradual zoom the rule leaves alone)
     register.accept(new ZoomHandsScenario("zoom_hands_control", 510, ZoomInput.NONE, null, ZoomAtCapture.NONE, () -> pickaxe(true),
                                           ClientExtensionScenarios::torch, null));
@@ -149,6 +155,13 @@ final class ClientExtensionScenarios {
                                           ClientExtensionScenarios::torch, ClientExtensionScenarios::zoomHelmet));
     register.accept(new ZoomHandsScenario("scope_bow_hands", 550, ZoomInput.USE, ItemUseAnimation.BOW, ZoomAtCapture.SCOPE, ClientExtensionScenarios::scopeLongbow,
                                           () -> ItemStack.EMPTY, null));
+    // the zoom state cleared when the zooming item goes away with the key still held: the main hand tool removed on the server (the client stops
+    // using it), the helmet removed on the server (the client's equipment watcher unequips it). The off hand stays empty in the first, or the held use
+    // key would place the torch
+    register.accept(new ZoomHandsScenario("zoom_hands_after_drop", 580, ZoomInput.USE_REMOVED, null, ZoomAtCapture.NONE, () -> pickaxe(true),
+                                          () -> ItemStack.EMPTY, null));
+    register.accept(new ZoomHandsScenario("zoom_hands_helmet_removed", 590, ZoomInput.HELMET_REMOVED, null, ZoomAtCapture.NONE, () -> pickaxe(false),
+                                          ClientExtensionScenarios::torch, ClientExtensionScenarios::zoomHelmet));
     register.accept(new ThrowUsePoseScenario());
     register.accept(new ToolDataClientThreadScenario());
   }
@@ -997,6 +1010,16 @@ final class ClientExtensionScenarios {
     return modifiable(TinkerTools.longbow.get(), List.of(ModifierIds.scope), MaterialIds.wood, MaterialIds.wood, MaterialIds.wood, MaterialIds.string);
   }
 
+  /** A wooden longbow with zoom: drawing it starts the 10x zoom along (the bow ignores modifier right clicks, so no modifier is active) */
+  private static ItemStack zoomLongbow() {
+    return modifiable(TinkerTools.longbow.get(), List.of(ModifierIds.zoom), MaterialIds.wood, MaterialIds.wood, MaterialIds.wood, MaterialIds.string);
+  }
+
+  /** An iron javelin with zoom: charging the throw (the throwing modifier handles the right click first) starts the 10x zoom along */
+  private static ItemStack zoomJavelin() {
+    return modifiable(TinkerTools.javelin.get(), List.of(ModifierIds.zoom), MaterialIds.iron, MaterialIds.wood, MaterialIds.wood, MaterialIds.wood);
+  }
+
   /** A torch, the vanilla off hand item of the zoom scenarios */
   private static ItemStack torch() {
     return new ItemStack(Items.TORCH);
@@ -1013,18 +1036,28 @@ final class ClientExtensionScenarios {
     /** The helmet interaction keybind held: the helmet zooms, nothing is used */
     HELMET,
     /** The helmet interaction keybind held, released before the capture */
-    HELMET_STOPPED;
+    HELMET_STOPPED,
+    /** The use key held for the whole capture, the main hand tool removed on the server before it */
+    USE_REMOVED,
+    /** The helmet interaction keybind held for the whole capture, the helmet removed on the server before it */
+    HELMET_REMOVED;
 
+    /** Whether the zoom ends before the capture, at {@link ZoomHandsScenario#STOP_TICK} */
     boolean stops() {
-      return this == USE_STOPPED || this == HELMET_STOPPED;
+      return this != NONE && this != USE && this != HELMET;
+    }
+
+    /** Whether the zoom ends by removing the zooming item, the key kept down */
+    boolean removes() {
+      return this == USE_REMOVED || this == HELMET_REMOVED;
     }
 
     boolean helmet() {
-      return this == HELMET || this == HELMET_STOPPED;
+      return this == HELMET || this == HELMET_STOPPED || this == HELMET_REMOVED;
     }
 
     boolean use() {
-      return this == USE || this == USE_STOPPED;
+      return this == USE || this == USE_STOPPED || this == USE_REMOVED;
     }
   }
 
@@ -1032,24 +1065,29 @@ final class ClientExtensionScenarios {
   private enum ZoomAtCapture {
     /** Not zooming: the hands are drawn */
     NONE,
-    /** The zoom modifier's spyglass zoom: the hands are hidden */
+    /** The zoom modifier's spyglass zoom as the action itself (its right click, or the helmet keybind): the hands are hidden */
     SPYGLASS,
+    /** The zoom modifier's spyglass zoom riding along another use (blocking, a bow draw, a throw): the FOV narrows to 0.1, the hands are drawn */
+    ALONG,
     /** The scope modifier's gradual zoom while drawing a bow: the hands are drawn */
     SCOPE
   }
 
   /**
-   * First person, in front of a black wall: since 3.18.1 the zoom modifier hides both hands while it zooms spyglass style, from a tool use or the
-   * helmet keybind and whatever the use animation, as vanilla hides both hands while scoping with a spyglass ({@code Player#isScoping}, which a
-   * Tinkers tool or helmet is not). The rule is keyed on the zoom state ({@code ZoomModule#isSpyglassZooming}) and cancels {@code RenderHandEvent}
-   * for both hands ({@code ModifierClientEvents#renderHand}). Upstream drew a zooming tool with no arm transform, hiding it by geometry only: on 26.2
-   * nothing of a pickaxe showed, but the handle of a sword (about 75 000 pixels) or a cleaver (about 62 000) did, and the off hand item stayed.
+   * First person, in front of a black wall: since 3.18.1 the zoom modifier hides both hands while it zooms spyglass style as the action itself (a
+   * right click the zoom modifier handles, or the helmet keybind), as vanilla hides both hands while scoping with a spyglass ({@code Player#isScoping},
+   * which a Tinkers tool or helmet is not). Upstream starts the zoom on the first use tick of any use of a tool with zoom; when it rides along another
+   * use (blocking, drawing a bow, charging a throw, eating) the FOV narrows the same but the hands stay drawn (user decision). The rule is keyed on the
+   * zoom state ({@code ZoomModule#isSpyglassZooming}) and cancels {@code RenderHandEvent} for both hands ({@code ModifierClientEvents#renderHand}).
+   * Upstream drew a zooming tool with no arm transform, hiding it by geometry only: on 26.2 nothing of a pickaxe showed, but the handle of a sword
+   * (about 75 000 pixels) or a cleaver (about 62 000) did, and the off hand item stayed.
    * <p>
    * Counts the pixels not of the wall ({@code NOT_WALL}) left and right of the crosshair above the hotbar row, where the off hand and the main hand
-   * draw: none of either while zooming; at least {@link #MIN_HAND_PIXELS} of each hand that holds something when not zooming (the control without
-   * zoom, after the zoom stopped, and the bow drawn with {@code scope}, a gradual zoom the rule leaves alone). The zoom state is checked with the
-   * frame (the zoom FOV multiplier and the hide state), so a frame without zoom cannot pass as hidden; the hotbar must show, so a frame with the HUD
-   * hidden (which skips the hands too) cannot either.
+   * draw: none of either while zooming as the action; at least {@link #MIN_HAND_PIXELS} of each hand that holds something otherwise (the control
+   * without zoom, after the zoom stopped or its item was removed, the zoom riding along another use, and the bow drawn with {@code scope}, a gradual
+   * zoom the rule leaves alone). The zoom state is checked with the frame (the zoom FOV multiplier and the hide state), so a frame without zoom cannot
+   * pass as hidden nor a frame without the zoom along as drawn with it; the hotbar must show, so a frame with the HUD hidden (which skips the hands
+   * too) cannot either.
    */
   private static class ZoomHandsScenario extends UsePoseScenario {
     /** Least pixels each hand holding something shows when the hands are drawn; least bright hotbar pixels (the frame control) */
@@ -1145,16 +1183,24 @@ final class ClientExtensionScenarios {
       }
     }
 
-    /** Releases the key of the stopped variants at {@link #STOP_TICK}, after noting the zoom state */
+    /**
+     * Ends the zoom of the stopped variants at {@link #STOP_TICK}, after noting the zoom state: releases the key, or removes the zooming item (the main
+     * hand tool or the helmet) on the server with the key kept down
+     */
     private void tick() {
       ticks++;
       if (ticks == STOP_TICK) {
         UiTestContext ctx = UiTestContext.current();
         hiddenAtStop = ZoomModule.isSpyglassZooming(ctx.player());
         fovAtStop = fov(ctx.player());
-        KeyMapping key = key(ctx);
-        if (key != null) {
-          key.setDown(false);
+        if (input.removes()) {
+          EquipmentSlot slot = input.helmet() ? EquipmentSlot.HEAD : EquipmentSlot.MAINHAND;
+          ctx.runOnServer(() -> ctx.serverLevel().getServer().getPlayerList().getPlayers().getFirst().setItemSlot(slot, ItemStack.EMPTY));
+        } else {
+          KeyMapping key = key(ctx);
+          if (key != null) {
+            key.setDown(false);
+          }
         }
         NeoForge.EVENT_BUS.unregister(stopper);
       }
@@ -1176,7 +1222,11 @@ final class ClientExtensionScenarios {
         problems.add("the player uses " + player.getUseItem() + ", expected nothing in use");
       }
       if (input.stops() && (!hiddenAtStop || Math.abs(fovAtStop - 0.1f) > 1e-4)) {
-        problems.add("the zoom never started before the key was released (hands hidden " + hiddenAtStop + ", FOV multiplier " + fovAtStop + "), the frame proves nothing");
+        problems.add("the zoom never started before the key was released or the item removed (hands hidden " + hiddenAtStop + ", FOV multiplier " + fovAtStop
+                     + "), the frame proves nothing");
+      }
+      if (input.removes() && !player.getItemBySlot(input.helmet() ? EquipmentSlot.HEAD : EquipmentSlot.MAINHAND).isEmpty()) {
+        problems.add("control, the zooming item was not removed on the client, the frame proves nothing");
       }
       boolean hidden = ZoomModule.isSpyglassZooming(player);
       float fov = fov(player);
@@ -1184,6 +1234,11 @@ final class ClientExtensionScenarios {
         case SPYGLASS -> {
           if (!hidden || Math.abs(fov - 0.1f) > 1e-4) {
             problems.add("expected the spyglass zoom at the capture, hands hidden " + hidden + ", FOV multiplier " + fov);
+          }
+        }
+        case ALONG -> {
+          if (hidden || Math.abs(fov - 0.1f) > 1e-4) {
+            problems.add("expected the spyglass zoom along the use at the capture (FOV multiplier 0.1, hands drawn), hands hidden " + hidden + ", FOV multiplier " + fov);
           }
         }
         case SCOPE -> {
@@ -1217,7 +1272,8 @@ final class ClientExtensionScenarios {
           }
         } else {
           if (main < MIN_HAND_PIXELS) {
-            problems.add("the main hand does not show (" + main + " pixels not of the wall, expected at least " + MIN_HAND_PIXELS + ")");
+            problems.add("the main hand does not show (" + main + " pixels not of the wall, expected at least " + MIN_HAND_PIXELS + ")"
+                         + (zoom == ZoomAtCapture.ALONG ? ": a zoom riding along another use must leave the hands drawn" : ""));
           }
           if (!player.getOffhandItem().isEmpty() && off < MIN_HAND_PIXELS) {
             problems.add("the off hand does not show (" + off + " pixels not of the wall, expected at least " + MIN_HAND_PIXELS + ")");
