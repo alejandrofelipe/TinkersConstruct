@@ -2860,7 +2860,7 @@ public class TinkerUiTestScenarios {
     @Override
     public void prepare(UiTestContext ctx) {
       prepareRig(ctx);
-      // survival, so the vanilla armor row draws (the uitest player is in creative, where only Mantle's hearts draw), with armor to show
+      // survival, so the health and armor rows draw (the uitest player is in creative, where neither draws, Mantle's hearts included), with armor to show
       ctx.sendCommand("gamemode survival");
       ctx.sendCommand("item replace entity @s armor.chest with minecraft:iron_chestplate");
     }
@@ -2948,7 +2948,8 @@ public class TinkerUiTestScenarios {
    * Mantle's extra hearts must not draw in creative mode, where vanilla draws no health row: from our 1.21.1 port (Mantle {@code 7548e78e}) to the
    * post-M8 patch they did (NeoForge posts the layer event before the vanilla layer checks {@code canHurtPlayer}; upstream checked
    * {@code shouldDrawSurvivalElements}). Same rig as {@code extra_hearts} (40 max health, black wall), in creative and without armor: no orange
-   * (Mantle) or red (vanilla) heart pixels and nothing bright at all in the health row. {@code extra_hearts} is the positive control.
+   * (Mantle) or red (vanilla) heart pixels and nothing bright at all in the health row. Positive control in the same frame: the HUD is shown and
+   * the hotbar right below the health row is drawn; {@code extra_hearts} is the positive control for the hearts themselves.
    */
   private static class ExtraHeartsCreativeScenario extends ExtraHeartsScenario {
     @Override
@@ -2973,7 +2974,17 @@ public class TinkerUiTestScenarios {
     public void close(UiTestContext ctx) {
       int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
       int left = guiWidth / 2 - 91;
+      if (ctx.mc().options.hideGui) {
+        throw new IllegalStateException("extra_hearts_creative: control, the HUD is hidden, an empty health row proves nothing");
+      }
       try (NativeImage image = ctx.captureFrame()) {
+        // control: the hotbar (182 x 22 at the bottom center) draws in the same frame, so the HUD is on it
+        int hotbar = countFrameRegion(image, guiRegion(left, guiHeight - 22, left + 182, guiHeight, guiWidth, guiHeight), "extra_hearts_creative: control, the hotbar",
+                                      color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) >= 80);
+        // measured about 11900 (frame and selected slot of the empty hotbar), 0 with the HUD hidden
+        if (hotbar < 3000) {
+          throw new IllegalStateException("extra_hearts_creative: control, the hotbar is not drawn (" + hotbar + " bright pixels), an empty health row proves nothing");
+        }
         float[] hearts = guiRegion(left, guiHeight - 39, left + 80, guiHeight - 30, guiWidth, guiHeight);
         int orange = countFrameRegion(image, hearts, "extra_hearts_creative: orange (Mantle) hearts in the health row", hued(10, 45, 0.5f, 150));
         int red = countFrameRegion(image, hearts, "extra_hearts_creative: red (vanilla) hearts in the health row", hued(0, 10, 0.5f, 120).or(hued(345, 360, 0.5f, 120)));
