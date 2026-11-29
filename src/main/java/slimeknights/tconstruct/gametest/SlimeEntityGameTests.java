@@ -59,16 +59,10 @@ public class SlimeEntityGameTests {
   }
 
   /**
-   * Absolute bounding box width of a size 1 and a size 4 slime by Tinkers type, measured on 26.1.2. Known issue since the 1.21.1 port: the types are
-   * registered {@code sized(2.04F, 2.04F)} and {@code Slime#getDefaultDimensions} scales that by the size again, so a size 1 Tinkers slime is
-   * 2.04 wide (a vanilla slime is {@code 0.52 × size}: 0.52 and 2.08). Fixing {@code sized} is a deliberate change of these references.
+   * Size sets the bounding box, health and attack damage of every Tinkers slime. The bounding box, eye height and spawn box match the vanilla slime's
+   * at the same size (vanilla: {@code sized(0.52F, 0.52F)}, eye height 0.325, spawn box scale 4, all scaled by the size). From the 1.21.1 port to the
+   * post-M8 patch the Tinkers types kept the 1.20.1 base {@code sized(2.04F, 2.04F)}, which 1.20.5+ scales by the size again: 4x too wide.
    */
-  private static final Map<String, float[]> KNOWN_WIDTH = Map.of(
-    "sky_slime", new float[] {2.04f, 8.16f},
-    "ender_slime", new float[] {2.04f, 8.16f},
-    "terracube", new float[] {2.04f, 8.16f});
-
-  /** Size sets the bounding box, health and attack damage of every Tinkers slime */
   @TinkerGameTest(template = "gametest/empty_9x9x9", timeoutTicks = 20)
   public static void tinker_slimes_size(GameTestHelper helper) {
     List<String> problems = new ArrayList<>();
@@ -78,25 +72,31 @@ public class SlimeEntityGameTests {
       EntityType<? extends ArmoredSlimeEntity> type = entry.getValue().get();
       for (int size : new int[] {1, 2, 4}) {
         ArmoredSlimeEntity slime = slime(helper, type, size, new Vec3(x, 1, 4.5));
-        measured.add(String.format(Locale.ROOT, "%s/%d: width %.3f, health %.1f, attack %.1f", entry.getKey(), size, slime.getBbWidth(), slime.getMaxHealth(), slime.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)));
+        Slime vanilla = slime(helper, EntityType.SLIME, size, new Vec3(x, 1, 1.5));
+        measured.add(String.format(Locale.ROOT, "%s/%d: width %.3f, height %.3f, eye %.3f, health %.1f, attack %.1f", entry.getKey(), size, slime.getBbWidth(),
+                                   slime.getBbHeight(), slime.getEyeHeight(), slime.getMaxHealth(), slime.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)));
         if (slime.getSize() != size) {
           problems.add(entry.getKey() + " set to size " + size + " reports " + slime.getSize());
         }
         if (Math.abs(slime.getBbWidth() - type.getWidth() * size) > 1.0E-4) {
           problems.add(String.format(Locale.ROOT, "%s size %d is %.3f wide, expected %.3f", entry.getKey(), size, slime.getBbWidth(), type.getWidth() * size));
         }
-        if (size == 1 || size == 4) {
-          float known = KNOWN_WIDTH.get(entry.getKey())[size == 1 ? 0 : 1];
-          if (Math.abs(slime.getBbWidth() - known) > 1.0E-4) {
-            problems.add(String.format(Locale.ROOT, "%s size %d is %.3f wide, the 26.1.2 reference is %.3f (known issue since the 1.21.1 port: sized(2.04) "
-                                                    + "instead of vanilla's 0.52 x size; if the size was fixed, update KNOWN_WIDTH deliberately)",
-                                       entry.getKey(), size, slime.getBbWidth(), known));
-          }
+        if (Math.abs(slime.getBbWidth() - vanilla.getBbWidth()) > 1.0E-4 || Math.abs(slime.getBbHeight() - vanilla.getBbHeight()) > 1.0E-4
+            || Math.abs(slime.getEyeHeight() - vanilla.getEyeHeight()) > 1.0E-4) {
+          problems.add(String.format(Locale.ROOT, "%s size %d is %.3f x %.3f (eye %.3f), the vanilla slime is %.3f x %.3f (eye %.3f)", entry.getKey(), size,
+                                     slime.getBbWidth(), slime.getBbHeight(), slime.getEyeHeight(), vanilla.getBbWidth(), vanilla.getBbHeight(), vanilla.getEyeHeight()));
         }
         if (slime.getMaxHealth() != size * size) {
           problems.add(entry.getKey() + " size " + size + " has " + slime.getMaxHealth() + " max health, expected " + size * size);
         }
         slime.discard();
+        vanilla.discard();
+      }
+      // the box natural spawns and spawners check for room (EntityType#getSpawnAABB): as large as the vanilla slime's, so spawning does not loosen
+      AABB spawnBox = type.getSpawnAABB(0, 0, 0), vanillaBox = EntityType.SLIME.getSpawnAABB(0, 0, 0);
+      if (Math.abs(spawnBox.getXsize() - vanillaBox.getXsize()) > 1.0E-4 || Math.abs(spawnBox.getYsize() - vanillaBox.getYsize()) > 1.0E-4) {
+        problems.add(String.format(Locale.ROOT, "%s spawn box is %.3f x %.3f, the vanilla slime's is %.3f x %.3f", entry.getKey(),
+                                   spawnBox.getXsize(), spawnBox.getYsize(), vanillaBox.getXsize(), vanillaBox.getYsize()));
       }
       x += 3;
     }
