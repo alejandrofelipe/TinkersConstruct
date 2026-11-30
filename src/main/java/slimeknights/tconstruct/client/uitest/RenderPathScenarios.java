@@ -136,8 +136,6 @@ final class RenderPathScenarios {
   private static void applyEffects(UiTestContext ctx, boolean charging) {
     ctx.runOnServer(() -> {
       ServerPlayer player = ctx.serverLevel().getServer().getPlayerList().getPlayers().getFirst();
-      // the helmet must reach the client: no block menu of an earlier scenario left open on the server
-      ClientExtensionScenarios.closeServerMenu(player);
       player.removeAllEffects();
       // no particles (the icon shows either way): a colored effect particle in front of the camera could cover the icons
       player.addEffect(new MobEffectInstance(TinkerGadgets.carryEffect, 6000, 2, false, false, true));

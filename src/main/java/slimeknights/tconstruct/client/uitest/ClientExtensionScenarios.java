@@ -244,17 +244,6 @@ final class ClientExtensionScenarios {
     });
   }
 
-  /**
-   * Closes a block menu an earlier scenario left open on the server (server thread). On 26.1.2 Mantle's {@code UiTestContext#setScreen(null)} closes
-   * only the client screen (26.2 closes the menu on the server too, guarded by {@code mantle:menu_close}), and the server syncs only the open menu's
-   * slots each tick: the off hand and armor set by a scenario never reached the client while the melter menu of an earlier scenario stayed open.
-   */
-  static void closeServerMenu(ServerPlayer player) {
-    if (player.containerMenu != player.inventoryMenu) {
-      player.closeContainer();
-    }
-  }
-
   /** Removes every effect of the player */
   private static void clearEffects(UiTestContext ctx) {
     setEffects(ctx, List.of());
@@ -771,9 +760,7 @@ final class ClientExtensionScenarios {
     public void prepare(UiTestContext ctx) {
       buildWall(ctx, pos);
       ctx.runOnServer(() -> {
-        ServerPlayer player = ctx.serverLevel().getServer().getPlayerList().getPlayers().getFirst();
-        closeServerMenu(player);
-        Inventory inventory = player.getInventory();
+        Inventory inventory = ctx.serverLevel().getServer().getPlayerList().getPlayers().getFirst().getInventory();
         inventory.clearContent();
         inventory.setItem(0, createStack());
         addItems(inventory);
