@@ -2,25 +2,317 @@
   "model": {
     "type": "minecraft:condition",
     "on_false": {
-      "type": "tconstruct:tool",
-      "first_modifiers": [
+      "type": "minecraft:range_dispatch",
+      "entries": [
         {
-          "name": "tconstruct:dyed"
+          "model": {
+            "type": "minecraft:range_dispatch",
+            "entries": [
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "first_modifiers": [
+                    {
+                      "name": "tconstruct:dyed"
+                    },
+                    {
+                      "name": "tconstruct:embellishment"
+                    }
+                  ],
+                  "large": true,
+                  "modifier_maps": [
+                    "tconstruct:staff/earth/2",
+                    "tconstruct:staff/earth",
+                    "tconstruct:staff"
+                  ],
+                  "textures": {
+                    "large_tool": "tconstruct:item/tool/staff/earth_large_2",
+                    "tool": "tconstruct:item/tool/staff/earth_2"
+                  },
+                  "transform_model": "tconstruct:item/base/staff_charging"
+                },
+                "threshold": 0.4
+              },
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "first_modifiers": [
+                    {
+                      "name": "tconstruct:dyed"
+                    },
+                    {
+                      "name": "tconstruct:embellishment"
+                    }
+                  ],
+                  "large": true,
+                  "modifier_maps": [
+                    "tconstruct:staff/earth/3",
+                    "tconstruct:staff/earth",
+                    "tconstruct:staff"
+                  ],
+                  "textures": {
+                    "large_tool": "tconstruct:item/tool/staff/earth_large_3",
+                    "tool": "tconstruct:item/tool/staff/earth_3"
+                  },
+                  "transform_model": "tconstruct:item/base/staff_charging"
+                },
+                "threshold": 0.7
+              },
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "first_modifiers": [
+                    {
+                      "name": "tconstruct:dyed"
+                    },
+                    {
+                      "name": "tconstruct:embellishment"
+                    }
+                  ],
+                  "large": true,
+                  "modifier_maps": [
+                    "tconstruct:staff/earth/4",
+                    "tconstruct:staff/earth",
+                    "tconstruct:staff"
+                  ],
+                  "textures": {
+                    "large_tool": "tconstruct:item/tool/staff/earth_large_4",
+                    "tool": "tconstruct:item/tool/staff/earth_4"
+                  },
+                  "transform_model": "tconstruct:item/base/staff_charging"
+                },
+                "threshold": 0.9
+              },
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "first_modifiers": [
+                    {
+                      "name": "tconstruct:dyed"
+                    },
+                    {
+                      "name": "tconstruct:embellishment"
+                    }
+                  ],
+                  "large": true,
+                  "modifier_maps": [
+                    "tconstruct:staff/earth/5",
+                    "tconstruct:staff/earth",
+                    "tconstruct:staff"
+                  ],
+                  "textures": {
+                    "large_tool": "tconstruct:item/tool/staff/earth_large_5",
+                    "tool": "tconstruct:item/tool/staff/earth_5"
+                  },
+                  "transform_model": "tconstruct:item/base/staff_charging"
+                },
+                "threshold": 1.0
+              }
+            ],
+            "fallback": {
+              "type": "tconstruct:tool",
+              "first_modifiers": [
+                {
+                  "name": "tconstruct:dyed"
+                },
+                {
+                  "name": "tconstruct:embellishment"
+                }
+              ],
+              "large": true,
+              "modifier_maps": [
+                "tconstruct:staff/earth/1",
+                "tconstruct:staff/earth",
+                "tconstruct:staff"
+              ],
+              "textures": {
+                "large_tool": "tconstruct:item/tool/staff/earth_large_1",
+                "tool": "tconstruct:item/tool/staff/earth_1"
+              },
+              "transform_model": "tconstruct:item/base/staff_charging"
+            },
+            "property": "tconstruct:charge"
+          },
+          "threshold": 1.0
         },
         {
-          "name": "tconstruct:embellishment"
+          "model": {
+            "type": "minecraft:range_dispatch",
+            "entries": [
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "first_modifiers": [
+                    {
+                      "name": "tconstruct:dyed"
+                    },
+                    {
+                      "name": "tconstruct:embellishment"
+                    }
+                  ],
+                  "large": true,
+                  "modifier_maps": [
+                    "tconstruct:staff/earth/1",
+                    "tconstruct:staff/earth",
+                    "tconstruct:staff"
+                  ],
+                  "textures": {
+                    "large_tool": "tconstruct:item/tool/staff/earth_large_1",
+                    "tool": "tconstruct:item/tool/staff/earth_1"
+                  },
+                  "transform_model": "tconstruct:item/tool/staff/earth/blocking_1"
+                },
+                "threshold": 0.05
+              },
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "first_modifiers": [
+                    {
+                      "name": "tconstruct:dyed"
+                    },
+                    {
+                      "name": "tconstruct:embellishment"
+                    }
+                  ],
+                  "large": true,
+                  "modifier_maps": [
+                    "tconstruct:staff/earth/2",
+                    "tconstruct:staff/earth",
+                    "tconstruct:staff"
+                  ],
+                  "textures": {
+                    "large_tool": "tconstruct:item/tool/staff/earth_large_2",
+                    "tool": "tconstruct:item/tool/staff/earth_2"
+                  },
+                  "transform_model": "tconstruct:item/tool/staff/earth/blocking_2"
+                },
+                "threshold": 0.4
+              },
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "first_modifiers": [
+                    {
+                      "name": "tconstruct:dyed"
+                    },
+                    {
+                      "name": "tconstruct:embellishment"
+                    }
+                  ],
+                  "large": true,
+                  "modifier_maps": [
+                    "tconstruct:staff/earth/3",
+                    "tconstruct:staff/earth",
+                    "tconstruct:staff"
+                  ],
+                  "textures": {
+                    "large_tool": "tconstruct:item/tool/staff/earth_large_3",
+                    "tool": "tconstruct:item/tool/staff/earth_3"
+                  },
+                  "transform_model": "tconstruct:item/tool/staff/earth/blocking_3"
+                },
+                "threshold": 0.7
+              },
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "first_modifiers": [
+                    {
+                      "name": "tconstruct:dyed"
+                    },
+                    {
+                      "name": "tconstruct:embellishment"
+                    }
+                  ],
+                  "large": true,
+                  "modifier_maps": [
+                    "tconstruct:staff/earth/4",
+                    "tconstruct:staff/earth",
+                    "tconstruct:staff"
+                  ],
+                  "textures": {
+                    "large_tool": "tconstruct:item/tool/staff/earth_large_4",
+                    "tool": "tconstruct:item/tool/staff/earth_4"
+                  },
+                  "transform_model": "tconstruct:item/tool/staff/earth/blocking_4"
+                },
+                "threshold": 0.9
+              },
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "first_modifiers": [
+                    {
+                      "name": "tconstruct:dyed"
+                    },
+                    {
+                      "name": "tconstruct:embellishment"
+                    }
+                  ],
+                  "large": true,
+                  "modifier_maps": [
+                    "tconstruct:staff/earth/5",
+                    "tconstruct:staff/earth",
+                    "tconstruct:staff"
+                  ],
+                  "textures": {
+                    "large_tool": "tconstruct:item/tool/staff/earth_large_5",
+                    "tool": "tconstruct:item/tool/staff/earth_5"
+                  },
+                  "transform_model": "tconstruct:item/tool/staff/earth/blocking_5"
+                },
+                "threshold": 1.0
+              }
+            ],
+            "fallback": {
+              "type": "tconstruct:tool",
+              "first_modifiers": [
+                {
+                  "name": "tconstruct:dyed"
+                },
+                {
+                  "name": "tconstruct:embellishment"
+                }
+              ],
+              "large": true,
+              "modifier_maps": [
+                "tconstruct:staff/earth",
+                "tconstruct:staff"
+              ],
+              "textures": {
+                "large_tool": "tconstruct:item/tool/staff/earth_large",
+                "tool": "tconstruct:item/tool/staff/earth"
+              },
+              "transform_model": "tconstruct:item/tool/staff/earth/blocking"
+            },
+            "property": "tconstruct:charge"
+          },
+          "threshold": 2.0
         }
       ],
-      "large": true,
-      "modifier_maps": [
-        "tconstruct:staff/earth",
-        "tconstruct:staff"
-      ],
-      "textures": {
-        "large_tool": "tconstruct:item/tool/staff/earth_large",
-        "tool": "tconstruct:item/tool/staff/earth"
+      "fallback": {
+        "type": "tconstruct:tool",
+        "first_modifiers": [
+          {
+            "name": "tconstruct:dyed"
+          },
+          {
+            "name": "tconstruct:embellishment"
+          }
+        ],
+        "large": true,
+        "modifier_maps": [
+          "tconstruct:staff/earth",
+          "tconstruct:staff"
+        ],
+        "textures": {
+          "large_tool": "tconstruct:item/tool/staff/earth_large",
+          "tool": "tconstruct:item/tool/staff/earth"
+        },
+        "transform_model": "tconstruct:item/base/staff"
       },
-      "transform_model": "tconstruct:item/base/staff"
+      "property": "tconstruct:charging"
     },
     "on_true": {
       "type": "tconstruct:tool",

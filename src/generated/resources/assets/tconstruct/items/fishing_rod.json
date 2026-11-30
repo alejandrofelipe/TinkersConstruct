@@ -2,30 +2,132 @@
   "model": {
     "type": "minecraft:condition",
     "on_false": {
-      "type": "tconstruct:tool",
-      "modifier_maps": [
-        "tconstruct:fishing_rod"
-      ],
-      "parts": [
-        {
-          "index": 0,
-          "name": "rod"
+      "type": "minecraft:condition",
+      "on_false": {
+        "type": "minecraft:range_dispatch",
+        "entries": [
+          {
+            "model": {
+              "type": "tconstruct:tool",
+              "modifier_maps": [
+                "tconstruct:fishing_rod"
+              ],
+              "parts": [
+                {
+                  "index": 0,
+                  "name": "rod"
+                },
+                {
+                  "index": 1,
+                  "name": "string"
+                },
+                {
+                  "index": 2,
+                  "name": "hook"
+                }
+              ],
+              "textures": {
+                "hook": "tconstruct:item/tool/fishing_rod/hook",
+                "rod": "tconstruct:item/tool/fishing_rod/rod",
+                "string": "tconstruct:item/tool/fishing_rod/string"
+              },
+              "transform_model": "tconstruct:item/tool/fishing_rod/blocking"
+            },
+            "threshold": 2.0
+          }
+        ],
+        "fallback": {
+          "type": "tconstruct:tool",
+          "modifier_maps": [
+            "tconstruct:fishing_rod"
+          ],
+          "parts": [
+            {
+              "index": 0,
+              "name": "rod"
+            },
+            {
+              "index": 1,
+              "name": "string"
+            },
+            {
+              "index": 2,
+              "name": "hook"
+            }
+          ],
+          "textures": {
+            "hook": "tconstruct:item/tool/fishing_rod/hook",
+            "rod": "tconstruct:item/tool/fishing_rod/rod",
+            "string": "tconstruct:item/tool/fishing_rod/string"
+          },
+          "transform_model": "tconstruct:item/base/rod"
         },
-        {
-          "index": 1,
-          "name": "string"
-        },
-        {
-          "index": 2,
-          "name": "hook"
-        }
-      ],
-      "textures": {
-        "hook": "tconstruct:item/tool/fishing_rod/hook",
-        "rod": "tconstruct:item/tool/fishing_rod/rod",
-        "string": "tconstruct:item/tool/fishing_rod/string"
+        "property": "tconstruct:charging"
       },
-      "transform_model": "tconstruct:item/base/rod"
+      "on_true": {
+        "type": "minecraft:range_dispatch",
+        "entries": [
+          {
+            "model": {
+              "type": "tconstruct:tool",
+              "modifier_maps": [
+                "tconstruct:fishing_rod/cast",
+                "tconstruct:fishing_rod"
+              ],
+              "parts": [
+                {
+                  "index": 0,
+                  "name": "rod"
+                },
+                {
+                  "index": 1,
+                  "name": "string"
+                },
+                {
+                  "index": 2,
+                  "name": "hook"
+                }
+              ],
+              "textures": {
+                "hook": "tconstruct:item/tool/fishing_rod/hook_cast",
+                "rod": "tconstruct:item/tool/fishing_rod/rod",
+                "string": "tconstruct:item/tool/fishing_rod/string_cast"
+              },
+              "transform_model": "tconstruct:item/tool/fishing_rod/blocking_cast"
+            },
+            "threshold": 2.0
+          }
+        ],
+        "fallback": {
+          "type": "tconstruct:tool",
+          "modifier_maps": [
+            "tconstruct:fishing_rod/cast",
+            "tconstruct:fishing_rod"
+          ],
+          "parts": [
+            {
+              "index": 0,
+              "name": "rod"
+            },
+            {
+              "index": 1,
+              "name": "string"
+            },
+            {
+              "index": 2,
+              "name": "hook"
+            }
+          ],
+          "textures": {
+            "hook": "tconstruct:item/tool/fishing_rod/hook_cast",
+            "rod": "tconstruct:item/tool/fishing_rod/rod",
+            "string": "tconstruct:item/tool/fishing_rod/string_cast"
+          },
+          "transform_model": "tconstruct:item/base/rod"
+        },
+        "property": "tconstruct:charging"
+      },
+      "property": "tconstruct:cast"
     },
     "on_true": {
       "type": "tconstruct:tool",

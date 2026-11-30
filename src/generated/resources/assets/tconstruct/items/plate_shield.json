@@ -2,37 +2,79 @@
   "model": {
     "type": "minecraft:condition",
     "on_false": {
-      "type": "tconstruct:tool",
-      "first_modifiers": [
+      "type": "minecraft:range_dispatch",
+      "entries": [
         {
-          "name": "tconstruct:banner"
+          "model": {
+            "type": "tconstruct:tool",
+            "first_modifiers": [
+              {
+                "name": "tconstruct:banner"
+              }
+            ],
+            "large": true,
+            "large_offset": [
+              -8,
+              0
+            ],
+            "modifier_maps": [
+              "tconstruct:plate/shield"
+            ],
+            "parts": [
+              {
+                "index": 0,
+                "name": "core"
+              },
+              {
+                "index": 1,
+                "name": "plating"
+              }
+            ],
+            "textures": {
+              "core": "tconstruct:item/tool/armor/plate/shield/core",
+              "large_core": "tconstruct:item/tool/armor/plate/shield/core_large",
+              "large_plating": "tconstruct:item/tool/armor/plate/shield/plating_large",
+              "plating": "tconstruct:item/tool/armor/plate/shield/plating"
+            },
+            "transform_model": "tconstruct:item/armor/plate/shield_blocking"
+          },
+          "threshold": 2.0
         }
       ],
-      "large": true,
-      "large_offset": [
-        -8,
-        0
-      ],
-      "modifier_maps": [
-        "tconstruct:plate/shield"
-      ],
-      "parts": [
-        {
-          "index": 0,
-          "name": "core"
+      "fallback": {
+        "type": "tconstruct:tool",
+        "first_modifiers": [
+          {
+            "name": "tconstruct:banner"
+          }
+        ],
+        "large": true,
+        "large_offset": [
+          -8,
+          0
+        ],
+        "modifier_maps": [
+          "tconstruct:plate/shield"
+        ],
+        "parts": [
+          {
+            "index": 0,
+            "name": "core"
+          },
+          {
+            "index": 1,
+            "name": "plating"
+          }
+        ],
+        "textures": {
+          "core": "tconstruct:item/tool/armor/plate/shield/core",
+          "large_core": "tconstruct:item/tool/armor/plate/shield/core_large",
+          "large_plating": "tconstruct:item/tool/armor/plate/shield/plating_large",
+          "plating": "tconstruct:item/tool/armor/plate/shield/plating"
         },
-        {
-          "index": 1,
-          "name": "plating"
-        }
-      ],
-      "textures": {
-        "core": "tconstruct:item/tool/armor/plate/shield/core",
-        "large_core": "tconstruct:item/tool/armor/plate/shield/core_large",
-        "large_plating": "tconstruct:item/tool/armor/plate/shield/plating_large",
-        "plating": "tconstruct:item/tool/armor/plate/shield/plating"
+        "transform_model": "tconstruct:item/base/shield_large"
       },
-      "transform_model": "tconstruct:item/base/shield_large"
+      "property": "tconstruct:charging"
     },
     "on_true": {
       "type": "tconstruct:tool",
