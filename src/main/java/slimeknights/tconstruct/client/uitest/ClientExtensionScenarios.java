@@ -1671,10 +1671,7 @@ final class ClientExtensionScenarios {
         }
       }
       if (!problems.isEmpty()) {
-        // the hotbar slots are translucent: name what was around the player, so a world object behind the slots (a red one showed through slots
-        // 0 to 2 in one full 26.1.2 run, failing the control with 9 pixels) can be told from a real model failure
-        problems.add("around the player: particles " + ctx.mc().particleEngine.countParticles() + ", entities near " + Objects.requireNonNull(ctx.mc().level)
-          .getEntities(player, player.getBoundingBox().inflate(6)).stream().map(e -> e.getType().toShortString() + "@" + e.position()).toList());
+        // what was around the player (particles, entities, effects behind the translucent hotbar slots) is in the suite's state dump, <id>.fail.txt
         throw new IllegalStateException(name + ": " + String.join("; ", problems));
       }
     }
