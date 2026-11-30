@@ -332,3 +332,21 @@ Cost vs value: the stable 1.21.1 line gets items 2 and 4 (gameplay/HUD bugs play
 > - **Gotchas:** the client never fires `LivingEquipmentChangeEvent` (`detectEquipmentUpdates` is server-only in `LivingEntity#tick`); the
 >   client-side `onUnequip` comes from `EquipmentChangeWatcher`'s `PlayerTickEvent.Post` comparison, after vanilla's use update in the same
 >   tick. NeoGradle shared cache gotcha from the 1.21.1 backport documented in COMMANDS (troubleshooting table).
+>
+> ### Zoom review follow-ups (review of `08ea047caa`, verdict ship; 2026-11-29)
+>
+> Tests and docs only, behaviour unchanged, on top of the 3.18.1 bump (`134c98a937`). Tinkers `592790367c` (+ this docs commit); backported to
+> `26.1.2` (see its migration guide).
+>
+> | # | Change | Green | Mutation → result |
+> |---|---|---|---|
+> | MINOR 1 | new `zoom_hides_hands_parrying`: sword with `zoom` + `parrying` right-clicked in the main hand. Parrying handles only the off hand right click, so zoom starts the use as the action; parrying's shield block ability makes it `BLOCK`. Also asserts the third person arm pose `BLOCK` (added for every `BLOCK` zoom scenario) | 0 / 0, hidden, FOV 0.1, `BLOCK` animation and pose | hide keyed on the `SPYGLASS` use animation instead of the active modifier id: **red** 55 943 / 9782, "hands hidden false" (also red `zoom_hands_bow` / `_throw`, hidden true) |
+> | MINOR 2 | new `zoom_hands_after_replace` (`USE_REPLACED`): zoom pickaxe right-clicked, use key held, the server puts the same pickaxe without zoom in the main hand at tick 15. Measured first: the use **goes on** with the replacement (NeoForge `canContinueUsing` = same item, `ModifiableItem#canContinueUsing` only finishes the old stack's active modifier), so no `afterStopUsing` runs; the client `EquipmentChangeWatcher` unequips the old stack (`ItemStack.matches` differs) and `onUnequip` sees a replacement without zoom → clears. Pinned: still using the replacement (no animation, about 1160 ticks left), hands drawn, FOV 1. Not a bug | 41 079 / 0, not hidden, FOV 1 | `onUnequip` clearing only on an empty slot (`replacement == null`): **red** 0 / 0, "hands hidden true, FOV 0.1" (only this scenario) |
+> | NIT a | `ZoomModule#startSpyglassZoom` Javadoc (+ comment at the call): the active modifier id comparison cannot tell two modules of one modifier apart (a datapack modifier with `SPYGLASS` and another interaction module always counts its zoom as the action); the Tinkers `zoom` modifier has only this module | — | — |
+> | NIT b | stale Javadocs of `zoomBlockingPickaxe` (blocking handles the click, the zoom rides along) and `ZoomHandsScenario#zoom` (the `ALONG` case) | — | — |
+> | NIT c | `ZoomHandsScenario#cleanup` also stops a leftover zoom through `ZoomModule.SPYGLASS#stopInteract` (no item needed) when the hide state or a FOV entry is still there after the key/use cleanup | with `onUnequip`'s clear removed, `-PuitestOnly=hands,throw_use_pose`: `zoom_hands_helmet_removed` and `_after_replace` red, `throw_use_pose` ok (8065 px) | same mutation, the new cleanup off: the leak also turns `throw_use_pose` red ("the javelin does not show at the top right (0 pixels)") |
+>
+> - **Battery (final tree, `26.2`):** Tinkers `build` **863 unit** (861 + 2 skipped; unchanged); `runGameTestServer` **199/199**; full
+>   `runClientUiTest` on OpenGL **98/98** ok (96 + `zoom_hides_hands_parrying`, `zoom_hands_after_replace`) + the known
+>   `warn: mantle:world_upgrade`. Client log: 0 `Missing FluidModel`, `Duplicate sprite`, `Error drawing entity`, `Can't create item stack`,
+>   FATAL, `Duplicate client extensions`. Release jars rebuilt: `Mantle-26.2-1.19.1.jar`, `TinkersConstruct-26.2-3.18.1.jar`.
