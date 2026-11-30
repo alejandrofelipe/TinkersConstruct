@@ -41,10 +41,11 @@ public class HelmetChargingEffect extends MobEffect {
         return false;
       }
 
+      // extractGuiIcon receives the icon position itself (the deprecated renderGuiIcon, which NeoForge's bridge calls, got it offset by -3)
       @Override
-      public boolean renderGuiIcon(MobEffectInstance instance, Gui gui, GuiGraphicsExtractor graphics, int x, int y, float z, float alpha) {
+      public boolean extractGuiIcon(MobEffectInstance instance, Gui gui, GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color) {
         // start by drawing the original texture, skip alpha
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Gui.getMobEffectSprite(instance.getEffect()), x + 3, y + 3, 18, 18);
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Gui.getMobEffectSprite(instance.getEffect()), x, y, 18, 18);
 
         // if the helmet has a drawtime, render the extra bar
         if (mc.player != null) {
@@ -63,8 +64,8 @@ public class HelmetChargingEffect extends MobEffect {
               }
               int yOffset = (18 - height);
               // 1.21.4: GuiGraphicsExtractor#innerBlit is private; clip the full bar sprite to its lower portion with a scissor
-              graphics.enableScissor(x + 3, y + 3 + yOffset, x + 21, y + 21);
-              graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BAR_KEY, x + 3, y + 3, 18, 18);
+              graphics.enableScissor(x, y + yOffset, x + 18, y + 18);
+              graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BAR_KEY, x, y, 18, 18);
               graphics.disableScissor();
             }
           }

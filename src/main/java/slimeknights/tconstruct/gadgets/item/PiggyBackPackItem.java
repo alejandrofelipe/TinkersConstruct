@@ -240,15 +240,16 @@ public class PiggyBackPackItem extends TooltipItem {
           graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ICONS[amplifier], x, y, 18, 18);
         }
 
+        // the extract* hooks receive the icon position itself (the deprecated render* ones, which NeoForge's extract* bridge calls, got it offset)
         @Override
-        public boolean renderInventoryIcon(MobEffectInstance effect, AbstractContainerScreen<?> gui, GuiGraphicsExtractor graphics, int x, int y, int z) {
-          renderIcon(effect, graphics, x, y + 7);
+        public boolean extractInventoryIcon(MobEffectInstance effect, AbstractContainerScreen<?> gui, GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color) {
+          renderIcon(effect, graphics, x, y);
           return true;
         }
 
         @Override
-        public boolean renderGuiIcon(MobEffectInstance effect, Gui gui, GuiGraphicsExtractor graphics, int x, int y, float z, float alpha) {
-          renderIcon(effect, graphics, x + 3, y + 3);
+        public boolean extractGuiIcon(MobEffectInstance effect, Gui gui, GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color) {
+          renderIcon(effect, graphics, x, y);
           return true;
         }
       });

@@ -44,9 +44,10 @@ import static slimeknights.mantle.client.uitest.UiTestTags.WORLD;
 
 /**
  * Part of the 26.2 render path scenarios backported with the post-M8 patch: the frame region helpers {@link ClientExtensionScenarios} uses, and the
- * Tinkers mob effect icons in the HUD and the inventory (the carry and helmet charging extensions, registered on this line by the patch). 26.1.2 draws
- * them through the deprecated {@code render*} hooks, which NeoForge's {@code extract*} bridge calls with an offset position ({@code -3, -3} in the
- * HUD, {@code y - 7} in the inventory) that the extensions add back.
+ * Tinkers mob effect icons in the HUD and the inventory (the carry and helmet charging extensions, registered on this line by the patch). They draw
+ * through the {@code extract*} hooks, which receive the icon position itself (until the backport review they overrode the deprecated {@code render*}
+ * hooks, which NeoForge's {@code extract*} bridge calls with an offset position, {@code -3, -3} in the HUD and {@code y - 7} in the inventory, that
+ * the extensions added back).
  */
 final class RenderPathScenarios {
   private RenderPathScenarios() {}
@@ -213,8 +214,7 @@ final class RenderPathScenarios {
   }
 
   /**
-   * No menu: the HUD effect icons, drawn by Tinkers' {@code IClientMobEffectExtensions#renderGuiIcon} (26.1.2: called by the {@code extractGuiIcon}
-   * bridge with the icon position minus 3, which the extensions add back): the carry effect picks its icon by level ({@code carry_3}), the helmet
+   * No menu: the HUD effect icons, drawn by Tinkers' {@code IClientMobEffectExtensions#extractGuiIcon}: the carry effect picks its icon by level ({@code carry_3}), the helmet
    * charging effect draws its own icon and, while the helmet charges, the bar over its lower rows. Each icon is compared texel by texel with its
    * sprite where the HUD lays it out (same order and positions as {@code Gui#extractEffects}).
    */
@@ -304,8 +304,8 @@ final class RenderPathScenarios {
   }
 
   /**
-   * The survival inventory's effect list with the carry effect at level 3: Tinkers' {@code IClientMobEffectExtensions#renderInventoryIcon} draws
-   * {@code carry_3} at the position the list passes (26.1.2: the {@code extractInventoryIcon} bridge passes it 7 pixels up, the extension adds them back). Compared
+   * The survival inventory's effect list with the carry effect at level 3: Tinkers' {@code IClientMobEffectExtensions#extractInventoryIcon} draws
+   * {@code carry_3} at the position the list passes. Compared
    * texel by texel with the sprite at {@code EffectsInInventory}'s first entry. The helmet charging effect is hidden in the inventory.
    */
   private static class EffectIconsInventoryScenario implements UiTestScenario {
