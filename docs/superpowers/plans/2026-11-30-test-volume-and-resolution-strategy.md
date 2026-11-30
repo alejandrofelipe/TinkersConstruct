@@ -875,3 +875,15 @@ From the review of phases 2 + 4 (2026-11-30):
 5. **The reset clears leaks without a trace:** a scenario that leaks state is no longer red, and nothing records what the reset had to
    change. Suggestion: log per reset the fields it found off the baseline (one line, only when non-empty), so a leaking scenario stays
    visible.
+
+From the delta review of the fixes (2026-11-30, Mantle `6e451a07`):
+6. **The CROSS promotion of test files is line-based, so it has realistic gaps** (`repo/scripts/verify-tier/tier-rules.psd1:23`): a new
+   static field initializer with a call (`static final X F = sideEffect();`) runs at class load on every client like a `static {` but is
+   not matched (`TinkerUiTestScenarios.java:292-294` already does this with `UiTestTags.register`); moving a call out of an
+   `if (UiTestScenarios.isActive())` block, or above `if (!isActive()) return;`, or deleting only the `return;`, touches no matched line.
+   Suggestion: a pattern for static fields initialized by a call, and a README note that code moved relative to the guard is invisible to
+   the heuristic (review stays the defence). `mantle\.uitest` also matches the Javadoc at `:285` (a comment-only edit becomes T4;
+   conservative, accepted).
+7. **The stale-log skip of the battery has no self-test** (`repo/scripts/battery/Invoke-Battery.ps1:213`): the fake `gradlew.bat` always
+   rewrites `latest.log`, so "log older than the step" and "Gradle exit 0 with no findings record" are never exercised. Suggestion: a
+   fixture that writes no log, with exit 0 and exit 1.
