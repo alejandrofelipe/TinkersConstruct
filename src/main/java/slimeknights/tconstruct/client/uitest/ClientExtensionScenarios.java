@@ -138,6 +138,10 @@ final class ClientExtensionScenarios {
                                           ClientExtensionScenarios::torch, null));
     register.accept(new ZoomHandsScenario("zoom_hides_hands_helmet", 530, ZoomInput.HELMET, null, ZoomAtCapture.SPYGLASS, () -> pickaxe(false),
                                           ClientExtensionScenarios::torch, ClientExtensionScenarios::zoomHelmet));
+    // parrying in the main hand passes the right click (it handles only the off hand), so zoom starts the use as the action; parrying makes the tool
+    // block while it zooms (BLOCK animation and pose), and the hands are hidden all the same
+    register.accept(new ZoomHandsScenario("zoom_hides_hands_parrying", 600, ZoomInput.USE, ItemUseAnimation.BLOCK, ZoomAtCapture.SPYGLASS,
+                                          ClientExtensionScenarios::zoomParryingSword, ClientExtensionScenarios::torch, null));
     // the 10x zoom riding along another use (the blocking modifier, priority 50, handles the right click before zoom, 10; a bow draw; a javelin
     // throw): the FOV narrows the same, the hands stay drawn
     register.accept(new ZoomHandsScenario("zoom_hands_blocking", 500, ZoomInput.USE, ItemUseAnimation.BLOCK, ZoomAtCapture.ALONG,
@@ -162,6 +166,10 @@ final class ClientExtensionScenarios {
                                           () -> ItemStack.EMPTY, null));
     register.accept(new ZoomHandsScenario("zoom_hands_helmet_removed", 590, ZoomInput.HELMET_REMOVED, null, ZoomAtCapture.NONE, () -> pickaxe(false),
                                           ClientExtensionScenarios::torch, ClientExtensionScenarios::zoomHelmet));
+    // the zooming pickaxe replaced on the server by the same pickaxe without zoom, the use key held: the use goes on with the new stack (same item,
+    // NeoForge's canContinueUsing), so no stop hook runs; the client's equipment watcher unequips the old stack and its replacement has no zoom
+    register.accept(new ZoomHandsScenario("zoom_hands_after_replace", 610, ZoomInput.USE_REPLACED, null, ZoomAtCapture.NONE, () -> pickaxe(true),
+                                          () -> ItemStack.EMPTY, null));
     register.accept(new ThrowUsePoseScenario());
     register.accept(new ToolDataClientThreadScenario());
   }
@@ -995,9 +1003,20 @@ final class ClientExtensionScenarios {
     return tool.createStack();
   }
 
-  /** An iron pickaxe with zoom and blocking: it blocks while it zooms, so its use animation is {@code BLOCK} ({@code ModifierUtil#blockWhileCharging}) */
+  /**
+   * An iron pickaxe with zoom and blocking: blocking (module priority 50) handles the right click before zoom (10), so the use is a block
+   * ({@code BLOCK}) with the 10x zoom riding along, not a zoom
+   */
   private static ItemStack zoomBlockingPickaxe() {
     return modifiable(TinkerTools.pickaxe.get(), List.of(ModifierIds.zoom, ModifierIds.blocking), MaterialIds.iron, MaterialIds.wood, MaterialIds.wood);
+  }
+
+  /**
+   * An iron sword with zoom and parrying: in the main hand parrying passes the right click, so zoom starts the use as the action, and parrying's
+   * shield block ability turns its animation into {@code BLOCK} ({@code ModifierUtil#blockWhileCharging})
+   */
+  private static ItemStack zoomParryingSword() {
+    return modifiable(TinkerTools.sword.get(), List.of(ModifierIds.zoom, TinkerModifiers.parrying.getId()), MaterialIds.iron, MaterialIds.wood, MaterialIds.wood);
   }
 
   /** An iron plate helmet with zoom, zooming with the helmet interaction keybind */
@@ -1040,7 +1059,9 @@ final class ClientExtensionScenarios {
     /** The use key held for the whole capture, the main hand tool removed on the server before it */
     USE_REMOVED,
     /** The helmet interaction keybind held for the whole capture, the helmet removed on the server before it */
-    HELMET_REMOVED;
+    HELMET_REMOVED,
+    /** The use key held for the whole capture, the main hand tool replaced on the server before it by the same tool without zoom */
+    USE_REPLACED;
 
     /** Whether the zoom ends before the capture, at {@link ZoomHandsScenario#STOP_TICK} */
     boolean stops() {
@@ -1057,7 +1078,7 @@ final class ClientExtensionScenarios {
     }
 
     boolean use() {
-      return this == USE || this == USE_STOPPED || this == USE_REMOVED;
+      return this == USE || this == USE_STOPPED || this == USE_REMOVED || this == USE_REPLACED;
     }
   }
 
@@ -1083,9 +1104,10 @@ final class ClientExtensionScenarios {
    * (about 75 000 pixels) or a cleaver (about 62 000) did, and the off hand item stayed.
    * <p>
    * Counts the pixels not of the wall ({@code NOT_WALL}) left and right of the crosshair above the hotbar row, where the off hand and the main hand
-   * draw: none of either while zooming as the action; at least {@link #MIN_HAND_PIXELS} of each hand that holds something otherwise (the control
-   * without zoom, after the zoom stopped or its item was removed, the zoom riding along another use, and the bow drawn with {@code scope}, a gradual
-   * zoom the rule leaves alone). The zoom state is checked with the frame (the zoom FOV multiplier and the hide state), so a frame without zoom cannot
+   * draw: none of either while zooming as the action (also with the {@code BLOCK} animation, when parrying makes the zooming tool block); at least
+   * {@link #MIN_HAND_PIXELS} of each hand that holds something otherwise (the control without zoom, after the zoom stopped or its item was removed or
+   * replaced by the same tool without zoom, the zoom riding along another use, and the bow drawn with {@code scope}, a gradual zoom the rule leaves
+   * alone). The zoom state is checked with the frame (the zoom FOV multiplier and the hide state), so a frame without zoom cannot
    * pass as hidden nor a frame without the zoom along as drawn with it; the hotbar must show, so a frame with the HUD hidden (which skips the hands
    * too) cannot either.
    */
@@ -1104,7 +1126,10 @@ final class ClientExtensionScenarios {
     /** Use animation expected while using the main hand item, null if nothing is used */
     @Nullable
     private final ItemUseAnimation animation;
-    /** Whether the capture expects the spyglass zoom (hands hidden), the scope zoom (FOV narrowed, hands drawn) or no zoom */
+    /**
+     * Whether the capture expects the spyglass zoom as the action (hands hidden), the spyglass zoom riding along another use (FOV 0.1, hands drawn),
+     * the scope zoom (FOV narrowed, hands drawn) or no zoom
+     */
     private final ZoomAtCapture zoom;
 
     /** Ticks since {@link #open}, for the stopped variants */
@@ -1196,6 +1221,8 @@ final class ClientExtensionScenarios {
         if (input.removes()) {
           EquipmentSlot slot = input.helmet() ? EquipmentSlot.HEAD : EquipmentSlot.MAINHAND;
           ctx.runOnServer(() -> ctx.serverLevel().getServer().getPlayerList().getPlayers().getFirst().setItemSlot(slot, ItemStack.EMPTY));
+        } else if (input == ZoomInput.USE_REPLACED) {
+          ctx.runOnServer(() -> ctx.serverLevel().getServer().getPlayerList().getPlayers().getFirst().setItemSlot(EquipmentSlot.MAINHAND, pickaxe(false)));
         } else {
           KeyMapping key = key(ctx);
           if (key != null) {
@@ -1218,6 +1245,20 @@ final class ClientExtensionScenarios {
       // what the player does at the capture
       if (input == ZoomInput.USE && animation != null) {
         assertUsing(ctx, player.getMainHandItem().getItem(), animation);
+        // the third person pose follows the use animation (a tool blocking while it zooms holds the block pose)
+        if (animation == ItemUseAnimation.BLOCK && thirdPersonPose(player, player.getMainArm()) != ArmPose.BLOCK) {
+          problems.add("third person arm pose " + thirdPersonPose(player, player.getMainArm()) + ", expected BLOCK");
+        }
+      } else if (input == ZoomInput.USE_REPLACED) {
+        ItemStack held = player.getMainHandItem();
+        if (!held.is(TinkerTools.pickaxe.get()) || ToolStack.from(held).getModifierLevel(ModifierIds.zoom) != 0) {
+          problems.add("control, the client holds " + held + " instead of the pickaxe without zoom, the frame proves nothing");
+        }
+        // measured: the use goes on with the replacement (no active modifier, so no animation, about 1160 ticks left), so no stop hook cleared the zoom
+        if (!player.isUsingItem() || player.getUseItem() != held || player.getUseItem().getUseAnimation() != ItemUseAnimation.NONE) {
+          problems.add("expected the use to go on with the replacement (no animation), using " + player.getUseItem() + " (" + player.isUsingItem() + ", "
+                       + player.getUseItem().getUseAnimation() + "): the zoom state would then be cleared by a stop hook, not by the unequip");
+        }
       } else if (player.isUsingItem()) {
         problems.add("the player uses " + player.getUseItem() + ", expected nothing in use");
       }
@@ -1296,6 +1337,13 @@ final class ClientExtensionScenarios {
         }
       }
       super.cleanup(ctx);
+      // a zoom state still there (its item already gone, so neither the keybind nor the use stop above reached the zoom modifier, as when a removed
+      // or replaced variant fails) would leak into every later scenario: stop it through the zoom modifier's own stop hook, which needs no item
+      LocalPlayer player = ctx.player();
+      if (ZoomModule.isSpyglassZooming(player) || fov(player) != 1) {
+        ToolStack zoomTool = ToolStack.from(pickaxe(true));
+        ZoomModule.SPYGLASS.stopInteract(zoomTool, zoomTool.getModifier(ModifierIds.zoom), player, EquipmentSlot.HEAD);
+      }
     }
   }
 
