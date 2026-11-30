@@ -132,7 +132,8 @@ public abstract class AbstractToolItemModelProvider extends GenericDataProvider 
   /**
    * Emits the {@code items/<id>.json} item-model definition for a tool. The definition is built once every model is added (see {@link #run}):
    * the legacy {@code overrides} of {@code tool_models/<id>.json} become the dispatch tree ({@link #dispatch}); a tool without overrides gets
-   * its base model, or a {@code minecraft:condition} on {@code tconstruct:broken} when a broken model is given.
+   * its base model, or a {@code minecraft:condition} on {@code tconstruct:broken} when a broken model is given. A broken model given while no
+   * override uses {@code tconstruct:broken} wraps the dispatch tree in that condition.
    * 3.18.2: from 1.21.4 to 3.18.1 only the broken condition was emitted, so no use state model (pulling, blocking, cast...) ever showed.
    */
   protected void toolItem(Identifier id, JsonObject source, @Nullable JsonObject broken) {
@@ -146,18 +147,26 @@ public abstract class AbstractToolItemModelProvider extends GenericDataProvider 
   private JsonObject buildToolItem(Identifier id, PendingTool tool) throws IOException {
     JsonObject legacy = readToolJson(id);
     JsonObject model;
+    boolean dispatchesBroken = false;
     if (legacy.has("overrides") && !legacy.getAsJsonArray("overrides").isEmpty()) {
-      model = dispatch(id, tool.base, legacy.getAsJsonArray("overrides"));
+      JsonArray overrides = legacy.getAsJsonArray("overrides");
+      model = dispatch(id, tool.base, overrides);
+      for (JsonElement override : overrides) {
+        for (String property : GsonHelper.getAsJsonObject(override.getAsJsonObject(), "predicate").keySet()) {
+          dispatchesBroken |= Identifier.parse(property).toString().equals("tconstruct:broken");
+        }
+      }
     } else {
       model = convertToolDef(tool.base);
-      if (tool.broken != null) {
-        JsonObject condition = new JsonObject();
-        condition.addProperty("type", "minecraft:condition");
-        condition.addProperty("property", "tconstruct:broken");
-        condition.add("on_true", convertToolDef(tool.broken));
-        condition.add("on_false", model);
-        model = condition;
-      }
+    }
+    // a broken model without a broken override (e.g. an addon tool model with only use state overrides) still shows when broken, as up to 3.18.1
+    if (tool.broken != null && !dispatchesBroken) {
+      JsonObject condition = new JsonObject();
+      condition.addProperty("type", "minecraft:condition");
+      condition.addProperty("property", "tconstruct:broken");
+      condition.add("on_true", convertToolDef(tool.broken));
+      condition.add("on_false", model);
+      model = condition;
     }
     JsonObject def = new JsonObject();
     def.add("model", model);
