@@ -48,7 +48,8 @@ public enum ZoomModule implements ModifierModule, GeneralInteractionModifierHook
         living.playSound(SoundEvents.SPYGLASS_USE, 1.0F, 1.0F);
         if (living.level().isClientSide()) {
           // the hands hide only when zooming is the action (this modifier started the use), not when the zoom rides along another use
-          // (drawing a bow, charging a throw, blocking, eating)
+          // (drawing a bow, charging a throw, blocking, eating). Compared by modifier id, so it cannot tell modules of one modifier apart, see
+          // startSpyglassZoom
           startSpyglassZoom(modifier, living, modifier.getId().equals(activeModifier.getId()));
         }
       }
@@ -126,7 +127,14 @@ public enum ZoomModule implements ModifierModule, GeneralInteractionModifierHook
     }
   }
 
-  /** Starts spyglass style zooming: the 10x zoom, and if zooming is the action itself, the hands hidden while it lasts */
+  /**
+   * Starts spyglass style zooming: the 10x zoom, and if zooming is the action itself, the hands hidden while it lasts.
+   * <p>
+   * From a tool use, "the action itself" means the active modifier has the zoom modifier's id. That comparison does not distinguish two modules on
+   * the same modifier id: a modifier (a datapack's) carrying {@link #SPYGLASS} next to another interaction module (throwing, blocking, a bow-like
+   * draw) is its own active modifier whichever of its modules started the use, so its zoom always counts as the action and hides the hands, even
+   * when the other module's use is the one under way. The Tinkers {@code zoom} modifier has only this module, so it is not affected.
+   */
   private static void startSpyglassZoom(ModifierEntry modifier, LivingEntity living, boolean hideHands) {
     setZoom(modifier, living, 0.1f);
     if (hideHands) {
