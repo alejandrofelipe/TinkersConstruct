@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -28,7 +29,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>
  * For each tool with overrides, the legacy overrides and the generated tree are evaluated on every combination of representative property values
  * (below every threshold, or each threshold). Each legacy model must map to one generated leaf, and distinct legacy models to distinct leaves;
- * the {@code tconstruct:} transform models of the leaves (and their parents) must exist.
+ * each leaf must carry its legacy model's content ({@link #checkLeafContent}), and the {@code tconstruct:} transform models of the leaves (and
+ * their parents) must exist.
  */
 class ToolItemModelUseStatesTest {
   private static final Path GENERATED = Path.of("src/generated/resources/assets/tconstruct");
@@ -39,6 +41,8 @@ class ToolItemModelUseStatesTest {
   /** Value standing for "below every threshold" (conditional: false) */
   private static final float BELOW = Float.NEGATIVE_INFINITY;
   private static final String BASE = "<base>";
+  /** Last name tokens of display only variants, which change no texture */
+  private static final Set<String> DISPLAY_TOKENS = Set.of("blocking", "throwing");
 
   private record LegacyOverride(Map<String,Float> predicate, String model) {}
 
@@ -122,7 +126,9 @@ class ToolItemModelUseStatesTest {
           if (other != null) {
             problems.add(name + ": " + other + " and " + entry.getKey() + " resolve to the same item model (use state not dispatched)");
           }
-          checkTransformModel(name, JsonParser.parseString(leaf).getAsJsonObject(), problems);
+          JsonObject leafJson = JsonParser.parseString(leaf).getAsJsonObject();
+          checkTransformModel(name, leafJson, problems);
+          checkLeafContent(name, legacy, entry.getKey(), leafJson, problems);
         }
       }
     }
@@ -176,6 +182,48 @@ class ToolItemModelUseStatesTest {
         return "<" + type + ">";
       }
     }
+  }
+
+  /**
+   * The leaf must be the legacy model's own content, not just a leaf no other legacy model maps to (two swapped leaves, e.g. longbow
+   * {@code pulling_1} and {@code pulling_3}, keep the one to one mapping):
+   * <ul>
+   *   <li>the base model: the legacy textures, and the legacy parent as transform model;</li>
+   *   <li>a display variant (a display model file under {@code models/item/}, generated or hand-written: {@code blocking_2}, {@code throwing}):
+   *   that model is the leaf's transform model;</li>
+   *   <li>a model whose name ends in a variant token ({@code pulling_2}, {@code charging_3}, {@code cast}, {@code broken}, {@code firework}, and the
+   *   display variants {@code blocking_2}, {@code blocking_cast} of such a model): a texture of the leaf ends in {@code _<token>} or
+   *   {@code /<token>}. The display only tokens {@code blocking} and {@code throwing} change no texture.</li>
+   * </ul>
+   */
+  private static void checkLeafContent(String name, JsonObject legacy, String legacyModel, JsonObject leaf, List<String> problems) {
+    if (BASE.equals(legacyModel)) {
+      if (!Objects.equals(legacy.get("textures"), leaf.get("textures")) || !Objects.equals(legacy.get("parent"), leaf.get("transform_model"))) {
+        problems.add(name + ": the base model resolves to an item model with other textures or transform model than the legacy model: " + leaf);
+      }
+      return;
+    }
+    String transformModel = leaf.get("transform_model").getAsString();
+    if (isDisplayModel(legacyModel) && !legacyModel.equals(transformModel)) {
+      problems.add(name + ": " + legacyModel + " resolves to an item model with transform model " + transformModel);
+    }
+    String last = legacyModel.substring(legacyModel.lastIndexOf('/') + 1);
+    String token = last.substring(last.lastIndexOf('_') + 1);
+    if (!DISPLAY_TOKENS.contains(token)) {
+      List<String> textures = leaf.getAsJsonObject("textures").entrySet().stream().map(texture -> texture.getValue().getAsString()).toList();
+      if (textures.stream().noneMatch(texture -> texture.endsWith("_" + token) || texture.endsWith("/" + token))) {
+        problems.add(name + ": " + legacyModel + " resolves to an item model without a texture of its variant " + token + ": " + textures);
+      }
+    }
+  }
+
+  /** Whether the model is a display model file (generated display variant or hand-written display model) */
+  private static boolean isDisplayModel(String model) {
+    if (!model.startsWith("tconstruct:")) {
+      return false;
+    }
+    String path = model.substring("tconstruct:".length()) + ".json";
+    return Files.exists(GENERATED.resolve("models").resolve(path)) || Files.exists(MAIN.resolve("models").resolve(path));
   }
 
   /** The leaf's {@code tconstruct:} transform model and its {@code tconstruct:} parents must exist */
