@@ -1,0 +1,73 @@
+{
+  "parent": "tconstruct:item/base/shield_large",
+  "display": {
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        180,
+        5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "translation": [
+        -5,
+        -5,
+        -0.2
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        180,
+        5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "translation": [
+        -5,
+        -5,
+        -0.2
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        45,
+        135,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "translation": [
+        3.6,
+        -3,
+        -2
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        45,
+        135,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "translation": [
+        3.6,
+        -3,
+        -2
+      ]
+    }
+  }
+}
