@@ -2,30 +2,94 @@
   "model": {
     "type": "minecraft:condition",
     "on_false": {
-      "type": "tconstruct:tool",
-      "modifier_maps": [
-        "tconstruct:sword"
-      ],
-      "parts": [
+      "type": "minecraft:range_dispatch",
+      "entries": [
         {
-          "index": 1,
-          "name": "handle"
+          "model": {
+            "type": "tconstruct:tool",
+            "modifier_maps": [
+              "tconstruct:sword"
+            ],
+            "parts": [
+              {
+                "index": 1,
+                "name": "handle"
+              },
+              {
+                "index": 0,
+                "name": "head"
+              },
+              {
+                "index": 2,
+                "name": "guard"
+              }
+            ],
+            "textures": {
+              "guard": "tconstruct:item/tool/sword/guard",
+              "handle": "tconstruct:item/tool/sword/handle",
+              "head": "tconstruct:item/tool/sword/blade"
+            },
+            "transform_model": "tconstruct:item/tool/sword/throwing"
+          },
+          "threshold": 1.75
         },
         {
-          "index": 0,
-          "name": "head"
-        },
-        {
-          "index": 2,
-          "name": "guard"
+          "model": {
+            "type": "tconstruct:tool",
+            "modifier_maps": [
+              "tconstruct:sword"
+            ],
+            "parts": [
+              {
+                "index": 1,
+                "name": "handle"
+              },
+              {
+                "index": 0,
+                "name": "head"
+              },
+              {
+                "index": 2,
+                "name": "guard"
+              }
+            ],
+            "textures": {
+              "guard": "tconstruct:item/tool/sword/guard",
+              "handle": "tconstruct:item/tool/sword/handle",
+              "head": "tconstruct:item/tool/sword/blade"
+            },
+            "transform_model": "tconstruct:item/tool/sword/blocking"
+          },
+          "threshold": 2.0
         }
       ],
-      "textures": {
-        "guard": "tconstruct:item/tool/sword/guard",
-        "handle": "tconstruct:item/tool/sword/handle",
-        "head": "tconstruct:item/tool/sword/blade"
+      "fallback": {
+        "type": "tconstruct:tool",
+        "modifier_maps": [
+          "tconstruct:sword"
+        ],
+        "parts": [
+          {
+            "index": 1,
+            "name": "handle"
+          },
+          {
+            "index": 0,
+            "name": "head"
+          },
+          {
+            "index": 2,
+            "name": "guard"
+          }
+        ],
+        "textures": {
+          "guard": "tconstruct:item/tool/sword/guard",
+          "handle": "tconstruct:item/tool/sword/handle",
+          "head": "tconstruct:item/tool/sword/blade"
+        },
+        "transform_model": "neoforge:item/default-tool"
       },
-      "transform_model": "neoforge:item/default-tool"
+      "property": "tconstruct:charging"
     },
     "on_true": {
       "type": "tconstruct:tool",

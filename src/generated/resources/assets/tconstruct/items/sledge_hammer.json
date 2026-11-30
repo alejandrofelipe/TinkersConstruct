@@ -2,44 +2,93 @@
   "model": {
     "type": "minecraft:condition",
     "on_false": {
-      "type": "tconstruct:tool",
-      "large": true,
-      "large_offset": [
-        -2,
-        2
-      ],
-      "modifier_maps": [
-        "tconstruct:sledge_hammer"
-      ],
-      "parts": [
+      "type": "minecraft:range_dispatch",
+      "entries": [
         {
-          "index": 1,
-          "name": "handle"
-        },
-        {
-          "index": 0,
-          "name": "head"
-        },
-        {
-          "index": 2,
-          "name": "back"
-        },
-        {
-          "index": 3,
-          "name": "front"
+          "model": {
+            "type": "tconstruct:tool",
+            "large": true,
+            "large_offset": [
+              -2,
+              2
+            ],
+            "modifier_maps": [
+              "tconstruct:sledge_hammer"
+            ],
+            "parts": [
+              {
+                "index": 1,
+                "name": "handle"
+              },
+              {
+                "index": 0,
+                "name": "head"
+              },
+              {
+                "index": 2,
+                "name": "back"
+              },
+              {
+                "index": 3,
+                "name": "front"
+              }
+            ],
+            "textures": {
+              "back": "tconstruct:item/tool/sledge_hammer/back",
+              "front": "tconstruct:item/tool/sledge_hammer/front",
+              "handle": "tconstruct:item/tool/sledge_hammer/handle",
+              "head": "tconstruct:item/tool/sledge_hammer/head",
+              "large_back": "tconstruct:item/tool/sledge_hammer/large/back",
+              "large_front": "tconstruct:item/tool/sledge_hammer/large/front",
+              "large_handle": "tconstruct:item/tool/sledge_hammer/large/handle",
+              "large_head": "tconstruct:item/tool/sledge_hammer/large/head"
+            },
+            "transform_model": "tconstruct:item/tool/sledge_hammer/blocking"
+          },
+          "threshold": 2.0
         }
       ],
-      "textures": {
-        "back": "tconstruct:item/tool/sledge_hammer/back",
-        "front": "tconstruct:item/tool/sledge_hammer/front",
-        "handle": "tconstruct:item/tool/sledge_hammer/handle",
-        "head": "tconstruct:item/tool/sledge_hammer/head",
-        "large_back": "tconstruct:item/tool/sledge_hammer/large/back",
-        "large_front": "tconstruct:item/tool/sledge_hammer/large/front",
-        "large_handle": "tconstruct:item/tool/sledge_hammer/large/handle",
-        "large_head": "tconstruct:item/tool/sledge_hammer/large/head"
+      "fallback": {
+        "type": "tconstruct:tool",
+        "large": true,
+        "large_offset": [
+          -2,
+          2
+        ],
+        "modifier_maps": [
+          "tconstruct:sledge_hammer"
+        ],
+        "parts": [
+          {
+            "index": 1,
+            "name": "handle"
+          },
+          {
+            "index": 0,
+            "name": "head"
+          },
+          {
+            "index": 2,
+            "name": "back"
+          },
+          {
+            "index": 3,
+            "name": "front"
+          }
+        ],
+        "textures": {
+          "back": "tconstruct:item/tool/sledge_hammer/back",
+          "front": "tconstruct:item/tool/sledge_hammer/front",
+          "handle": "tconstruct:item/tool/sledge_hammer/handle",
+          "head": "tconstruct:item/tool/sledge_hammer/head",
+          "large_back": "tconstruct:item/tool/sledge_hammer/large/back",
+          "large_front": "tconstruct:item/tool/sledge_hammer/large/front",
+          "large_handle": "tconstruct:item/tool/sledge_hammer/large/handle",
+          "large_head": "tconstruct:item/tool/sledge_hammer/large/head"
+        },
+        "transform_model": "tconstruct:item/base/tall"
       },
-      "transform_model": "tconstruct:item/base/tall"
+      "property": "tconstruct:charging"
     },
     "on_true": {
       "type": "tconstruct:tool",

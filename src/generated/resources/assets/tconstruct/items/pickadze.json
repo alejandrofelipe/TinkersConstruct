@@ -2,30 +2,65 @@
   "model": {
     "type": "minecraft:condition",
     "on_false": {
-      "type": "tconstruct:tool",
-      "modifier_maps": [
-        "tconstruct:pickadze"
-      ],
-      "parts": [
+      "type": "minecraft:range_dispatch",
+      "entries": [
         {
-          "index": 1,
-          "name": "handle"
-        },
-        {
-          "index": 0,
-          "name": "pick"
-        },
-        {
-          "index": 2,
-          "name": "adze"
+          "model": {
+            "type": "tconstruct:tool",
+            "modifier_maps": [
+              "tconstruct:pickadze"
+            ],
+            "parts": [
+              {
+                "index": 1,
+                "name": "handle"
+              },
+              {
+                "index": 0,
+                "name": "pick"
+              },
+              {
+                "index": 2,
+                "name": "adze"
+              }
+            ],
+            "textures": {
+              "adze": "tconstruct:item/tool/pickadze/adze",
+              "handle": "tconstruct:item/tool/pickaxe/handle",
+              "pick": "tconstruct:item/tool/pickadze/pick"
+            },
+            "transform_model": "tconstruct:item/tool/pickadze/blocking"
+          },
+          "threshold": 2.0
         }
       ],
-      "textures": {
-        "adze": "tconstruct:item/tool/pickadze/adze",
-        "handle": "tconstruct:item/tool/pickaxe/handle",
-        "pick": "tconstruct:item/tool/pickadze/pick"
+      "fallback": {
+        "type": "tconstruct:tool",
+        "modifier_maps": [
+          "tconstruct:pickadze"
+        ],
+        "parts": [
+          {
+            "index": 1,
+            "name": "handle"
+          },
+          {
+            "index": 0,
+            "name": "pick"
+          },
+          {
+            "index": 2,
+            "name": "adze"
+          }
+        ],
+        "textures": {
+          "adze": "tconstruct:item/tool/pickadze/adze",
+          "handle": "tconstruct:item/tool/pickaxe/handle",
+          "pick": "tconstruct:item/tool/pickadze/pick"
+        },
+        "transform_model": "tconstruct:item/base/axe"
       },
-      "transform_model": "tconstruct:item/base/axe"
+      "property": "tconstruct:charging"
     },
     "on_true": {
       "type": "tconstruct:tool",

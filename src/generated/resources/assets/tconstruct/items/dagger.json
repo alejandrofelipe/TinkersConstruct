@@ -2,25 +2,79 @@
   "model": {
     "type": "minecraft:condition",
     "on_false": {
-      "type": "tconstruct:tool",
-      "modifier_maps": [
-        "tconstruct:dagger"
-      ],
-      "parts": [
+      "type": "minecraft:range_dispatch",
+      "entries": [
         {
-          "index": 0,
-          "name": "head"
+          "model": {
+            "type": "tconstruct:tool",
+            "modifier_maps": [
+              "tconstruct:dagger"
+            ],
+            "parts": [
+              {
+                "index": 0,
+                "name": "head"
+              },
+              {
+                "index": 1,
+                "name": "crossguard"
+              }
+            ],
+            "textures": {
+              "crossguard": "tconstruct:item/tool/dagger/crossguard",
+              "head": "tconstruct:item/tool/dagger/blade"
+            },
+            "transform_model": "tconstruct:item/tool/dagger/throwing"
+          },
+          "threshold": 1.75
         },
         {
-          "index": 1,
-          "name": "crossguard"
+          "model": {
+            "type": "tconstruct:tool",
+            "modifier_maps": [
+              "tconstruct:dagger"
+            ],
+            "parts": [
+              {
+                "index": 0,
+                "name": "head"
+              },
+              {
+                "index": 1,
+                "name": "crossguard"
+              }
+            ],
+            "textures": {
+              "crossguard": "tconstruct:item/tool/dagger/crossguard",
+              "head": "tconstruct:item/tool/dagger/blade"
+            },
+            "transform_model": "tconstruct:item/tool/dagger/blocking"
+          },
+          "threshold": 2.0
         }
       ],
-      "textures": {
-        "crossguard": "tconstruct:item/tool/dagger/crossguard",
-        "head": "tconstruct:item/tool/dagger/blade"
+      "fallback": {
+        "type": "tconstruct:tool",
+        "modifier_maps": [
+          "tconstruct:dagger"
+        ],
+        "parts": [
+          {
+            "index": 0,
+            "name": "head"
+          },
+          {
+            "index": 1,
+            "name": "crossguard"
+          }
+        ],
+        "textures": {
+          "crossguard": "tconstruct:item/tool/dagger/crossguard",
+          "head": "tconstruct:item/tool/dagger/blade"
+        },
+        "transform_model": "tconstruct:item/tool/dagger/display"
       },
-      "transform_model": "tconstruct:item/tool/dagger/display"
+      "property": "tconstruct:charging"
     },
     "on_true": {
       "type": "tconstruct:tool",

@@ -1,6 +1,7 @@
 package slimeknights.tconstruct.client.uitest;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -8,6 +9,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.model.HumanoidModel.ArmPose;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -28,6 +30,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.Items;
@@ -93,6 +96,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -171,6 +175,10 @@ final class ClientExtensionScenarios {
                                           () -> ItemStack.EMPTY, null));
     register.accept(new ThrowUsePoseScenario());
     register.accept(new ToolDataClientThreadScenario());
+    // tool item models dispatching on use states (3.18.2): the used stack resolves to its use state model, an idle copy to the idle one
+    for (UseState state : UseState.values()) {
+      register.accept(new UseStateModelScenario(state));
+    }
   }
 
 
@@ -1412,6 +1420,250 @@ final class ClientExtensionScenarios {
       if (!problems.isEmpty()) {
         throw new IllegalStateException(name + ": " + String.join("; ", problems));
       }
+    }
+  }
+
+  /** Use state of a {@link UseStateModelScenario}: the tool, how the scenario reaches the state, and where the state model differs from the idle one */
+  enum UseState {
+    /** Longbow drawn (use key held): the pulling models change the limb and bowstring textures, so the hotbar icon differs */
+    BOW_PULLING("use_model_bow_pulling", 620, ItemDisplayContext.GUI, CameraType.FIRST_PERSON, ItemUseAnimation.BOW),
+    /** Crossbow loaded with an arrow (nothing used): the loaded model is the fully pulled one, so the hotbar icon differs */
+    CROSSBOW_LOADED("use_model_crossbow_loaded", 630, ItemDisplayContext.GUI, CameraType.FIRST_PERSON, null),
+    /** Fishing rod cast (one use click): the cast model changes the string and hook textures, so the hotbar icon differs */
+    ROD_CAST("use_model_fishing_rod_cast", 640, ItemDisplayContext.GUI, CameraType.FIRST_PERSON, null),
+    /** Plate shield blocking (use key held): the blocking model only changes the first person display transform */
+    SHIELD_BLOCKING("use_model_shield_blocking", 650, ItemDisplayContext.FIRST_PERSON_RIGHT_HAND, CameraType.FIRST_PERSON, ItemUseAnimation.BLOCK),
+    /** Javelin charging a throw (use key held): the throwing model only changes the third person display transform */
+    JAVELIN_THROWING("use_model_javelin_throwing", 660, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, CameraType.THIRD_PERSON_BACK, ItemUseAnimation.TRIDENT);
+
+    final String id;
+    final int offset;
+    /** Display context in which the state model differs from the idle one */
+    final ItemDisplayContext context;
+    final CameraType camera;
+    /** Use animation while in the state, null when the state is not a use */
+    @Nullable
+    final ItemUseAnimation animation;
+
+    UseState(String id, int offset, ItemDisplayContext context, CameraType camera, @Nullable ItemUseAnimation animation) {
+      this.id = id;
+      this.offset = offset;
+      this.context = context;
+      this.camera = camera;
+      this.animation = animation;
+    }
+
+    /** Whether the state model differs in the hotbar icon (textures), else only in the hand (display transform) */
+    boolean guiVisible() {
+      return context == ItemDisplayContext.GUI;
+    }
+  }
+
+  /**
+   * Tool item models dispatch on use states (3.18.2; from 1.21.4 to 3.18.1 the generated item definitions only dispatched on {@code tconstruct:broken},
+   * so the pulling, loaded, cast, blocking and throwing models never showed). In front of a black wall the player holds the tool in hotbar slot 0 and
+   * puts it in the use state; slots 1 and 2 hold idle copies of it (not used, not the cast rod, not loaded).
+   * <ul>
+   *   <li>Model: the render state the game's item model resolver builds for the used stack, in the state's display context, must differ from the one
+   *   of the idle copy (model identity; for display transform states also the transformed model bounds). Control: the two idle copies resolve
+   *   alike.</li>
+   *   <li>Pixels, texture states (bow, crossbow, rod): the hotbar draws each stack with the player as its owner, so the icon of slot 0 must differ
+   *   from slot 1's. Control: slots 1 and 2 are equal and slot 1 shows an icon (differs from the empty slot 8).</li>
+   *   <li>Pixels, display states (shield first person, javelin third person from behind): the calibrated region of the frame where the state model
+   *   draws the item, with a control region where the item shows in both models.</li>
+   * </ul>
+   */
+  private static class UseStateModelScenario extends UsePoseScenario {
+    /** Channel difference above which two pixels differ */
+    private static final int PIXEL_DIFFERENCE = 40;
+    /** Least differing pixels between the used icon and the idle one; least icon pixels of the idle slot against the empty slot (the control) */
+    private static final int MIN_ICON_DIFFERENCE = 20, MIN_ICON_PIXELS = 60;
+    private final UseState state;
+
+    UseStateModelScenario(UseState state) {
+      super(state.id, SITE.offset(state.offset, 0, 0));
+      this.state = state;
+    }
+
+    @Override
+    protected ItemStack createStack() {
+      return switch (state) {
+        case BOW_PULLING -> modifiable(TinkerTools.longbow.get(), List.of(), MaterialIds.wood, MaterialIds.wood, MaterialIds.wood, MaterialIds.string);
+        case CROSSBOW_LOADED -> modifiable(TinkerTools.crossbow.get(), List.of(), MaterialIds.wood, MaterialIds.wood, MaterialIds.string);
+        case ROD_CAST -> modifiable(TinkerTools.fishingRod.get(), List.of(), MaterialIds.wood, MaterialIds.string, MaterialIds.iron);
+        case SHIELD_BLOCKING -> modifiable(TinkerTools.plateShield.get(), List.of(), MaterialIds.wood, MaterialIds.iron);
+        case JAVELIN_THROWING -> modifiable(TinkerTools.javelin.get(), List.of(), MaterialIds.iron, MaterialIds.wood, MaterialIds.wood, MaterialIds.wood);
+      };
+    }
+
+    @Override
+    protected void addItems(Inventory inventory) {
+      ItemStack tool = inventory.getItem(0);
+      inventory.setItem(1, tool.copy());
+      inventory.setItem(2, tool.copy());
+      if (state == UseState.CROSSBOW_LOADED) {
+        ToolStack loaded = ToolStack.copyFrom(tool);
+        CompoundTag ammo = new CompoundTag();
+        ammo.putString("id", "minecraft:arrow");
+        ammo.putInt("count", 1);
+        loaded.getPersistentData().put(ModifiableCrossbowItem.KEY_CROSSBOW_AMMO, ammo);
+        inventory.setItem(0, loaded.createStack());
+      } else if (state == UseState.BOW_PULLING) {
+        inventory.setItem(3, new ItemStack(Items.ARROW, 64));
+      }
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      super.prepare(ctx);
+      // the hotbar slot backgrounds are translucent: effect particles another scenario left around the player showed through slot 1 only
+      clearEffects(ctx);
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.setScreen(null);
+      ctx.parkMouse();
+      ctx.mc().particleEngine.clearParticles();
+      ctx.mc().options.setCameraType(state.camera);
+      if (state.animation != null) {
+        // held: the game starts using the tool and keeps using it while the key is down
+        ctx.mc().options.keyUse.setDown(true);
+      } else if (state == UseState.ROD_CAST) {
+        // one click: a held key would reel the bobber back in and cast again
+        KeyMapping.click(ctx.mc().options.keyUse.getKey());
+      }
+    }
+
+    @Override
+    public int settleTicks() {
+      // the longbow reaches its second pulling stage, the bobber flies out and settles
+      return 20;
+    }
+
+    /** Render state the game's item model resolver builds for the stack held by the player */
+    private TrackingItemStackRenderState resolve(UiTestContext ctx, LocalPlayer player, ItemStack stack) {
+      TrackingItemStackRenderState renderState = new TrackingItemStackRenderState();
+      ctx.mc().getItemModelResolver().updateForLiving(renderState, stack, state.context, player);
+      return renderState;
+    }
+
+    /** Region of the icon of a hotbar slot in image pixels (x0, y0, x1, y1), one GUI pixel inside the 16 x 16 icon */
+    private static int[] slotRegion(UiTestContext ctx, NativeImage image, int slot) {
+      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+      float scale = image.getWidth() / (float) guiWidth;
+      // Hud#extractItemHotbar: x = screen center - 90 + slot * 20 + 2, y = GUI height - 19
+      int x = guiWidth / 2 - 90 + slot * 20 + 2, y = guiHeight - 19;
+      return new int[] {Math.round((x + 1) * scale), Math.round((y + 1) * scale), Math.round((x + 15) * scale), Math.round((y + 15) * scale)};
+    }
+
+    /** Pixels differing between the icons of two hotbar slots */
+    private static int iconDifference(UiTestContext ctx, NativeImage image, int slotA, int slotB) {
+      int[] a = slotRegion(ctx, image, slotA), b = slotRegion(ctx, image, slotB);
+      int count = 0;
+      for (int dy = 0; dy < a[3] - a[1]; dy++) {
+        for (int dx = 0; dx < a[2] - a[0]; dx++) {
+          int colorA = image.getPixel(a[0] + dx, a[1] + dy), colorB = image.getPixel(b[0] + dx, b[1] + dy);
+          int difference = Math.max(Math.abs(ARGB.red(colorA) - ARGB.red(colorB)), Math.max(Math.abs(ARGB.green(colorA) - ARGB.green(colorB)), Math.abs(ARGB.blue(colorA) - ARGB.blue(colorB))));
+          if (difference > PIXEL_DIFFERENCE) {
+            count++;
+          }
+        }
+      }
+      return count;
+    }
+
+    /**
+     * Problem with a display state frame, else null: the control region must show the item (at least {@code minControl} pixels not of the wall),
+     * the state region must have at least ({@code atLeast}) or at most {@code limit} such pixels
+     */
+    @Nullable
+    private String displayProblem(NativeImage image, float[] region, String regionName, int limit, boolean atLeast, float[] control, String controlName, int minControl) {
+      int controlPixels = RenderPathScenarios.regionStats(image, control, name + ": control, " + controlName, NOT_WALL).matching();
+      if (controlPixels < minControl) {
+        return "control, the item does not show " + controlName + " (" + controlPixels + " pixels, at least " + minControl + ")";
+      }
+      int pixels = RenderPathScenarios.regionStats(image, region, name + ": " + regionName, NOT_WALL).matching();
+      if (atLeast ? pixels < limit : pixels > limit) {
+        return "the " + state.name().toLowerCase(Locale.ROOT) + " frame has the idle model's display: " + pixels + " pixels " + regionName + ", "
+               + (atLeast ? "at least " : "at most ") + limit + " expected";
+      }
+      return null;
+    }
+
+    /** Problem if the player is not in the use state, else null */
+    @Nullable
+    private String stateProblem(UiTestContext ctx, LocalPlayer player) {
+      return switch (state) {
+        case BOW_PULLING, SHIELD_BLOCKING, JAVELIN_THROWING -> {
+          assertUsing(ctx, player.getInventory().getItem(0).getItem(), Objects.requireNonNull(state.animation));
+          yield null;
+        }
+        case CROSSBOW_LOADED -> new TinkerItemProperties.Ammo().get(player.getMainHandItem(), ctx.mc().level, player, 0) == 1 ? null
+          : "the crossbow in the main hand is not loaded with an arrow on the client (tconstruct:ammo is not 1)";
+        case ROD_CAST -> player.fishing != null ? null : "the player is not fishing (no bobber on the client after the use click)";
+      };
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      LocalPlayer player = ctx.player();
+      List<String> problems = new ArrayList<>();
+      String stateProblem = stateProblem(ctx, player);
+      if (stateProblem != null) {
+        throw new IllegalStateException(name + ": " + stateProblem);
+      }
+      Inventory inventory = player.getInventory();
+      ItemStack used = inventory.getItem(0), idle = inventory.getItem(1), idleCopy = inventory.getItem(2);
+      // model: the used stack resolves to another model than the idle copy, the two idle copies alike
+      TrackingItemStackRenderState usedState = resolve(ctx, player, used), idleState = resolve(ctx, player, idle), copyState = resolve(ctx, player, idleCopy);
+      if (!idleState.getModelIdentity().equals(copyState.getModelIdentity())) {
+        problems.add("control, the two idle copies resolve to different item models in " + state.context);
+      } else if (usedState.getModelIdentity().equals(idleState.getModelIdentity())) {
+        problems.add("the " + state.name().toLowerCase(Locale.ROOT) + " stack resolves to the idle item model in " + state.context
+                     + ": the item definition does not dispatch on the use state");
+      }
+      if (!state.guiVisible() && usedState.getModelBoundingBox().equals(idleState.getModelBoundingBox())) {
+        problems.add("the " + state.name().toLowerCase(Locale.ROOT) + " model has the idle display transform in " + state.context + " (bounds "
+                     + usedState.getModelBoundingBox() + ")");
+      }
+      // pixels
+      try (NativeImage image = ctx.captureFrame()) {
+        if (state.guiVisible()) {
+          int used0 = iconDifference(ctx, image, 0, 1), idle12 = iconDifference(ctx, image, 1, 2), icon = iconDifference(ctx, image, 1, 8);
+          TConstruct.LOG.info("{}: hotbar icon differences: used vs idle {}, idle vs idle {}, idle vs empty {}", name, used0, idle12, icon);
+          if (icon < MIN_ICON_PIXELS || idle12 > 2) {
+            problems.add("control, hotbar slots 1 and 2 must show the same icon (" + idle12 + " pixels differ, at most 2) and slot 1 an icon (" + icon
+                         + " pixels against the empty slot 8, at least " + MIN_ICON_PIXELS + ")");
+          } else if (used0 < MIN_ICON_DIFFERENCE) {
+            problems.add("the hotbar icon of the " + state.name().toLowerCase(Locale.ROOT) + " stack is the idle icon (" + used0 + " pixels differ from slot 1, at least "
+                         + MIN_ICON_DIFFERENCE + " expected)");
+          }
+        } else {
+          logGrid(image, name, NOT_WALL);
+          String problem = state == UseState.SHIELD_BLOCKING
+            // measured (pixels not of the wall): the blocking model raises the plate shield to the middle of the view (about 18 000 there, about 100
+            // with the idle model); both draw it at the right of the lower half (about 77 000)
+            ? displayProblem(image, new float[] {3 / 8f, 1 / 4f, 7 / 8f, 1 / 2f}, "middle of the view (blocking display)", 6000, true,
+                             new float[] {3 / 4f, 1 / 2f, 1, 1}, "right of the lower half (shield drawn)", 30000)
+            // measured from behind: the idle model points the javelin's head up and right of the raised hand (about 700 pixels), the throwing model
+            // points it away from the camera (0); the handle above the hand shows in both (about 300 to 400)
+            : displayProblem(image, new float[] {0.55f, 0.37f, 0.59f, 0.45f}, "right of the raised hand (javelin head pointing up)", 150, false,
+                             new float[] {0.52f, 0.38f, 0.55f, 0.46f}, "above the raised hand (javelin drawn)", 150);
+          if (problem != null) {
+            problems.add(problem);
+          }
+        }
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(name + ": " + String.join("; ", problems));
+      }
+    }
+
+    @Override
+    public void cleanup(UiTestContext ctx) {
+      ctx.mc().options.setCameraType(CameraType.FIRST_PERSON);
+      super.cleanup(ctx);
     }
   }
 
