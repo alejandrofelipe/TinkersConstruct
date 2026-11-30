@@ -2,30 +2,493 @@
   "model": {
     "type": "minecraft:condition",
     "on_false": {
-      "type": "tconstruct:tool",
-      "modifier_maps": [
-        "tconstruct:crossbow"
-      ],
-      "parts": [
+      "type": "minecraft:range_dispatch",
+      "entries": [
         {
-          "index": 0,
-          "name": "limb"
+          "model": {
+            "type": "minecraft:range_dispatch",
+            "entries": [
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "modifier_maps": [
+                    "tconstruct:crossbow/3",
+                    "tconstruct:crossbow"
+                  ],
+                  "parts": [
+                    {
+                      "index": 0,
+                      "name": "limb"
+                    },
+                    {
+                      "index": 1,
+                      "name": "body"
+                    },
+                    {
+                      "index": 2,
+                      "name": "bowstring"
+                    }
+                  ],
+                  "textures": {
+                    "body": "tconstruct:item/tool/crossbow/body",
+                    "bowstring": "tconstruct:item/tool/crossbow/bowstring_3",
+                    "limb": "tconstruct:item/tool/crossbow/limb"
+                  },
+                  "transform_model": "tconstruct:item/base/crossbow"
+                },
+                "threshold": 1.0
+              },
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "modifier_maps": [
+                    "tconstruct:crossbow"
+                  ],
+                  "parts": [
+                    {
+                      "index": 0,
+                      "name": "limb"
+                    },
+                    {
+                      "index": 1,
+                      "name": "body"
+                    },
+                    {
+                      "index": 2,
+                      "name": "bowstring"
+                    },
+                    {
+                      "name": "ammo"
+                    }
+                  ],
+                  "textures": {
+                    "ammo": "tconstruct:item/tool/crossbow/firework",
+                    "body": "tconstruct:item/tool/crossbow/body",
+                    "bowstring": "tconstruct:item/tool/crossbow/bowstring_3",
+                    "limb": "tconstruct:item/tool/crossbow/limb"
+                  },
+                  "transform_model": "tconstruct:item/base/crossbow"
+                },
+                "threshold": 2.0
+              }
+            ],
+            "fallback": {
+              "type": "minecraft:range_dispatch",
+              "entries": [
+                {
+                  "model": {
+                    "type": "tconstruct:tool",
+                    "modifier_maps": [
+                      "tconstruct:crossbow/1",
+                      "tconstruct:crossbow"
+                    ],
+                    "parts": [
+                      {
+                        "index": 0,
+                        "name": "limb"
+                      },
+                      {
+                        "index": 1,
+                        "name": "body"
+                      },
+                      {
+                        "index": 2,
+                        "name": "bowstring"
+                      }
+                    ],
+                    "textures": {
+                      "body": "tconstruct:item/tool/crossbow/body",
+                      "bowstring": "tconstruct:item/tool/crossbow/bowstring_1",
+                      "limb": "tconstruct:item/tool/crossbow/limb"
+                    },
+                    "transform_model": "tconstruct:item/base/crossbow"
+                  },
+                  "threshold": 0.05
+                },
+                {
+                  "model": {
+                    "type": "tconstruct:tool",
+                    "modifier_maps": [
+                      "tconstruct:crossbow/2",
+                      "tconstruct:crossbow"
+                    ],
+                    "parts": [
+                      {
+                        "index": 0,
+                        "name": "limb"
+                      },
+                      {
+                        "index": 1,
+                        "name": "body"
+                      },
+                      {
+                        "index": 2,
+                        "name": "bowstring"
+                      }
+                    ],
+                    "textures": {
+                      "body": "tconstruct:item/tool/crossbow/body",
+                      "bowstring": "tconstruct:item/tool/crossbow/bowstring_2",
+                      "limb": "tconstruct:item/tool/crossbow/limb"
+                    },
+                    "transform_model": "tconstruct:item/base/crossbow"
+                  },
+                  "threshold": 0.58
+                },
+                {
+                  "model": {
+                    "type": "tconstruct:tool",
+                    "modifier_maps": [
+                      "tconstruct:crossbow/3",
+                      "tconstruct:crossbow"
+                    ],
+                    "parts": [
+                      {
+                        "index": 0,
+                        "name": "limb"
+                      },
+                      {
+                        "index": 1,
+                        "name": "body"
+                      },
+                      {
+                        "index": 2,
+                        "name": "bowstring"
+                      }
+                    ],
+                    "textures": {
+                      "body": "tconstruct:item/tool/crossbow/body",
+                      "bowstring": "tconstruct:item/tool/crossbow/bowstring_3",
+                      "limb": "tconstruct:item/tool/crossbow/limb"
+                    },
+                    "transform_model": "tconstruct:item/base/crossbow"
+                  },
+                  "threshold": 1.0
+                }
+              ],
+              "fallback": {
+                "type": "tconstruct:tool",
+                "modifier_maps": [
+                  "tconstruct:crossbow"
+                ],
+                "parts": [
+                  {
+                    "index": 0,
+                    "name": "limb"
+                  },
+                  {
+                    "index": 1,
+                    "name": "body"
+                  },
+                  {
+                    "index": 2,
+                    "name": "bowstring"
+                  }
+                ],
+                "textures": {
+                  "body": "tconstruct:item/tool/crossbow/body",
+                  "bowstring": "tconstruct:item/tool/crossbow/bowstring",
+                  "limb": "tconstruct:item/tool/crossbow/limb"
+                },
+                "transform_model": "tconstruct:item/base/crossbow"
+              },
+              "property": "tconstruct:charge"
+            },
+            "property": "tconstruct:ammo"
+          },
+          "threshold": 1.0
         },
         {
-          "index": 1,
-          "name": "body"
-        },
-        {
-          "index": 2,
-          "name": "bowstring"
+          "model": {
+            "type": "minecraft:range_dispatch",
+            "entries": [
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "modifier_maps": [
+                    "tconstruct:crossbow/3",
+                    "tconstruct:crossbow"
+                  ],
+                  "parts": [
+                    {
+                      "index": 0,
+                      "name": "limb"
+                    },
+                    {
+                      "index": 1,
+                      "name": "body"
+                    },
+                    {
+                      "index": 2,
+                      "name": "bowstring"
+                    }
+                  ],
+                  "textures": {
+                    "body": "tconstruct:item/tool/crossbow/body",
+                    "bowstring": "tconstruct:item/tool/crossbow/bowstring_3",
+                    "limb": "tconstruct:item/tool/crossbow/limb"
+                  },
+                  "transform_model": "tconstruct:item/tool/crossbow/blocking_3"
+                },
+                "threshold": 1.0
+              },
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "modifier_maps": [
+                    "tconstruct:crossbow"
+                  ],
+                  "parts": [
+                    {
+                      "index": 0,
+                      "name": "limb"
+                    },
+                    {
+                      "index": 1,
+                      "name": "body"
+                    },
+                    {
+                      "index": 2,
+                      "name": "bowstring"
+                    },
+                    {
+                      "name": "ammo"
+                    }
+                  ],
+                  "textures": {
+                    "ammo": "tconstruct:item/tool/crossbow/firework",
+                    "body": "tconstruct:item/tool/crossbow/body",
+                    "bowstring": "tconstruct:item/tool/crossbow/bowstring_3",
+                    "limb": "tconstruct:item/tool/crossbow/limb"
+                  },
+                  "transform_model": "tconstruct:item/tool/crossbow/firework_blocking"
+                },
+                "threshold": 2.0
+              }
+            ],
+            "fallback": {
+              "type": "minecraft:range_dispatch",
+              "entries": [
+                {
+                  "model": {
+                    "type": "tconstruct:tool",
+                    "modifier_maps": [
+                      "tconstruct:crossbow/1",
+                      "tconstruct:crossbow"
+                    ],
+                    "parts": [
+                      {
+                        "index": 0,
+                        "name": "limb"
+                      },
+                      {
+                        "index": 1,
+                        "name": "body"
+                      },
+                      {
+                        "index": 2,
+                        "name": "bowstring"
+                      }
+                    ],
+                    "textures": {
+                      "body": "tconstruct:item/tool/crossbow/body",
+                      "bowstring": "tconstruct:item/tool/crossbow/bowstring_1",
+                      "limb": "tconstruct:item/tool/crossbow/limb"
+                    },
+                    "transform_model": "tconstruct:item/tool/crossbow/blocking_1"
+                  },
+                  "threshold": 0.05
+                },
+                {
+                  "model": {
+                    "type": "tconstruct:tool",
+                    "modifier_maps": [
+                      "tconstruct:crossbow/2",
+                      "tconstruct:crossbow"
+                    ],
+                    "parts": [
+                      {
+                        "index": 0,
+                        "name": "limb"
+                      },
+                      {
+                        "index": 1,
+                        "name": "body"
+                      },
+                      {
+                        "index": 2,
+                        "name": "bowstring"
+                      }
+                    ],
+                    "textures": {
+                      "body": "tconstruct:item/tool/crossbow/body",
+                      "bowstring": "tconstruct:item/tool/crossbow/bowstring_2",
+                      "limb": "tconstruct:item/tool/crossbow/limb"
+                    },
+                    "transform_model": "tconstruct:item/tool/crossbow/blocking_2"
+                  },
+                  "threshold": 0.58
+                },
+                {
+                  "model": {
+                    "type": "tconstruct:tool",
+                    "modifier_maps": [
+                      "tconstruct:crossbow/3",
+                      "tconstruct:crossbow"
+                    ],
+                    "parts": [
+                      {
+                        "index": 0,
+                        "name": "limb"
+                      },
+                      {
+                        "index": 1,
+                        "name": "body"
+                      },
+                      {
+                        "index": 2,
+                        "name": "bowstring"
+                      }
+                    ],
+                    "textures": {
+                      "body": "tconstruct:item/tool/crossbow/body",
+                      "bowstring": "tconstruct:item/tool/crossbow/bowstring_3",
+                      "limb": "tconstruct:item/tool/crossbow/limb"
+                    },
+                    "transform_model": "tconstruct:item/tool/crossbow/blocking_3"
+                  },
+                  "threshold": 1.0
+                }
+              ],
+              "fallback": {
+                "type": "tconstruct:tool",
+                "modifier_maps": [
+                  "tconstruct:crossbow"
+                ],
+                "parts": [
+                  {
+                    "index": 0,
+                    "name": "limb"
+                  },
+                  {
+                    "index": 1,
+                    "name": "body"
+                  },
+                  {
+                    "index": 2,
+                    "name": "bowstring"
+                  }
+                ],
+                "textures": {
+                  "body": "tconstruct:item/tool/crossbow/body",
+                  "bowstring": "tconstruct:item/tool/crossbow/bowstring",
+                  "limb": "tconstruct:item/tool/crossbow/limb"
+                },
+                "transform_model": "tconstruct:item/tool/crossbow/blocking"
+              },
+              "property": "tconstruct:charge"
+            },
+            "property": "tconstruct:ammo"
+          },
+          "threshold": 2.0
         }
       ],
-      "textures": {
-        "body": "tconstruct:item/tool/crossbow/body",
-        "bowstring": "tconstruct:item/tool/crossbow/bowstring",
-        "limb": "tconstruct:item/tool/crossbow/limb"
+      "fallback": {
+        "type": "minecraft:range_dispatch",
+        "entries": [
+          {
+            "model": {
+              "type": "tconstruct:tool",
+              "modifier_maps": [
+                "tconstruct:crossbow/3",
+                "tconstruct:crossbow"
+              ],
+              "parts": [
+                {
+                  "index": 0,
+                  "name": "limb"
+                },
+                {
+                  "index": 1,
+                  "name": "body"
+                },
+                {
+                  "index": 2,
+                  "name": "bowstring"
+                }
+              ],
+              "textures": {
+                "body": "tconstruct:item/tool/crossbow/body",
+                "bowstring": "tconstruct:item/tool/crossbow/bowstring_3",
+                "limb": "tconstruct:item/tool/crossbow/limb"
+              },
+              "transform_model": "tconstruct:item/base/crossbow"
+            },
+            "threshold": 1.0
+          },
+          {
+            "model": {
+              "type": "tconstruct:tool",
+              "modifier_maps": [
+                "tconstruct:crossbow"
+              ],
+              "parts": [
+                {
+                  "index": 0,
+                  "name": "limb"
+                },
+                {
+                  "index": 1,
+                  "name": "body"
+                },
+                {
+                  "index": 2,
+                  "name": "bowstring"
+                },
+                {
+                  "name": "ammo"
+                }
+              ],
+              "textures": {
+                "ammo": "tconstruct:item/tool/crossbow/firework",
+                "body": "tconstruct:item/tool/crossbow/body",
+                "bowstring": "tconstruct:item/tool/crossbow/bowstring_3",
+                "limb": "tconstruct:item/tool/crossbow/limb"
+              },
+              "transform_model": "tconstruct:item/base/crossbow"
+            },
+            "threshold": 2.0
+          }
+        ],
+        "fallback": {
+          "type": "tconstruct:tool",
+          "modifier_maps": [
+            "tconstruct:crossbow"
+          ],
+          "parts": [
+            {
+              "index": 0,
+              "name": "limb"
+            },
+            {
+              "index": 1,
+              "name": "body"
+            },
+            {
+              "index": 2,
+              "name": "bowstring"
+            }
+          ],
+          "textures": {
+            "body": "tconstruct:item/tool/crossbow/body",
+            "bowstring": "tconstruct:item/tool/crossbow/bowstring",
+            "limb": "tconstruct:item/tool/crossbow/limb"
+          },
+          "transform_model": "tconstruct:item/base/crossbow"
+        },
+        "property": "tconstruct:ammo"
       },
-      "transform_model": "tconstruct:item/base/crossbow"
+      "property": "tconstruct:charging"
     },
     "on_true": {
       "type": "tconstruct:tool",

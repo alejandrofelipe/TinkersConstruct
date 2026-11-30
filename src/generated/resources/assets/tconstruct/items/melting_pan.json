@@ -2,25 +2,125 @@
   "model": {
     "type": "minecraft:condition",
     "on_false": {
-      "type": "tconstruct:tool",
-      "modifier_maps": [
-        "tconstruct:melting_pan"
-      ],
-      "parts": [
+      "type": "minecraft:range_dispatch",
+      "entries": [
         {
-          "index": 1,
-          "name": "handle"
-        },
-        {
-          "index": 0,
-          "name": "head"
+          "model": {
+            "type": "minecraft:range_dispatch",
+            "entries": [
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "modifier_maps": [
+                    "tconstruct:melting_pan/charged",
+                    "tconstruct:melting_pan"
+                  ],
+                  "parts": [
+                    {
+                      "index": 1,
+                      "name": "handle"
+                    },
+                    {
+                      "index": 0,
+                      "name": "head"
+                    },
+                    {
+                      "name": "overlay"
+                    }
+                  ],
+                  "textures": {
+                    "handle": "tconstruct:item/tool/melting_pan/handle",
+                    "head": "tconstruct:item/tool/melting_pan/head",
+                    "overlay": "tconstruct:item/tool/melting_pan/overlay_charged"
+                  },
+                  "transform_model": "tconstruct:item/tool/melting_pan/blocking_charged"
+                },
+                "threshold": 1.0
+              }
+            ],
+            "fallback": {
+              "type": "tconstruct:tool",
+              "modifier_maps": [
+                "tconstruct:melting_pan"
+              ],
+              "parts": [
+                {
+                  "index": 1,
+                  "name": "handle"
+                },
+                {
+                  "index": 0,
+                  "name": "head"
+                }
+              ],
+              "textures": {
+                "handle": "tconstruct:item/tool/melting_pan/handle",
+                "head": "tconstruct:item/tool/melting_pan/head"
+              },
+              "transform_model": "tconstruct:item/tool/melting_pan/blocking"
+            },
+            "property": "tconstruct:charge"
+          },
+          "threshold": 2.0
         }
       ],
-      "textures": {
-        "handle": "tconstruct:item/tool/melting_pan/handle",
-        "head": "tconstruct:item/tool/melting_pan/head"
+      "fallback": {
+        "type": "minecraft:range_dispatch",
+        "entries": [
+          {
+            "model": {
+              "type": "tconstruct:tool",
+              "modifier_maps": [
+                "tconstruct:melting_pan/charged",
+                "tconstruct:melting_pan"
+              ],
+              "parts": [
+                {
+                  "index": 1,
+                  "name": "handle"
+                },
+                {
+                  "index": 0,
+                  "name": "head"
+                },
+                {
+                  "name": "overlay"
+                }
+              ],
+              "textures": {
+                "handle": "tconstruct:item/tool/melting_pan/handle",
+                "head": "tconstruct:item/tool/melting_pan/head",
+                "overlay": "tconstruct:item/tool/melting_pan/overlay_charged"
+              },
+              "transform_model": "neoforge:item/default-tool"
+            },
+            "threshold": 1.0
+          }
+        ],
+        "fallback": {
+          "type": "tconstruct:tool",
+          "modifier_maps": [
+            "tconstruct:melting_pan"
+          ],
+          "parts": [
+            {
+              "index": 1,
+              "name": "handle"
+            },
+            {
+              "index": 0,
+              "name": "head"
+            }
+          ],
+          "textures": {
+            "handle": "tconstruct:item/tool/melting_pan/handle",
+            "head": "tconstruct:item/tool/melting_pan/head"
+          },
+          "transform_model": "neoforge:item/default-tool"
+        },
+        "property": "tconstruct:charge"
       },
-      "transform_model": "neoforge:item/default-tool"
+      "property": "tconstruct:charging"
     },
     "on_true": {
       "type": "tconstruct:tool",
