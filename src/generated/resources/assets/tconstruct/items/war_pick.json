@@ -2,30 +2,464 @@
   "model": {
     "type": "minecraft:condition",
     "on_false": {
-      "type": "tconstruct:tool",
-      "modifier_maps": [
-        "tconstruct:war_pick"
-      ],
-      "parts": [
+      "type": "minecraft:range_dispatch",
+      "entries": [
         {
-          "index": 1,
-          "name": "body"
+          "model": {
+            "type": "minecraft:range_dispatch",
+            "entries": [
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "modifier_maps": [
+                    "tconstruct:war_pick/3",
+                    "tconstruct:war_pick"
+                  ],
+                  "parts": [
+                    {
+                      "index": 1,
+                      "name": "body"
+                    },
+                    {
+                      "index": 2,
+                      "name": "bowstring"
+                    },
+                    {
+                      "index": 0,
+                      "name": "limb"
+                    }
+                  ],
+                  "textures": {
+                    "body": "tconstruct:item/tool/war_pick/body",
+                    "bowstring": "tconstruct:item/tool/war_pick/bowstring_3",
+                    "limb": "tconstruct:item/tool/war_pick/limb"
+                  },
+                  "transform_model": "tconstruct:item/tool/war_pick/display"
+                },
+                "threshold": 1.0
+              },
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "modifier_maps": [
+                    "tconstruct:war_pick"
+                  ],
+                  "parts": [
+                    {
+                      "index": 1,
+                      "name": "body"
+                    },
+                    {
+                      "index": 2,
+                      "name": "bowstring"
+                    },
+                    {
+                      "index": 0,
+                      "name": "limb"
+                    },
+                    {
+                      "name": "ammo"
+                    }
+                  ],
+                  "textures": {
+                    "ammo": "tconstruct:item/tool/war_pick/firework",
+                    "body": "tconstruct:item/tool/war_pick/body",
+                    "bowstring": "tconstruct:item/tool/war_pick/bowstring_3",
+                    "limb": "tconstruct:item/tool/war_pick/limb"
+                  },
+                  "transform_model": "tconstruct:item/tool/war_pick/display"
+                },
+                "threshold": 2.0
+              }
+            ],
+            "fallback": {
+              "type": "minecraft:range_dispatch",
+              "entries": [
+                {
+                  "model": {
+                    "type": "tconstruct:tool",
+                    "modifier_maps": [
+                      "tconstruct:war_pick/2",
+                      "tconstruct:war_pick"
+                    ],
+                    "parts": [
+                      {
+                        "index": 1,
+                        "name": "body"
+                      },
+                      {
+                        "index": 2,
+                        "name": "bowstring"
+                      },
+                      {
+                        "index": 0,
+                        "name": "limb"
+                      }
+                    ],
+                    "textures": {
+                      "body": "tconstruct:item/tool/war_pick/body",
+                      "bowstring": "tconstruct:item/tool/war_pick/bowstring_2",
+                      "limb": "tconstruct:item/tool/war_pick/limb"
+                    },
+                    "transform_model": "tconstruct:item/tool/war_pick/display"
+                  },
+                  "threshold": 0.58
+                },
+                {
+                  "model": {
+                    "type": "tconstruct:tool",
+                    "modifier_maps": [
+                      "tconstruct:war_pick/3",
+                      "tconstruct:war_pick"
+                    ],
+                    "parts": [
+                      {
+                        "index": 1,
+                        "name": "body"
+                      },
+                      {
+                        "index": 2,
+                        "name": "bowstring"
+                      },
+                      {
+                        "index": 0,
+                        "name": "limb"
+                      }
+                    ],
+                    "textures": {
+                      "body": "tconstruct:item/tool/war_pick/body",
+                      "bowstring": "tconstruct:item/tool/war_pick/bowstring_3",
+                      "limb": "tconstruct:item/tool/war_pick/limb"
+                    },
+                    "transform_model": "tconstruct:item/tool/war_pick/display"
+                  },
+                  "threshold": 1.0
+                }
+              ],
+              "fallback": {
+                "type": "tconstruct:tool",
+                "modifier_maps": [
+                  "tconstruct:war_pick/1",
+                  "tconstruct:war_pick"
+                ],
+                "parts": [
+                  {
+                    "index": 1,
+                    "name": "body"
+                  },
+                  {
+                    "index": 2,
+                    "name": "bowstring"
+                  },
+                  {
+                    "index": 0,
+                    "name": "limb"
+                  }
+                ],
+                "textures": {
+                  "body": "tconstruct:item/tool/war_pick/body",
+                  "bowstring": "tconstruct:item/tool/war_pick/bowstring_1",
+                  "limb": "tconstruct:item/tool/war_pick/limb"
+                },
+                "transform_model": "tconstruct:item/tool/war_pick/display"
+              },
+              "property": "tconstruct:charge"
+            },
+            "property": "tconstruct:ammo"
+          },
+          "threshold": 1.0
         },
         {
-          "index": 2,
-          "name": "bowstring"
-        },
-        {
-          "index": 0,
-          "name": "limb"
+          "model": {
+            "type": "minecraft:range_dispatch",
+            "entries": [
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "modifier_maps": [
+                    "tconstruct:war_pick/3",
+                    "tconstruct:war_pick"
+                  ],
+                  "parts": [
+                    {
+                      "index": 1,
+                      "name": "body"
+                    },
+                    {
+                      "index": 2,
+                      "name": "bowstring"
+                    },
+                    {
+                      "index": 0,
+                      "name": "limb"
+                    }
+                  ],
+                  "textures": {
+                    "body": "tconstruct:item/tool/war_pick/body",
+                    "bowstring": "tconstruct:item/tool/war_pick/bowstring_3",
+                    "limb": "tconstruct:item/tool/war_pick/limb"
+                  },
+                  "transform_model": "tconstruct:item/tool/war_pick/blocking_3"
+                },
+                "threshold": 1.0
+              },
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "modifier_maps": [
+                    "tconstruct:war_pick"
+                  ],
+                  "parts": [
+                    {
+                      "index": 1,
+                      "name": "body"
+                    },
+                    {
+                      "index": 2,
+                      "name": "bowstring"
+                    },
+                    {
+                      "index": 0,
+                      "name": "limb"
+                    },
+                    {
+                      "name": "ammo"
+                    }
+                  ],
+                  "textures": {
+                    "ammo": "tconstruct:item/tool/war_pick/firework",
+                    "body": "tconstruct:item/tool/war_pick/body",
+                    "bowstring": "tconstruct:item/tool/war_pick/bowstring_3",
+                    "limb": "tconstruct:item/tool/war_pick/limb"
+                  },
+                  "transform_model": "tconstruct:item/tool/war_pick/firework_blocking"
+                },
+                "threshold": 2.0
+              }
+            ],
+            "fallback": {
+              "type": "minecraft:range_dispatch",
+              "entries": [
+                {
+                  "model": {
+                    "type": "tconstruct:tool",
+                    "modifier_maps": [
+                      "tconstruct:war_pick/1",
+                      "tconstruct:war_pick"
+                    ],
+                    "parts": [
+                      {
+                        "index": 1,
+                        "name": "body"
+                      },
+                      {
+                        "index": 2,
+                        "name": "bowstring"
+                      },
+                      {
+                        "index": 0,
+                        "name": "limb"
+                      }
+                    ],
+                    "textures": {
+                      "body": "tconstruct:item/tool/war_pick/body",
+                      "bowstring": "tconstruct:item/tool/war_pick/bowstring_1",
+                      "limb": "tconstruct:item/tool/war_pick/limb"
+                    },
+                    "transform_model": "tconstruct:item/tool/war_pick/blocking_1"
+                  },
+                  "threshold": 0.05
+                },
+                {
+                  "model": {
+                    "type": "tconstruct:tool",
+                    "modifier_maps": [
+                      "tconstruct:war_pick/2",
+                      "tconstruct:war_pick"
+                    ],
+                    "parts": [
+                      {
+                        "index": 1,
+                        "name": "body"
+                      },
+                      {
+                        "index": 2,
+                        "name": "bowstring"
+                      },
+                      {
+                        "index": 0,
+                        "name": "limb"
+                      }
+                    ],
+                    "textures": {
+                      "body": "tconstruct:item/tool/war_pick/body",
+                      "bowstring": "tconstruct:item/tool/war_pick/bowstring_2",
+                      "limb": "tconstruct:item/tool/war_pick/limb"
+                    },
+                    "transform_model": "tconstruct:item/tool/war_pick/blocking_2"
+                  },
+                  "threshold": 0.58
+                },
+                {
+                  "model": {
+                    "type": "tconstruct:tool",
+                    "modifier_maps": [
+                      "tconstruct:war_pick/3",
+                      "tconstruct:war_pick"
+                    ],
+                    "parts": [
+                      {
+                        "index": 1,
+                        "name": "body"
+                      },
+                      {
+                        "index": 2,
+                        "name": "bowstring"
+                      },
+                      {
+                        "index": 0,
+                        "name": "limb"
+                      }
+                    ],
+                    "textures": {
+                      "body": "tconstruct:item/tool/war_pick/body",
+                      "bowstring": "tconstruct:item/tool/war_pick/bowstring_3",
+                      "limb": "tconstruct:item/tool/war_pick/limb"
+                    },
+                    "transform_model": "tconstruct:item/tool/war_pick/blocking_3"
+                  },
+                  "threshold": 1.0
+                }
+              ],
+              "fallback": {
+                "type": "tconstruct:tool",
+                "modifier_maps": [
+                  "tconstruct:war_pick"
+                ],
+                "parts": [
+                  {
+                    "index": 1,
+                    "name": "body"
+                  },
+                  {
+                    "index": 2,
+                    "name": "bowstring"
+                  },
+                  {
+                    "index": 0,
+                    "name": "limb"
+                  }
+                ],
+                "textures": {
+                  "body": "tconstruct:item/tool/war_pick/body",
+                  "bowstring": "tconstruct:item/tool/war_pick/bowstring",
+                  "limb": "tconstruct:item/tool/war_pick/limb"
+                },
+                "transform_model": "tconstruct:item/tool/war_pick/blocking"
+              },
+              "property": "tconstruct:charge"
+            },
+            "property": "tconstruct:ammo"
+          },
+          "threshold": 2.0
         }
       ],
-      "textures": {
-        "body": "tconstruct:item/tool/war_pick/body",
-        "bowstring": "tconstruct:item/tool/war_pick/bowstring",
-        "limb": "tconstruct:item/tool/war_pick/limb"
+      "fallback": {
+        "type": "minecraft:range_dispatch",
+        "entries": [
+          {
+            "model": {
+              "type": "tconstruct:tool",
+              "modifier_maps": [
+                "tconstruct:war_pick/3",
+                "tconstruct:war_pick"
+              ],
+              "parts": [
+                {
+                  "index": 1,
+                  "name": "body"
+                },
+                {
+                  "index": 2,
+                  "name": "bowstring"
+                },
+                {
+                  "index": 0,
+                  "name": "limb"
+                }
+              ],
+              "textures": {
+                "body": "tconstruct:item/tool/war_pick/body",
+                "bowstring": "tconstruct:item/tool/war_pick/bowstring_3",
+                "limb": "tconstruct:item/tool/war_pick/limb"
+              },
+              "transform_model": "tconstruct:item/tool/war_pick/display"
+            },
+            "threshold": 1.0
+          },
+          {
+            "model": {
+              "type": "tconstruct:tool",
+              "modifier_maps": [
+                "tconstruct:war_pick"
+              ],
+              "parts": [
+                {
+                  "index": 1,
+                  "name": "body"
+                },
+                {
+                  "index": 2,
+                  "name": "bowstring"
+                },
+                {
+                  "index": 0,
+                  "name": "limb"
+                },
+                {
+                  "name": "ammo"
+                }
+              ],
+              "textures": {
+                "ammo": "tconstruct:item/tool/war_pick/firework",
+                "body": "tconstruct:item/tool/war_pick/body",
+                "bowstring": "tconstruct:item/tool/war_pick/bowstring_3",
+                "limb": "tconstruct:item/tool/war_pick/limb"
+              },
+              "transform_model": "tconstruct:item/tool/war_pick/display"
+            },
+            "threshold": 2.0
+          }
+        ],
+        "fallback": {
+          "type": "tconstruct:tool",
+          "modifier_maps": [
+            "tconstruct:war_pick"
+          ],
+          "parts": [
+            {
+              "index": 1,
+              "name": "body"
+            },
+            {
+              "index": 2,
+              "name": "bowstring"
+            },
+            {
+              "index": 0,
+              "name": "limb"
+            }
+          ],
+          "textures": {
+            "body": "tconstruct:item/tool/war_pick/body",
+            "bowstring": "tconstruct:item/tool/war_pick/bowstring",
+            "limb": "tconstruct:item/tool/war_pick/limb"
+          },
+          "transform_model": "tconstruct:item/tool/war_pick/display"
+        },
+        "property": "tconstruct:ammo"
       },
-      "transform_model": "tconstruct:item/tool/war_pick/display"
+      "property": "tconstruct:charging"
     },
     "on_true": {
       "type": "tconstruct:tool",

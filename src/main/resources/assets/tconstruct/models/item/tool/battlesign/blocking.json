@@ -1,5 +1,5 @@
 {
-  "parent": "tconstruct:item/battlesign",
+  "parent": "tconstruct:item/base/battlesign",
   "display": {
     "thirdperson_righthand": {
       "rotation": [ 20, -25, 0 ],
