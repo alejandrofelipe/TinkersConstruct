@@ -43,7 +43,7 @@ public class HelmetChargingEffect extends MobEffect {
 
       // extractGuiIcon receives the icon position itself (the deprecated renderGuiIcon, which NeoForge's bridge calls, got it offset by -3)
       @Override
-      public boolean extractGuiIcon(MobEffectInstance instance, Gui gui, GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color) {
+      public boolean extractGuiIcon(MobEffectInstance instance, Gui gui, GuiGraphicsExtractor graphics, int x, int y, int iconWidth, int iconHeight, int color) {
         // start by drawing the original texture, skip alpha
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Gui.getMobEffectSprite(instance.getEffect()), x, y, 18, 18);
 
