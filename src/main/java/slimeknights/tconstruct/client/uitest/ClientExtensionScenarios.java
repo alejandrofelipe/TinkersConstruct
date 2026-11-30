@@ -21,6 +21,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -221,6 +222,11 @@ final class ClientExtensionScenarios {
   private static final IntPredicate BRIGHT = color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) >= 80;
   /** Pixels not of the black concrete wall (at most about 20 per channel), dark wood included */
   private static final IntPredicate NOT_WALL = color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) >= 36;
+  /** Iron grey pixels: every channel at least 50 and within 30 of each other (wood, skin and hair are more saturated, the wall darker) */
+  private static final IntPredicate IRON_GREY = color -> {
+    int max = Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))), min = Math.min(ARGB.red(color), Math.min(ARGB.green(color), ARGB.blue(color)));
+    return min >= 50 && max - min <= 30;
+  };
 
   /** Builds a black concrete wall two blocks north of the position, clears the air in front of it, and faces the player onto it */
   private static void buildWall(UiTestContext ctx, BlockPos pos) {
@@ -1528,6 +1534,14 @@ final class ClientExtensionScenarios {
       ctx.parkMouse();
       ctx.mc().particleEngine.clearParticles();
       ctx.mc().options.setCameraType(state.camera);
+      if (state == UseState.JAVELIN_THROWING) {
+        // a standing player never turns its body (LivingEntity#tickHeadTurn), it only clamps it to 50 degrees of the head (15 while blocking,
+        // Player#getMaxHeadRotationRelativeToBody), so the teleport kept whatever offset was left before: 50 degrees run alone, 8 after the shield
+        // scenario. The frame then depended on the order (the javelin's head showed up to 184 pixels right of the hand): face the body forward
+        LocalPlayer player = ctx.player();
+        TConstruct.LOG.info("{}: body yaw {} degrees off the head before aligning", name, Mth.wrapDegrees(player.yBodyRot - player.getYRot()));
+        player.yBodyRot = player.yBodyRotO = player.yHeadRot = player.yHeadRotO = player.getYRot();
+      }
       if (state.animation != null) {
         // held: the game starts using the tool and keeps using it while the key is down
         ctx.mc().options.keyUse.setDown(true);
@@ -1577,15 +1591,15 @@ final class ClientExtensionScenarios {
 
     /**
      * Problem with a display state frame, else null: the control region must show the item (at least {@code minControl} pixels not of the wall),
-     * the state region must have at least ({@code atLeast}) or at most {@code limit} such pixels
+     * the state region must have at least ({@code atLeast}) or at most {@code limit} pixels matching {@code test}
      */
     @Nullable
-    private String displayProblem(NativeImage image, float[] region, String regionName, int limit, boolean atLeast, float[] control, String controlName, int minControl) {
+    private String displayProblem(NativeImage image, float[] region, String regionName, IntPredicate test, int limit, boolean atLeast, float[] control, String controlName, int minControl) {
       int controlPixels = RenderPathScenarios.regionStats(image, control, name + ": control, " + controlName, NOT_WALL).matching();
       if (controlPixels < minControl) {
         return "control, the item does not show " + controlName + " (" + controlPixels + " pixels, at least " + minControl + ")";
       }
-      int pixels = RenderPathScenarios.regionStats(image, region, name + ": " + regionName, NOT_WALL).matching();
+      int pixels = RenderPathScenarios.regionStats(image, region, name + ": " + regionName, test).matching();
       if (atLeast ? pixels < limit : pixels > limit) {
         return "the " + state.name().toLowerCase(Locale.ROOT) + " frame has the idle model's display: " + pixels + " pixels " + regionName + ", "
                + (atLeast ? "at least " : "at most ") + limit + " expected";
@@ -1646,13 +1660,14 @@ final class ClientExtensionScenarios {
           String problem = state == UseState.SHIELD_BLOCKING
             // measured (pixels not of the wall): the blocking model raises the plate shield to the middle of the view (about 18 000 there, about 100
             // with the idle model); both draw it at the right of the lower half (about 77 000)
-            ? displayProblem(image, new float[] {3 / 8f, 1 / 4f, 7 / 8f, 1 / 2f}, "middle of the view (blocking display)", 6000, true,
+            ? displayProblem(image, new float[] {3 / 8f, 1 / 4f, 7 / 8f, 1 / 2f}, "middle of the view (blocking display)", NOT_WALL, 6000, true,
                              new float[] {3 / 4f, 1 / 2f, 1, 1}, "right of the lower half (shield drawn)", 30000)
-            // measured from behind: the idle model points the javelin's head up and right of the raised hand (about 700 pixels), the throwing model
-            // points it away from the camera (0, up to about 150 when the body has not finished turning after the teleport); the handle above the
-            // hand shows in both (about 300 to 400). Limit at the midpoint
-            : displayProblem(image, new float[] {0.55f, 0.37f, 0.59f, 0.45f}, "right of the raised hand (javelin head pointing up)", 350, false,
-                             new float[] {0.52f, 0.38f, 0.55f, 0.46f}, "above the raised hand (javelin drawn)", 150);
+            // measured from behind, body facing forward (see open), run alone and after the shield: the idle model points the javelin's iron head
+            // up above the raised hand (209 to 263 grey pixels), the throwing model points it away from the camera, only the wooden handle shows
+            // above the hand (0 grey pixels); the item shows above the hand in both (184 to 290 pixels not of the wall with the throwing model, 344
+            // to 566 with the idle one; the edge of the hair takes about 40). Limits at about half the lowest measure
+            : displayProblem(image, new float[] {0.51f, 0.34f, 0.57f, 0.465f}, "above the raised hand (iron javelin head pointing up)", IRON_GREY, 100, false,
+                             new float[] {0.52f, 0.38f, 0.55f, 0.46f}, "above the raised hand (javelin drawn)", 100);
           if (problem != null) {
             problems.add(problem);
           }
