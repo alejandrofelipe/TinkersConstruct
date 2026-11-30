@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The tool item definitions ({@code assets/tconstruct/items/<tool>.json}) dispatch on every use state the legacy {@code tool_models/<tool>.json}
  * overrides did (1.21.1 {@code ItemOverrides}: the last override whose predicates all hold wins, a predicate holds when the property value is at
- * least its threshold). From 1.21.4 to 3.18.1 the definitions only dispatched on {@code tconstruct:broken}, so the pulling, charging, blocking,
+ * least its threshold). From 1.21.4 to 3.17.1 the definitions only dispatched on {@code tconstruct:broken}, so the pulling, charging, blocking,
  * throwing, cast and ammo models never showed.
  * <p>
  * For each tool with overrides, the legacy overrides and the generated tree are evaluated on every combination of representative property values

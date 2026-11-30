@@ -175,7 +175,7 @@ final class ClientExtensionScenarios {
                                           () -> ItemStack.EMPTY, null));
     register.accept(new ThrowUsePoseScenario());
     register.accept(new ToolDataClientThreadScenario());
-    // tool item models dispatching on use states (3.18.2): the used stack resolves to its use state model, an idle copy to the idle one
+    // tool item models dispatching on use states (3.17.2): the used stack resolves to its use state model, an idle copy to the idle one
     for (UseState state : UseState.values()) {
       register.accept(new UseStateModelScenario(state));
     }
@@ -1460,7 +1460,7 @@ final class ClientExtensionScenarios {
   }
 
   /**
-   * Tool item models dispatch on use states (3.18.2; from 1.21.4 to 3.18.1 the generated item definitions only dispatched on {@code tconstruct:broken},
+   * Tool item models dispatch on use states (3.17.2; from 1.21.4 to 3.17.1 the generated item definitions only dispatched on {@code tconstruct:broken},
    * so the pulling, loaded, cast, blocking and throwing models never showed). In front of a black wall the player holds the tool in hotbar slot 0 and
    * puts it in the use state; slots 1 and 2 hold idle copies of it (not used, not the cast rod, not loaded).
    * <ul>
@@ -1552,7 +1552,7 @@ final class ClientExtensionScenarios {
     private static int[] slotRegion(UiTestContext ctx, NativeImage image, int slot) {
       int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
       float scale = image.getWidth() / (float) guiWidth;
-      // Hud#extractItemHotbar: x = screen center - 90 + slot * 20 + 2, y = GUI height - 19
+      // Gui#extractItemHotbar: x = screen center - 90 + slot * 20 + 2, y = GUI height - 19
       int x = guiWidth / 2 - 90 + slot * 20 + 2, y = guiHeight - 19;
       return new int[] {Math.round((x + 1) * scale), Math.round((y + 1) * scale), Math.round((x + 15) * scale), Math.round((y + 15) * scale)};
     }

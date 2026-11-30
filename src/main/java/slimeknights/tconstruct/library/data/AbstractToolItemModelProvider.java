@@ -46,7 +46,7 @@ import java.util.stream.Stream;
  * {@code tconstruct:tool} item model in {@code items/<id>.json}. The legacy source models are read from
  * {@code tool_models/<id>.json} (see {@link #readToolJson}) so the model manager does not try to load them, and the
  * derived legacy models (broken, pulling, charging, blocking...) are only kept in {@link #models} instead of being written.
- * 3.18.2: the legacy {@code overrides} are translated into the item definition's dispatch tree ({@link #dispatch}); display variants
+ * 3.17.2: the legacy {@code overrides} are translated into the item definition's dispatch tree ({@link #dispatch}); display variants
  * (blocking...) become generated display models under {@code models/item/} used as the tool's {@code transform_model}.
  */
 public abstract class AbstractToolItemModelProvider extends GenericDataProvider {
@@ -133,7 +133,7 @@ public abstract class AbstractToolItemModelProvider extends GenericDataProvider 
    * Emits the {@code items/<id>.json} item-model definition for a tool. The definition is built once every model is added (see {@link #run}):
    * the legacy {@code overrides} of {@code tool_models/<id>.json} become the dispatch tree ({@link #dispatch}); a tool without overrides gets
    * its base model, or a {@code minecraft:condition} on {@code tconstruct:broken} when a broken model is given.
-   * 3.18.2: from 1.21.4 to 3.18.1 only the broken condition was emitted, so no use state model (pulling, blocking, cast...) ever showed.
+   * 3.17.2: from 1.21.4 to 3.17.1 only the broken condition was emitted, so no use state model (pulling, blocking, cast...) ever showed.
    */
   protected void toolItem(Identifier id, JsonObject source, @Nullable JsonObject broken) {
     pendingTools.put(id, new PendingTool(source.deepCopy(), broken == null ? null : broken.deepCopy()));
