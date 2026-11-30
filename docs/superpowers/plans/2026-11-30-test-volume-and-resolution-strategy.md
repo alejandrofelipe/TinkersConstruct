@@ -377,7 +377,8 @@ menu left open), the zoom scenarios (order), the rod control (the scenario's own
 hotbar slot), the javelin (body yaw offset left by the previous scenario; failed when run alone). All are **state that leaks
 into a scenario** — Fowler's "lack of isolation" — and each was fixed inside one scenario. Between two scenarios the suite
 itself does only two things: it calls the finished scenario's own `cleanup` and centers the cursor (`UiTestSuite#endScenario`
-→ `cleanupScenario`, then `startScenario`; read on `26.2`). Everything else is left to each scenario's discipline.
+→ `cleanupScenario`, then `startScenario`; read on `26.2`). Everything else is left to each scenario's discipline. (Until phase 4: the
+suite now resets a verified baseline between scenarios, §12.)
 
 ### 8.2 On a red uitest run
 
@@ -672,7 +673,7 @@ and share `rr-cache`).
 | 1 | `repo/scripts/verify-tier/Get-VerificationTier.ps1 -Repo <path> -Range <A..B>` | classifies the changed paths (§5.2 table + area map kept in a data file), prints the classes, the tier and the exact commands; unknown path ⇒ T4; exit code = tier. Self-test on a throwaway repo, like `Test-VerifyGenerated.ps1` | small (≈ ½ session) | **recommended** — applied 2026-11-30 (Mantle `d71e60a8`) |
 | 2 | `repo/scripts/battery/Invoke-Battery.ps1 -Repo <path> -Tier <n> [-Tags …]` | pre-flight (locked screen, leftover Java), runs the tier's tasks in order, stops at the first failure, on a red uitest prints the failed ids and the failed-only command, writes `build/battery/<sha>.json` (tier, counts, durations) as the certification record. Replaces the ad-hoc `battery.ps1` / `run.ps1` / `release-battery.ps1` scripts rewritten in the scratchpad at least ten times | small (≈ ½ session) | **recommended** — applied 2026-11-30 (Mantle `d416000d`) |
 | 3 | `repo/scripts/backport/Invoke-Backport.ps1` | §7.4 (R5) | medium (≈ 1 session) | **recommended**, before the five-line 3.18.2 backport — applied 2026-11-30 (Mantle `2f047b29`) |
-| 4 | Mantle `UiTestSuite`: baseline reset per scenario + `mantle:baseline_reset` self-check + state dump on failure | §8.7 | medium; a Mantle change with its own guards and a T4 | **recommended**, with M9 Phase 0.5 or the next Mantle patch |
+| 4 | Mantle `UiTestSuite`: baseline reset per scenario + `mantle:baseline_reset` self-check + state dump on failure | §8.7 | medium; a Mantle change with its own guards and a T4 | **recommended** — applied 2026-11-30 (Mantle `9eca2f0a`, `f739a836`; phase 4 result in §12) |
 | 5 | Mantle `UiTestSuite`: retry once (`warn: flaky`), `UiTestTags.QUARANTINE`, `-PuitestShuffle` | §8.4, §8.7 | medium | optional (D4) |
 | 6 | `tinkers/docs/uitest-flakes.md` | the ledger of §8.4, seeded with the six known cases of §8.1 | trivial | **recommended** — applied 2026-11-30 |
 | 7 | One Gradle invocation for a T4 (`build runGameTestServer runClientUiTest`) to save two cold starts (≈ 1–2 min) | not verified that the three tasks behave in one invocation | trivial | optional |
@@ -709,6 +710,44 @@ selection, running the uitest in parallel, dropping any guard.
   be produced by an agent without locking the user's session (scripts/battery README).
 - The phase-1 gate review's findings F1–F10 were applied with phase 2 (CROSS first, DATAGEN allow-list, carry-forward
   wording, failed-only guard, uitest environment rule, T4 list, D7 text, flake ledger facts, this status, the tag template).
+
+**Phase 4 result (2026-11-30): gate passed** (tool 4 only; tool 5 not in scope, D4 = option 1).
+- **Built** (Mantle `UiTestBaseline`, `UiTestSuite`, `UiTestSelfChecks`; `repo/docs/COMMANDS.md` "Baseline reset between scenarios" and
+  "State dump on failure"): before every scenario and after the last, the player goes back to the spawn state of the run (position,
+  yaw/pitch with `yBodyRot`/`yBodyRotO`/`yHeadRot`/`yHeadRotO` and the hand sway aligned, game mode, hotbar slot), empty inventory resent
+  whole, no effects, no screen or menu (server too), no item in use, keys released, no fishing hook, fire/air/health/food/hurt reset, first
+  person camera on the player, HUD shown, no particles, ticks unfrozen, entities spawned during the run removed (and kept out when their
+  chunk reloads). Time and weather untouched (the suite does not set them; the dump logs them). The server half waits 2 ticks for the
+  previous cleanup's commands; the suite then waits for the client to see the reset and verifies it; leftovers fail the previous scenario.
+  Cost in the full run: 104 resets, 390 ticks (about 20 s, 3.75 ticks each), slowest 47 ticks.
+- **Self-check `mantle:baseline_reset`** (tags `suite`, `smoke`, `world`): dirties survival mode, a shield in use in hotbar slot 3, a rod
+  with its hook, Speed, fire, a pig, the player moved and turned, a server chest menu, third person, hidden HUD, the held use key, the
+  body and head off the view, particles and a client-only stack; no cleanup. Mutations, `-PuitestOnly=baseline_reset`: reset doing
+  nothing → red, 20 problems (and `mantle:suite_setup` red); body realignment skipped → red, `body yaw 150.5 … expected 100.5`; only the
+  changed slots sent → red, `slots [5: 1 minecraft:dirt]` (and `jei_tool_inventory_transfer` red).
+- **State dump:** `<id>.fail.txt` next to the PNG plus one log line; the Tinkers use state model scenarios' local "around the player"
+  suffix (`25ceb46b76`) removed as redundant (Tinkers `e3c2ea5929`, with the unit test `UiTestBaselineTest`, 3 cases).
+- **Found by the first T4 with the reset:** a ghost stack. `jei_tool_inventory_transfer`'s cleanup closes the tool menu (its grid goes
+  back through `Inventory#placeItemBackInInventory`, which sends the slot straight to the client past the menu's sent-slot cache) and
+  clears the server inventory, which then matches that cache and is never sent: the client kept 2 planks in hotbar slot 1 for the rest of
+  the run, invisible before the reset verified it. Fix in the suite: the reset resends the whole inventory (`sendAllDataToRemote`).
+- **Six flakes replayed:** see the ledger (`tinkers/docs/uitest-flakes.md`, "Phase 4 replay"): #1, #2, #3, #6 impossible after the reset;
+  #4 partly (use-driven zoom ends with `stopUsingItem`; the helmet zoom is Tinkers state, diagnosed by the dump's FOV modifier); #5 was
+  the scenario's own hook, diagnosed by the dump. Javelin "body yaw before aligning": -50.0° alone, after `use_model_shield_blocking`, in
+  the slice and in the full run (before: 50°, 8.4°, 2.5°). Replays green: javelin alone, shield + javelin, rod alone.
+- **Battery** (`Invoke-Battery -Repo repo -Tier 4`, record `repo/build/battery/622366fa03….json`, green): Mantle `build`, Tinkers `build`
+  **870 unit** (868 + 2 skipped; +3), Mantle `runData` + `runServerData` + golden diff clean (datagen untouched, run because T4 lists it;
+  Tinkers datagen not touched and not run), `runGameTestServer` **199/199**, full `runClientUiTest` **104/105 ok + the known
+  `warn: mantle:world_upgrade`** (103 scenarios + `mantle:suite_setup`; +1 scenario). Two full uitest runs: the first red (the ghost
+  stack, a suite-code fix followed), the second green. No Vulkan slice: no render code changed. PNG sample (javelin, tinker station,
+  baseline_reset) reviewed.
+- **Tool friction (first real use):** the T4 client-log check counted the 13 passing `item_atlas_grid` lines as missing textures (fixed,
+  Mantle `ca339e14`, self-test case red with the old pattern); `Get-VerificationTier` exits with the tier, so a T2 shows as a failed
+  command in shells that report non-zero exits (by design, documented); `Invoke-Battery` has no build-less uitest step, so filtered
+  iteration runs Gradle directly (as COMMANDS says for iterating).
+- **Open:** once, in a 4-scenario filtered run after `jei_crafting_station_slot`, the self-check's cast fishing hook was gone before the
+  control (no bobber on the client, cause not found); the hook is now placed next to the player instead of cast and the control reports the
+  server's hooks: green in the 2 runs after it and in the T4. The slowest reset (47 ticks) is not attributed (the suite logs only totals).
 
 **Success measures** (re-run the scan of §2 after the pilot and after M9): full uitest runs per released line ≤ 1.5 (was 4–4.5);
 full batteries after the release review = 0 unless a blocking runtime finding exists; blind full reruns = 0; rounds per patch
