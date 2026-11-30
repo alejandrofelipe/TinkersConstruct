@@ -1,8 +1,9 @@
 # Test volume and problem-resolution strategy — analysis and proposal
 
-**Date:** 2026-11-30 · **Scope:** Mantle (`repo/`) + TinkersConstruct (`tinkers/`), every release line · **Status:** analysis +
-proposal. Nothing here is applied: no code, no config, no agent definition and no doc other than this file was changed, and no
-Gradle run was made for it. Builds on [`2026-11-25-upgrade-architecture-analysis.md`](2026-11-25-upgrade-architecture-analysis.md)
+**Date:** 2026-11-30 · **Scope:** Mantle (`repo/`) + TinkersConstruct (`tinkers/`), every release line · **Status:** adopted
+2026-11-30 (D1–D8 = option 1, §14). Phase 1 (text edits §11.1–11.9, flake ledger) applied the same day: Mantle `c5176183`,
+Tinkers `e9a53a778f`, `rerere` enabled. Phase 2 (the §11.10 tools 1–3 with self-tests) applied the same day: Mantle
+`d71e60a8` / `2f047b29` / `d416000d`, gate result in §12. §1–§10 are the analysis as proposed. Builds on [`2026-11-25-upgrade-architecture-analysis.md`](2026-11-25-upgrade-architecture-analysis.md)
 (R1–R5): it keeps R1 (contract tests) and the per-phase and end-of-release reviews, and finally specifies R5 (scripted backports),
 which was adopted on 2026-11-25 and never built.
 
@@ -187,25 +188,30 @@ slice.
 
 ### 5.2 Change class → tier
 
-First matching row wins per file; a commit range takes the **highest** tier of its files and the union of the commands.
+CROSS is checked first (a file matching CROSS is CROSS), then the first matching row wins per file; a commit range takes the
+**highest** tier of its files and the union of the commands. There is no "comments" class: a comment-only `.java` edit is
+classified by its path. Phase 2 added `TOOLING` (T0: `scripts/**`, `hotswap.ps1`), `GEN-CACHE` (T0:
+`src/generated/resources/.cache/**`) and non-shipped repository files under DOC; the rules live in
+`repo/scripts/verify-tier/tier-rules.psd1` and in COMMANDS.md "Verification tiers".
 
 | Class | Paths | Tier | Proof / command |
 |---|---|---|---|
+| CROSS (checked first) | registration holders, `TConstruct.java`, `TinkerClient`, `**/mixin/**`, `**/network/**`, `*.mixins.json` (at the root of `src/main/resources`, not `META-INF`), `META-INF/**` (mods.toml, access transformer), the switches that keep test code inert (`GameTestHooks.isGametestEnabled()` in `TinkerGameTestRegistration#init`, `UiTestScenarios.isActive()` and its call sites in Mantle `ClientEvents`), `build.gradle`, dependency / Minecraft / NeoForge versions in `gradle.properties` | T4 | everything |
 | DOC | `docs/**`, `**/*.md`, `LICENSE*`, `.gitignore`, `.gitattributes`, workspace `CLAUDE.md` / `PROGRESS.md` | T0 | the path list itself |
 | VERSION | `gradle.properties` where only `mod_version` / `mantle_version` / `mantle_range` lines changed | T1 | `build`, then read `META-INF/neoforge.mods.toml` inside the jar: versions and ranges; `mantle_range` checked against the Mantle tag it names |
 | UNIT | `src/test/**` | T1 | `build` (+ mutation proof for a new guard) |
 | GAMETEST | `src/main/java/**/gametest/**`, `src/gametest/**`, generated `structure/gametest/**` | T2 | `build` + full gametest |
 | UITEST | Tinkers `src/main/java/**/client/uitest/**`, `src/uitest/**` | T2 | `build` + the changed scenarios **alone** and **inside their tag slice** (order matters), green twice; mutation proof for a new assert |
 | UITEST-FW | Mantle `src/main/java/slimeknights/mantle/client/uitest/**` | T2 now | `build` + `"-PuitestTags=suite,smoke"`; the next T4 covers the rest |
-| DATAGEN | provider classes (`*Provider.java`, `*Generator.java` under a `data` package; `**/datagen/**`) — a hand-kept allow-list, because `data` packages also hold runtime code (Mantle's `slimeknights.mantle.data` is entirely runtime) | T2 | `runData` + `runServerData` + `Test-GeneratedUnchanged.ps1`. **Output byte-identical ⇒ done (T1).** Otherwise the changed generated paths decide (next two rows) |
+| DATAGEN | provider classes (`*Provider.java`, `*Generator.java` under a `data` package) — a hand-kept allow-list, because `data` packages also hold runtime code. Excluded: `library/client/data/**` (`MaterialPartTextureGenerator`, `AbstractPartSpriteProvider`, `AbstractMaterialSpriteProvider` run in game through `ClientGeneratePartTexturesCommand`) and any provider referenced from non-data code (`VillagerTradeProvider`, read by `TradeGameTests`). Mantle's `slimeknights.mantle.data` is mostly runtime: only `GenericDataProvider`, `BuiltinRegistryTagProvider` and `datamap/*Provider` (plus `datagen/*Provider`) are datagen. A changed public `library/**` provider also needs a unit test of the changed branch (identical Tinkers output does not cover addons) | T2 | `runData` + `runServerData` + `Test-GeneratedUnchanged.ps1`. **Output byte-identical ⇒ done (T1).** Otherwise the changed generated paths decide (next two rows) |
 | GEN-CLIENT | `src/generated/resources/assets/**`, `src/main/resources/assets/**` | T2/T3 | `build` + uitest `render` slice + the scenarios of the feature |
 | GEN-SERVER | `src/generated/resources/data/**`, `src/main/resources/data/**` | T2/T3 | `build` + full gametest (+ `jei` slice when recipes changed) |
 | RUNTIME | any other `src/main/java/**` | T3 | area slice from the map below |
-| CROSS | registration holders, `TConstruct.java`, `TinkerClient`, mixins, network, `META-INF/**` (mods.toml, access transformer, mixin configs), `build.gradle`, dependency / Minecraft / NeoForge versions in `gradle.properties` | T4 | everything |
 | UNKNOWN | anything else | T4 | safe fallback, as in test impact analysis |
 
-Area map for RUNTIME (uitest tags as defined in `UiTestTags` / `TinkerUiTestScenarios`; **initial and unverified — check it
-against the scenario inventory when the tool is built**, and keep it in the tool, not in agents' heads):
+Area map for RUNTIME (uitest tags as defined in `UiTestTags` / `TinkerUiTestScenarios`; checked against the scenario inventory
+in phase 2 — every tag exists and has scenarios — and kept in the tool's `tier-rules.psd1`; a RUNTIME path no row matches gets
+`smoke` and a note):
 
 | Touched | uitest slice |
 |---|---|
@@ -538,11 +544,13 @@ Full uitest runs 35 → 12–13 (−63 %); agent rounds 52 → ≈ 38.
 
 ---
 
-## 11. Proposed edits and tooling (text only — not applied)
+## 11. Proposed edits and tooling (phase 1 applied 2026-11-30, phase 2 tools 1–3 applied 2026-11-30)
 
-> **Applied 2026-11-30 (phase 1):** §11.1–11.9 and item 6 of §11.10 (the flake ledger) were applied as written, with the
-> D7 review rule added where reviews are described (`nt-reviewer.md`, workspace `CLAUDE.md`). The other §11.10 items
-> are not built (phase 2 and later); the docs reference `Get-VerificationTier` / `Invoke-Battery` as planned only.
+> **Applied 2026-11-30 (phase 1):** §11.1–11.9 and item 6 of §11.10 (the flake ledger) were applied as written, plus the
+> "planned" markers and the D7 rule where reviews are described (`nt-reviewer.md`, workspace `CLAUDE.md`).
+> **Applied 2026-11-30 (phase 2):** items 1–3 of §11.10 (`repo/scripts/verify-tier`, `repo/scripts/battery`,
+> `repo/scripts/backport`, each with a README and a `Test-*.ps1` self-test); the "planned" markers were replaced by real
+> usage, together with the phase-1 gate review's findings F1–F10 (§12). Items 4, 5, 7, 8 are not built.
 
 ### 11.1 Workspace `CLAUDE.md` → Workflow — **recommended**
 
@@ -661,9 +669,9 @@ and share `rr-cache`).
 
 | # | Tool | What | Size | |
 |---|---|---|---|---|
-| 1 | `repo/scripts/verify-tier/Get-VerificationTier.ps1 -Repo <path> -Range <A..B>` | classifies the changed paths (§5.2 table + area map kept in a data file), prints the classes, the tier and the exact commands; unknown path ⇒ T4; exit code = tier. Self-test on a throwaway repo, like `Test-VerifyGenerated.ps1` | small (≈ ½ session) | **recommended** |
-| 2 | `repo/scripts/battery/Invoke-Battery.ps1 -Repo <path> -Tier <n> [-Tags …]` | pre-flight (locked screen, leftover Java), runs the tier's tasks in order, stops at the first failure, on a red uitest prints the failed ids and the failed-only command, writes `build/battery/<sha>.json` (tier, counts, durations) as the certification record. Replaces the ad-hoc `battery.ps1` / `run.ps1` / `release-battery.ps1` scripts rewritten in the scratchpad at least ten times | small (≈ ½ session) | **recommended** |
-| 3 | `repo/scripts/backport/Invoke-Backport.ps1` | §7.4 (R5) | medium (≈ 1 session) | **recommended**, before the five-line 3.18.2 backport |
+| 1 | `repo/scripts/verify-tier/Get-VerificationTier.ps1 -Repo <path> -Range <A..B>` | classifies the changed paths (§5.2 table + area map kept in a data file), prints the classes, the tier and the exact commands; unknown path ⇒ T4; exit code = tier. Self-test on a throwaway repo, like `Test-VerifyGenerated.ps1` | small (≈ ½ session) | **recommended** — applied 2026-11-30 (Mantle `d71e60a8`) |
+| 2 | `repo/scripts/battery/Invoke-Battery.ps1 -Repo <path> -Tier <n> [-Tags …]` | pre-flight (locked screen, leftover Java), runs the tier's tasks in order, stops at the first failure, on a red uitest prints the failed ids and the failed-only command, writes `build/battery/<sha>.json` (tier, counts, durations) as the certification record. Replaces the ad-hoc `battery.ps1` / `run.ps1` / `release-battery.ps1` scripts rewritten in the scratchpad at least ten times | small (≈ ½ session) | **recommended** — applied 2026-11-30 (Mantle `d416000d`) |
+| 3 | `repo/scripts/backport/Invoke-Backport.ps1` | §7.4 (R5) | medium (≈ 1 session) | **recommended**, before the five-line 3.18.2 backport — applied 2026-11-30 (Mantle `2f047b29`) |
 | 4 | Mantle `UiTestSuite`: baseline reset per scenario + `mantle:baseline_reset` self-check + state dump on failure | §8.7 | medium; a Mantle change with its own guards and a T4 | **recommended**, with M9 Phase 0.5 or the next Mantle patch |
 | 5 | Mantle `UiTestSuite`: retry once (`warn: flaky`), `UiTestTags.QUARANTINE`, `-PuitestShuffle` | §8.4, §8.7 | medium | optional (D4) |
 | 6 | `tinkers/docs/uitest-flakes.md` | the ledger of §8.4, seeded with the six known cases of §8.1 | trivial | **recommended** — applied 2026-11-30 |
@@ -685,6 +693,22 @@ selection, running the uitest in parallel, dropping any guard.
 | 3 | **Pilot: the deferred 3.18.2 backport to 1.21.11, 1.21.10, 1.21.8, 1.21.5, 1.21.3** (five lines, with the `TRIDENT` fix on 1.21.11) under the new flow | per line: one T4; measure with the transcript scan of §2 |
 | 4 | Suite hardening (tool 4, optionally 5) | Mantle T4; the six known flakes replayed: each must be either impossible after the reset or diagnosed by the state dump |
 | 5 | M9 opens with the verification budget in its plan | — |
+
+**Phase 2 result (2026-11-30): gate passed.**
+- Self-tests green: `Test-VerificationTier.ps1` 47/47, `Test-Battery.ps1` 36/36 (parsers on fixtures, dry-run plans, full runs
+  against a fake checkout pair), `Test-Backport.ps1` 16/16.
+- `Get-VerificationTier` replayed on the 3.18.2 history (each commit as `<sha>^..<sha>`), all as expected: `98b4de0535`
+  T2/T3 (assets, datagen, uitest), `125b5c4489` T1 (unit), `42f7e001a8` T2 (uitest), `646ba52fcc` T1 (version), `2aee9d877b`
+  T2 (datagen; T1 with `-DatagenIdentical`, which is what `runData` writing 0 files showed), `9e1638235a` T1 (unit),
+  `fc5d164c9e` T2 (uitest). The whole `v26.2-3.18.1..v26.2-3.18.2` range: T2/T3, no carry-forward (GEN-CLIENT, DATAGEN).
+- One real plumbing run: `Invoke-Battery -Repo repo -Tier 1` (Mantle `build` 114 s + Tinkers `build` 326 s) green, 867 unit
+  tests (2 skipped), jar version lines recorded, record `repo/build/battery/<sha>.json`, nothing left to sweep.
+- `Invoke-Backport -Lines 26.1.2 -DryRun` on the shipped 3.18.2 commits: four `present`, `98b4de0535` and `2aee9d877b`
+  `present (adapted)`, nothing new on the line.
+- Lock detection: verified only unlocked on this machine (input desktop `Default`, no `LogonUI.exe`); the locked case cannot
+  be produced by an agent without locking the user's session (scripts/battery README).
+- The phase-1 gate review's findings F1–F10 were applied with phase 2 (CROSS first, DATAGEN allow-list, carry-forward
+  wording, failed-only guard, uitest environment rule, T4 list, D7 text, flake ledger facts, this status, the tag template).
 
 **Success measures** (re-run the scan of §2 after the pilot and after M9): full uitest runs per released line ≤ 1.5 (was 4–4.5);
 full batteries after the release review = 0 unless a blocking runtime finding exists; blind full reruns = 0; rounds per patch

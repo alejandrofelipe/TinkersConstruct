@@ -176,10 +176,10 @@ releases piggyback onto the next checkpoint), gating each with the full test bat
 ## Global constraints (apply to every milestone)
 
 - **Composite order: Mantle ports first**, then Tinkers consumes it. Same as the 1.21.1 port.
-- **Gate per milestone:** `build` + unit + `runGameTestServer` + `runClientUiTest` all green, as one certification at the
-  release head; phase gates follow the verification tiers (`repo/docs/COMMANDS.md` "Verification tiers"; strategy:
-  [`2026-11-30-test-volume-and-resolution-strategy.md`](2026-11-30-test-volume-and-resolution-strategy.md))
-  (baseline 649 unit / 28 gametests / 13 uitest). Missing coverage → ADD a test as part of the change.
+- **Gate per milestone:** `build` + unit + `runGameTestServer` + `runClientUiTest` all green (baseline 649 unit / 28 gametests /
+  13 uitest), as one certification at the release head; phase gates follow the verification tiers (`repo/docs/COMMANDS.md`
+  "Verification tiers"; strategy: [`2026-11-30-test-volume-and-resolution-strategy.md`](2026-11-30-test-volume-and-resolution-strategy.md)).
+  Missing coverage → ADD a test as part of the change.
 - **Build via PowerShell** + per-version `JAVA_HOME`. **Java 21** through MC 1.21.11; **Java 25 from 26.x**.
 - Conventional commits, **no co-author trailer**. Tag each milestone (`v<mc>-<modver>`), annotated.
 - Per milestone: confirm **NeoForge + Parchment** builds exist for the version; check **compat mods**
