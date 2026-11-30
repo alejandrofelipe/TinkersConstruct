@@ -196,7 +196,7 @@ classified by its path. Phase 2 added `TOOLING` (T0: `scripts/**`, `hotswap.ps1`
 
 | Class | Paths | Tier | Proof / command |
 |---|---|---|---|
-| CROSS (checked first) | registration holders, `TConstruct.java`, `TinkerClient`, `**/mixin/**`, `**/network/**`, `*.mixins.json` (at the root of `src/main/resources`, not `META-INF`), `META-INF/**` (mods.toml, access transformer), the switches that keep test code inert (`GameTestHooks.isGametestEnabled()` in `TinkerGameTestRegistration#init`, `UiTestScenarios.isActive()` and its call sites in Mantle `ClientEvents`), `build.gradle`, dependency / Minecraft / NeoForge versions in `gradle.properties` | T4 | everything |
+| CROSS (checked first) | registration holders, `TConstruct.java`, `TinkerClient`, `**/mixin/**`, `**/network/**`, `*.mixins.json` (at the root of `src/main/resources`, not `META-INF`), `META-INF/**` (mods.toml, access transformer), the switches that keep test code inert (`GameTestHooks.isGametestEnabled()` in `TinkerGameTestRegistration#init`, `UiTestScenarios.isActive()` and its call sites in Mantle `ClientEvents`), a GAMETEST / UITEST-FW / UITEST file whose diff adds or removes an event hook, a `static {` initializer or a guard line (`@EventBusSubscriber`, `@SubscribeEvent`, `isActive(`, `isGametestEnabled(`, `mantle.uitest`; `TinkerUiTestScenarios` is loaded in every client and inert only through `isActive()`), `build.gradle`, dependency / Minecraft / NeoForge versions in `gradle.properties` | T4 | everything |
 | DOC | `docs/**`, `**/*.md`, `LICENSE*`, `.gitignore`, `.gitattributes`, workspace `CLAUDE.md` / `PROGRESS.md` | T0 | the path list itself |
 | VERSION | `gradle.properties` where only `mod_version` / `mantle_version` / `mantle_range` lines changed | T1 | `build`, then read `META-INF/neoforge.mods.toml` inside the jar: versions and ranges; `mantle_range` checked against the Mantle tag it names |
 | UNIT | `src/test/**` | T1 | `build` (+ mutation proof for a new guard) |
@@ -731,7 +731,8 @@ selection, running the uitest in parallel, dropping any guard.
   back through `Inventory#placeItemBackInInventory`, which sends the slot straight to the client past the menu's sent-slot cache) and
   clears the server inventory, which then matches that cache and is never sent: the client kept 2 planks in hotbar slot 1 for the rest of
   the run, invisible before the reset verified it. Fix in the suite: the reset resends the whole inventory (`sendAllDataToRemote`).
-- **Six flakes replayed:** see the ledger (`tinkers/docs/uitest-flakes.md`, "Phase 4 replay"): #1, #2, #3, #6 impossible after the reset;
+- **Six flakes replayed:** see the ledger (`tinkers/docs/uitest-flakes.md`, "Phase 4 replay"): #3, #6 impossible after the reset; #1, #2
+  practically eliminated (a 2-tick margin plus the reset's verification: a timing margin, not a guarantee);
   #4 partly (use-driven zoom ends with `stopUsingItem`; the helmet zoom is Tinkers state, diagnosed by the dump's FOV modifier); #5 was
   the scenario's own hook, diagnosed by the dump. Javelin "body yaw before aligning": -50.0° alone, after `use_model_shield_blocking`, in
   the slice and in the full run (before: 50°, 8.4°, 2.5°). Replays green: javelin alone, shield + javelin, rod alone.
@@ -748,6 +749,21 @@ selection, running the uitest in parallel, dropping any guard.
 - **Open:** once, in a 4-scenario filtered run after `jei_crafting_station_slot`, the self-check's cast fishing hook was gone before the
   control (no bobber on the client, cause not found); the hook is now placed next to the player instead of cast and the control reports the
   server's hooks: green in the 2 runs after it and in the T4. The slowest reset (47 ticks) is not attributed (the suite logs only totals).
+
+**Review of phases 2 + 4 (2026-11-30, one review of both):** 0 blocker, 2 important, 10 minor/nit. Fixed in one batch (T0, tooling and
+docs; proof = the self-tests: `Test-Battery.ps1` 37 → 50, `Test-VerificationTier.ps1` 47 → 54, each new guard red under its mutation):
+- **F1** (important): `Invoke-Battery` decided green/red on the Gradle exit codes only; the client-log checks were printed, not gated, and
+  read only after the full T4 uitest. Now they run after every uitest step (T2/T3 slices too) and any hit, the `FATAL` `Error executing
+  task` included, makes the step red (exit 1). Mantle `7becf578`.
+- **F2** (important): a commit removing the `isActive()` guard of `TinkerUiTestScenarios` (an `@EventBusSubscriber(Dist.CLIENT)` loaded in
+  every client) or adding an unguarded `@SubscribeEvent` there classified as UITEST (T2, carry-forward). A GAMETEST / UITEST-FW / UITEST
+  file whose diff adds or removes an event hook, a `static {` initializer or a guard line is now CROSS with a note (`addListener` left out:
+  in these folders it is a scenario's own tick poller). Mantle `31b95433`.
+- Minors fixed: an untracked file under `src/` makes the battery's tree dirty (2); the suite timeout key `suite` is a suite result, not a
+  scenario to rerun, also in the COMMANDS snippet (3); a `mantle:suite_setup` failed by the baseline reset is a framework failure, not the
+  environment (4); flakes #1/#2 are "practically eliminated" (a 2-tick margin plus the reset's verification), not "impossible" (6); a
+  missing blank line in COMMANDS (10). Mantle `7becf578`, `6e451a07`; this document and the flake ledger in the Tinkers docs commit.
+- Deferred: minors 1, 5, 7, 8, 9 (see "Deferred findings" below).
 
 **Success measures** (re-run the scan of §2 after the pilot and after M9): full uitest runs per released line ≤ 1.5 (was 4–4.5);
 full batteries after the release review = 0 unless a blocking runtime finding exists; blind full reruns = 0; rounds per patch
@@ -834,3 +850,28 @@ reviews found the same weakness of the unit test in two instalments, each with i
 3. Apply only the COMMANDS.md sections and leave the agent definitions as they are.
 Recommendation: **1** or **2**. Option 3 does not work: the agent definitions are where "full battery every round" is
 written.
+
+---
+
+## Deferred findings
+
+Input of the next patch plan (§6.2). Line numbers as of Mantle `6e451a07`.
+
+From the review of phases 2 + 4 (2026-11-30):
+1. **A Mantle range does not run the Tinkers datagen / golden diff.** `Get-VerificationTier` puts `runData`, `runServerData` and
+   `Test-GeneratedUnchanged.ps1` on `$Repo` only (`repo/scripts/verify-tier/Get-VerificationTier.ps1:236-238` for T4, `:247-249` for
+   DATAGEN), and so does `Invoke-Battery` (`repo/scripts/battery/Invoke-Battery.ps1:89-93`): a Mantle change that alters Tinkers'
+   generated output (a Mantle provider or loadable Tinkers' providers use) is never diffed on the Tinkers side.
+2. **The `Battery:` line of `Get-VerificationTier` is incomplete for T2/T3** (`Get-VerificationTier.ps1:276-281`): no `-Datagen` when a
+   range is RUNTIME + DATAGEN (T3 drops it), no `-Tags <slice>` for UITEST (only `-Only <changed scenario ids>`), and the class's "green
+   twice" is not implemented by `Invoke-Battery` (one run per step).
+3. **An entity in a loaded but unreachable chunk escapes the reset** (`repo/src/main/java/slimeknights/mantle/client/uitest/UiTestBaseline.java:167-177`):
+   an entity whose chunk is loaded but not accessible is not returned by `ServerLevel#getEntity(uuid)` there, so it goes to `LEFTOVERS`
+   without being discarded, and the verification (`settled`) checks only the removed ids (as reported by the review; check the
+   decompiled lookup before fixing).
+4. **The battery's sweep and pre-flight look at the whole checkout pair** (`repo/scripts/battery/Battery.psm1:133-140`,
+   `Invoke-Battery.ps1:127-131` and `:240-244`): the final sweep can stop another agent's Gradle run in the same pair, and the pre-flight
+   refuses when the battery itself is started through `bash -c "... <pair path> ..."` (the parent shell matches the filter).
+5. **The reset clears leaks without a trace:** a scenario that leaks state is no longer red, and nothing records what the reset had to
+   change. Suggestion: log per reset the fields it found off the baseline (one line, only when non-empty), so a leaking scenario stays
+   visible.
