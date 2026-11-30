@@ -1490,7 +1490,9 @@ final class ClientExtensionScenarios {
       return switch (state) {
         case BOW_PULLING -> modifiable(TinkerTools.longbow.get(), List.of(), MaterialIds.wood, MaterialIds.wood, MaterialIds.wood, MaterialIds.string);
         case CROSSBOW_LOADED -> modifiable(TinkerTools.crossbow.get(), List.of(), MaterialIds.wood, MaterialIds.wood, MaterialIds.string);
-        case ROD_CAST -> modifiable(TinkerTools.fishingRod.get(), List.of(), MaterialIds.wood, MaterialIds.string, MaterialIds.iron);
+        // copper hook, not iron: iron's magnetic trait gives the player its effect on each tool use (the cast), whose particles drifted in front of
+        // the camera and through the translucent hotbar slots (the idle copies' control failed by 9 pixels in some full runs)
+        case ROD_CAST -> modifiable(TinkerTools.fishingRod.get(), List.of(), MaterialIds.wood, MaterialIds.string, MaterialIds.copper);
         case SHIELD_BLOCKING -> modifiable(TinkerTools.plateShield.get(), List.of(), MaterialIds.wood, MaterialIds.iron);
         case JAVELIN_THROWING -> modifiable(TinkerTools.javelin.get(), List.of(), MaterialIds.iron, MaterialIds.wood, MaterialIds.wood, MaterialIds.wood);
       };
@@ -1647,8 +1649,9 @@ final class ClientExtensionScenarios {
             ? displayProblem(image, new float[] {3 / 8f, 1 / 4f, 7 / 8f, 1 / 2f}, "middle of the view (blocking display)", 6000, true,
                              new float[] {3 / 4f, 1 / 2f, 1, 1}, "right of the lower half (shield drawn)", 30000)
             // measured from behind: the idle model points the javelin's head up and right of the raised hand (about 700 pixels), the throwing model
-            // points it away from the camera (0); the handle above the hand shows in both (about 300 to 400)
-            : displayProblem(image, new float[] {0.55f, 0.37f, 0.59f, 0.45f}, "right of the raised hand (javelin head pointing up)", 150, false,
+            // points it away from the camera (0, up to about 150 when the body has not finished turning after the teleport); the handle above the
+            // hand shows in both (about 300 to 400). Limit at the midpoint
+            : displayProblem(image, new float[] {0.55f, 0.37f, 0.59f, 0.45f}, "right of the raised hand (javelin head pointing up)", 350, false,
                              new float[] {0.52f, 0.38f, 0.55f, 0.46f}, "above the raised hand (javelin drawn)", 150);
           if (problem != null) {
             problems.add(problem);
