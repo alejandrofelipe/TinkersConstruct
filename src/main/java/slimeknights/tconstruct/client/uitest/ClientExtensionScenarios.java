@@ -1111,7 +1111,7 @@ final class ClientExtensionScenarios {
   }
 
   /**
-   * First person, in front of a black wall: since 3.18.1 the zoom modifier hides both hands while it zooms spyglass style as the action itself (a
+   * First person, in front of a black wall: since 3.17.1 the zoom modifier hides both hands while it zooms spyglass style as the action itself (a
    * right click the zoom modifier handles, or the helmet keybind), as vanilla hides both hands while scoping with a spyglass ({@code Player#isScoping},
    * which a Tinkers tool or helmet is not). Upstream starts the zoom on the first use tick of any use of a tool with zoom; when it rides along another
    * use (blocking, drawing a bow, charging a throw, eating) the FOV narrows the same but the hands stay drawn (user decision). The rule is keyed on the
