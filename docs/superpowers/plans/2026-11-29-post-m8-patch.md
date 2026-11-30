@@ -121,7 +121,7 @@ Cost vs value: the stable 1.21.1 line gets items 2 and 4 (gameplay/HUD bugs play
 
 ## Result
 
-> **DONE (2026-11-29), no version bump, no tags.** Mantle `832ad43e`, `27cb6777`, `e8ffe5ce`; Tinkers `05c43ffb96` (plan), `c83e98eb7a`,
+> **DONE (2026-11-29); at this point no version bump and no tags (released afterwards, see the "Release" section at the end).** Mantle `832ad43e`, `27cb6777`, `e8ffe5ce`; Tinkers `05c43ffb96` (plan), `c83e98eb7a`,
 > `a901e74136`, `f4d437835b`, `4e5c047690`, `b7439e5a01`, `8a3199f24d`, `831f0b3b0b` (+ this result). Branch `26.2` pushed in both repos.
 >
 > | Item | Outcome | Guard | Red before the fix / mutation |
@@ -350,3 +350,23 @@ Cost vs value: the stable 1.21.1 line gets items 2 and 4 (gameplay/HUD bugs play
 >   `runClientUiTest` on OpenGL **98/98** ok (96 + `zoom_hides_hands_parrying`, `zoom_hands_after_replace`) + the known
 >   `warn: mantle:world_upgrade`. Client log: 0 `Missing FluidModel`, `Duplicate sprite`, `Error drawing entity`, `Can't create item stack`,
 >   FATAL, `Duplicate client extensions`. Release jars rebuilt: `Mantle-26.2-1.19.1.jar`, `TinkersConstruct-26.2-3.18.1.jar`.
+
+## Release (2026-11-29)
+
+Released on three lines; all tags annotated (template `repo/docs/RELEASE-TAGS.md`) and pushed with the user's OK; **not deployed**.
+
+| Line | Mantle | Tinkers | Tags @ commit | Battery |
+|---|---|---|---|---|
+| `26.2` | `1.19.1` | `3.18.1` | `v26.2-1.19.1` @ `7f1b2387` / `v26.2-3.18.1` @ `5ffa65c17c` | `build` + 863 unit (2 skipped) + 199/199 gametest + 98/98 uitest OpenGL (+ the known `mantle:world_upgrade` warn) |
+| `26.1.2` | `1.18.1` | `3.17.1` | `v26.1.2-1.18.1` @ `19fdd57d` / `v26.1.2-3.17.1` @ `3d8695309b` | 827 unit + 195/195 gametest + 89/89 uitest |
+| `1.21.1` | `1.12.2` | `3.11.6` | `v1.21.1-1.12.2` @ `ca8cf166` / `v1.21.1-3.11.6` @ `5bcf152405` | 678 unit + 36/36 gametest + 15/15 uitest (only the extra hearts fix + slime hitbox) |
+
+- **Jars (26.2):** `Mantle-26.2-1.19.1.jar` and `TinkersConstruct-26.2-3.18.1.jar` (`build/libs` of each repo); the other two lines' jars are
+  built the same way in their own checkouts.
+- **Mantle range decision per line (`mantle_range` in `neoforge.mods.toml`):**
+  - `26.2`: Tinkers `3.18.1` **requires Mantle 1.19** (range unchanged: the patch needs no new Mantle API) and **recommends 1.19.1** (the
+    extra hearts fix lives in Mantle; with 1.19 the hearts bug stays but nothing crashes).
+  - `26.1.2`: Tinkers `3.17.1` **requires Mantle 1.18.1** (range raised): its uitests and the production code use `UiTestTags`, which only
+    Mantle 1.18.1 has; with 1.18 it crashes at load. Found by the release-end review.
+  - `1.21.1`: Tinkers `3.11.6` **requires Mantle 1.12.2** (the hearts fix is the Mantle half of the same patch).
+- **Next:** Tinkers `3.18.2` (tool item model use states dispatch, per-line backports), then M9 = MC 26.3.

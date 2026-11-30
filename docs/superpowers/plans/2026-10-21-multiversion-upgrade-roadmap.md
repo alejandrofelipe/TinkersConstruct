@@ -143,8 +143,8 @@ releases piggyback onto the next checkpoint), gating each with the full test bat
   Mantle `1.19` / Tinkers `3.18.0`; D-R3 (1) no new seam; D-VK (1) OpenGL gate + Vulkan smoke; D-TAGS (1) one Mantle appender;
   D-BOUNCE (1) parity port, re-based in Phase 4 with ratio asserts; D-TOOL (1) `field` + `moved` rules; D-GUARD (1) guards committed
   on `26.1.2`).
-- **M8 status (2026-11-29): released as Mantle `1.19` / Tinkers `3.18.0` (branch `26.2`, pushed; release jars built); the tags
-  `v26.2-1.19` / `v26.2-3.18.0` and the GitHub default branch wait for the user's OK.** Compile errors: **Mantle 114 → 62 by the class + field map → 46 by the applier → 0;
+- **M8 status (2026-11-29): released as Mantle `1.19` / Tinkers `3.18.0` (branch `26.2`, pushed; release jars built; tags
+  `v26.2-1.19` / `v26.2-3.18.0` pushed, GitHub default branch `26.2`).** Compile errors: **Mantle 114 → 62 by the class + field map → 46 by the applier → 0;
   Tinkers 985 → 330 → 316 → 309 (AT) → 0** (the 750–950 estimate held at the top). R4 grew two rule kinds (`field`, `moved`) because the
   biggest mechanical groups were *moves*. Datagen: every change explained (663 Tinkers changes: vanilla codecs omitting defaults, the
   10 entity-predicate files, sign models, structure `DataVersion`), **tags byte-identical**. Battery on the final code: `build` both
@@ -157,6 +157,14 @@ releases piggyback onto the next checkpoint), gating each with the full test bat
   absolutes re-based plus ratio asserts, a uitest window that takes no focus. Known issues (guide): the NeoForge 26.2.0.95 early-window
   dialog on Vulkan, 4 pre-existing gameplay bugs pinned by guards (post-M8 patch); the dev asset cache gaps were refilled in Phase 7. Gotchas:
   [`repo/docs/migration/26.1.2-to-26.2.md`](../../../../repo/docs/migration/26.1.2-to-26.2.md).
+- **Post-M8 patch status (2026-11-29): released on three lines, tags annotated and pushed, not deployed.** 26.2: Mantle `1.19.1`
+  (`v26.2-1.19.1` @ `7f1b2387`) / Tinkers `3.18.1` (`v26.2-3.18.1` @ `5ffa65c17c`; requires Mantle 1.19, 1.19.1 recommended); battery build
+  + 863 unit (2 skipped) + 199/199 gametest + 98/98 uitest OpenGL (+ the known `mantle:world_upgrade` warn). 26.1.2: Mantle `1.18.1`
+  (`v26.1.2-1.18.1` @ `19fdd57d`) / Tinkers `3.17.1` (`v26.1.2-3.17.1` @ `3d8695309b`, **requires Mantle 1.18.1**); 827 unit + 195/195 gametest +
+  89/89 uitest. 1.21.1: Mantle `1.12.2` (`v1.21.1-1.12.2` @ `ca8cf166`) / Tinkers `3.11.6` (`v1.21.1-3.11.6` @ `5bcf152405`, requires Mantle
+  1.12.2; only the extra hearts fix + slime hitbox); 678 unit + 36/36 gametest + 15/15 uitest. Plan:
+  [`2026-11-29-post-m8-patch.md`](2026-11-29-post-m8-patch.md). **Next: Tinkers `3.18.2`** (tool item model use states dispatch, per-line
+  backports), **then M9 = MC 26.3.**
 
 ## Global constraints (apply to every milestone)
 
@@ -428,6 +436,13 @@ incremental measures folded into the recipe above:
   - **Find pre-existing bugs with the guards you write** — the 0.5c guards pinned four gameplay bugs that predate M8 (piggyback pack,
     slime width, antigravity ceiling rebound, extra hearts in creative). They were not fixed in the port (parity only) and go to a
     post-M8 patch, each guard flipping deliberately.
+  - **Release-end `fable` reviews catch real issues** (post-M8 patch): the crossbow arm pose fallback (the item extension returned a
+    non-null pose that overrode vanilla's), a sentinel that masked the production registration (the guard stayed green with the code
+    deleted), and the Mantle minimum-version crash on 26.1.2 (Tinkers `3.17.1` uses `UiTestTags`, so it requires Mantle `1.18.1`).
+  - **Measure assumptions before fixing.** The zoom parity premise ("upstream hides the tool") was wrong: a sword or cleaver handle showed
+    on 26.2; measuring the pixels first led to the user decision to hide both hands.
+  - **NeoGradle `ng_execute` `libraries.txt` cache can point at a deleted worktree**: a stale shared cache entry breaks runs after a
+    worktree is removed. Check it (and clear the stale entry) when a run in a fresh worktree fails to find libraries.
 
 ## Progress
 
@@ -441,3 +456,4 @@ incremental measures folded into the recipe above:
 - [x] **M6** — 1.21.11 / NF 21.11.48 (1.21.10 moved into M5) 🟠 — **FECHADO 🏁 2026-11-26**: Fases 0–7 ✅ (2026-11-25 → 2026-11-26), release Mantle `1.17` / Tinkers `3.16.0`, tags `v1.21.11-1.17` / `v1.21.11-3.16.0` pushadas; battery: build + 796 unit (2 skipped) + 159 gametest (158 + vanilla `always_pass`) + 48/48 uitest (47 scenarios + `mantle:suite_setup`); 0 JEI `[removal]` warnings. Plano [`2026-11-25-m6-1.21.11-port.md`](2026-11-25-m6-1.21.11-port.md); gotchas [`repo/docs/migration/1.21.10-to-1.21.11.md`](../../../../repo/docs/migration/1.21.10-to-1.21.11.md)
 - [x] **M7** — 26.1.2 / NF 26.1.2.130 (26.1 + 26.1.1 folded in; Java 25, unobfuscated → no Parchment) 🔴 — **FECHADO 🏁 2026-11-27**: Fases 0–7 ✅ (2026-11-26 → 2026-11-27, incl. 0.5 tooling/guards e 0.6 JSpecify), release Mantle `1.18` / Tinkers `3.17.0`, tags `v26.1.2-1.18` / `v26.1.2-3.17.0` pushadas (template `repo/docs/RELEASE-TAGS.md`), branch padrão `26.1.2`; battery: build + 814 unit (2 skipped) + 172 gametest + 57/57 uitest (56 scenarios + `mantle:suite_setup`; visual verified vs 1.21.11 reference); 0 JEI `[removal]` warnings; não deployado. Plano [`2026-11-26-m7-26.1.2-port.md`](2026-11-26-m7-26.1.2-port.md); gotchas [`repo/docs/migration/1.21.11-to-26.1.2.md`](../../../../repo/docs/migration/1.21.11-to-26.1.2.md)
 - [x] **M8** — 26.2 / NF 26.2.0.95 (Java 25) 🏁 — **RELEASED 2026-11-29: Fases 0–7 ✅, Mantle `1.19` / Tinkers `3.18.0` na branch `26.2` (pushada); tags `v26.2-1.19` / `v26.2-3.18.0` pushadas e branch padrão do GitHub `26.2`**; battery: build + 852 unit (2 skipped) + 199 gametest + 75/75 uitest OpenGL (+ `warn: mantle:world_upgrade`) + 49/49 Vulkan smoke (visual verified vs 26.1.2 reference). Plano [`2026-11-27-m8-26.2-port.md`](2026-11-27-m8-26.2-port.md); gotchas [`repo/docs/migration/26.1.2-to-26.2.md`](../../../../repo/docs/migration/26.1.2-to-26.2.md). Depois: patch com os 4 bugs pré-existentes, então **M9 = 26.3** (NeoForge-stable desde 2026-10-11; sem JSON Things)
+- [x] **Post-M8 patch** 🏁 — **RELEASED 2026-11-29** (tags anotadas pushadas, não deployado): 26.2 Mantle `1.19.1` / Tinkers `3.18.1` (`v26.2-1.19.1`, `v26.2-3.18.1`; 863 unit + 199 gametest + 98/98 uitest), 26.1.2 Mantle `1.18.1` / Tinkers `3.17.1` (`v26.1.2-1.18.1`, `v26.1.2-3.17.1`; 827 unit + 195 gametest + 89/89 uitest), 1.21.1 Mantle `1.12.2` / Tinkers `3.11.6` (`v1.21.1-1.12.2`, `v1.21.1-3.11.6`; 678 unit + 36 gametest + 15/15 uitest). Plano [`2026-11-29-post-m8-patch.md`](2026-11-29-post-m8-patch.md). Próximo: Tinkers `3.18.2` (tool item model use states dispatch, backports por linha), então **M9 = 26.3**
