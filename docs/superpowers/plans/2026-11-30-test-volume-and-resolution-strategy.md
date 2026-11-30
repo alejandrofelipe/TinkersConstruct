@@ -540,6 +540,10 @@ Full uitest runs 35 → 12–13 (−63 %); agent rounds 52 → ≈ 38.
 
 ## 11. Proposed edits and tooling (text only — not applied)
 
+> **Applied 2026-11-30 (phase 1):** §11.1–11.9 and item 6 of §11.10 (the flake ledger) were applied as written, with the
+> D7 review rule added where reviews are described (`nt-reviewer.md`, workspace `CLAUDE.md`). The other §11.10 items
+> are not built (phase 2 and later); the docs reference `Get-VerificationTier` / `Invoke-Battery` as planned only.
+
 ### 11.1 Workspace `CLAUDE.md` → Workflow — **recommended**
 
 Replace the "Verification" bullet with:
@@ -662,7 +666,7 @@ and share `rr-cache`).
 | 3 | `repo/scripts/backport/Invoke-Backport.ps1` | §7.4 (R5) | medium (≈ 1 session) | **recommended**, before the five-line 3.18.2 backport |
 | 4 | Mantle `UiTestSuite`: baseline reset per scenario + `mantle:baseline_reset` self-check + state dump on failure | §8.7 | medium; a Mantle change with its own guards and a T4 | **recommended**, with M9 Phase 0.5 or the next Mantle patch |
 | 5 | Mantle `UiTestSuite`: retry once (`warn: flaky`), `UiTestTags.QUARANTINE`, `-PuitestShuffle` | §8.4, §8.7 | medium | optional (D4) |
-| 6 | `tinkers/docs/uitest-flakes.md` | the ledger of §8.4, seeded with the six known cases of §8.1 | trivial | **recommended** |
+| 6 | `tinkers/docs/uitest-flakes.md` | the ledger of §8.4, seeded with the six known cases of §8.1 | trivial | **recommended** — applied 2026-11-30 |
 | 7 | One Gradle invocation for a T4 (`build runGameTestServer runClientUiTest`) to save two cold starts (≈ 1–2 min) | not verified that the three tasks behave in one invocation | trivial | optional |
 | 8 | Workspace-level run-count scan (`New Tinkers/.claude/scripts/`, outside both repositories) | the measurement of §2, parameterised by date window; prints the tables of §3.1–3.2 | small | optional (needed once per pilot/milestone to check §12's measures) |
 
@@ -710,6 +714,11 @@ full batteries after the release review = 0 unless a blocking runtime finding ex
 ---
 
 ## 14. Decisions for the user
+
+> **Answered 2026-11-30:** the user accepted every recommendation, **D1–D8 = option 1** (including 11.5, the architect's
+> verification budget, and 11.8, the roadmap gate wording). D7 reading: a small patch (one theme, about ten commits or fewer)
+> gets one release review with Fable plus a read-only delta review of the fixes; larger work keeps the review after the fix
+> and Fable at the end. `git rerere` (11.9) was enabled in `repo` and `tinkers` the same day.
 
 **D1 — Certification once per released line.** Today every implementer round, the bump and every review-fix round end with the
 full battery.
