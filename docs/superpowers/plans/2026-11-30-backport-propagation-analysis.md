@@ -339,3 +339,4 @@ only on request. Release per line at the end of its tier (one tag pair per line 
    line at the end of all its packages in this round; 1.21.1 ships after tier 1 (its only tier).
 8. **Deploy 3.11.7 / Mantle 1.12.3 to the Prism `1.21.1` instance** after the tags. (a) Yes, with the old jars moved to `mods-backup` as in
    hotfix 2; (b) no. **Recommendation: (a)** — it is the line that is actually played (needs your explicit OK when the time comes).
+   **Answered 2026-12-01: (a)** — deploy after the tags; tags and deploy still each need the user's explicit OK at that moment.
