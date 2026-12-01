@@ -352,3 +352,4 @@ From the 1.21.1 release delta review (2026-12-01):
    list). Do it in the first line that ports the guard and carry it to the others.
 2. Same file, Javadoc lines 27-33: says "classes FML always loads" but only scans annotated classes (classes loaded transitively by the
    `@Mod` constructor or a subscriber's `<clinit>` are not covered). Make the text precise.
+3. **Status:** items 1 and 2 are done in the 26.x patch (26.2 `b1d4665f93`, 26.1.2 `e3a5543cf5`): positive controls on ASM-generated fixtures, precise Javadoc, and the guard now also flags a referenced class that extends/implements an optional type (the 26.1.2 crash went through `UiTestTransferContext` → `IRecipeTransferContext`). The released 1.21.1 `3.11.7` keeps the first version of the guard (fix itself verified by a client without JEI); **port the 26.2 version of `OptionalModReferenceTest` to every line of this round and to the next 1.21.1 patch.**
