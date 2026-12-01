@@ -4,9 +4,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -23,6 +26,7 @@ import slimeknights.tconstruct.smeltery.block.controller.ControllerBlock;
 import slimeknights.tconstruct.smeltery.block.entity.CastingBlockEntity;
 import slimeknights.tconstruct.smeltery.block.entity.FaucetBlockEntity;
 import slimeknights.tconstruct.smeltery.block.entity.controller.AlloyerBlockEntity;
+import slimeknights.tconstruct.smeltery.block.entity.controller.HeatingStructureBlockEntity;
 import slimeknights.tconstruct.smeltery.block.entity.controller.SmelteryBlockEntity;
 
 /** Gametests for the smeltery subsystem: melting, casting, and alloying logic. */
@@ -285,6 +289,32 @@ public class SmelteryGameTests {
       }
       helper.assertTrue(contains(alloyerBe, TinkerFluids.moltenAmethystBronze.get()),
         "expected molten amethyst bronze in alloyer tank");
+    });
+  }
+
+  /**
+   * The full save of a formed smeltery writes the next inside block its incremental scan looks at ({@code insideCheck}); loading that
+   * save must restore it, so a save after load writes the same structure data. Before the fix the load dropped it and the scan restarted.
+   */
+  @GameTest(template = "gametest/empty_9x9x9", timeoutTicks = 400)
+  public static void smeltery_structure_save_load_keeps_inside_check(GameTestHelper helper) {
+    ServerLevel level = helper.getLevel();
+    BlockPos controller = SmelteryRigs.buildSmeltery(level, helper.absolutePos(new BlockPos(2, 1, 2)));
+    helper.succeedWhen(() -> {
+      if (!(level.getBlockEntity(controller) instanceof HeatingStructureBlockEntity smeltery)) {
+        throw new IllegalStateException("no smeltery controller at " + controller);
+      }
+      RegistryAccess registries = level.registryAccess();
+      CompoundTag saved = smeltery.saveWithFullMetadata(registries);
+      CompoundTag structure = saved.getCompound("multiblock");
+      helper.assertTrue(structure.contains("insideCheck"), "the smeltery saved no inside check yet: " + structure);
+      BlockEntity loaded = smeltery.getType().create(controller, smeltery.getBlockState());
+      if (loaded == null) {
+        throw new IllegalStateException("could not create a fresh smeltery controller");
+      }
+      loaded.loadWithComponents(saved, registries);
+      CompoundTag resaved = loaded.saveWithFullMetadata(registries).getCompound("multiblock");
+      helper.assertTrue(structure.equals(resaved), "structure data differs after save and load\n  saved:   " + structure + "\n  resaved: " + resaved);
     });
   }
 
