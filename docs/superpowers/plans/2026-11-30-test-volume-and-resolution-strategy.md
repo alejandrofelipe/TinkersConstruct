@@ -887,3 +887,4 @@ From the delta review of the fixes (2026-11-30, Mantle `6e451a07`):
 7. **The stale-log skip of the battery has no self-test** (`repo/scripts/battery/Invoke-Battery.ps1:213`): the fake `gradlew.bat` always
    rewrites `latest.log`, so "log older than the step" and "Gradle exit 0 with no findings record" are never exercised. Suggestion: a
    fixture that writes no log, with exit 0 and exit 1.
+8. **The suite does not detect an environment change** (2026-12-01, 26.1.2 T4 of 3.17.3): mid-session the GL context moved from the RTX 3060 to the integrated GPU on a 1024x600 display; the window was clamped to ~1028x580 and two pixel scenarios (`book_structure`, `book_export`) went red, looking like a product regression until the tagged 3.17.2 failed the same way. Suggestion: `mantle:suite_setup` records the GL renderer and framebuffer size and fails as an environment failure when the frame is not 1280x720; `Invoke-Battery` prints the `GL info` line in its summary.
