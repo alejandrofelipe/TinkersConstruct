@@ -318,7 +318,7 @@ only on request. Release per line at the end of its tier (one tag pair per line 
 2. **1.21.11 release base.** (a) Release from the branch tip, shipping the unreleased R3 fluid render seam and the JSpecify annotation
    migration (already validated in M7 Phase 0), with Mantle `1.17.1` required (`[1.17.1,)`); (b) branch the patch from the `v1.21.11-3.16.0` tag
    and leave the tip commits unreleased (the branch then diverges from what ships). **Recommendation: (a)** — linear history, the hearts fix
-   needs a Mantle `1.17.1` anyway.
+   needs a Mantle `1.17.1` anyway. **Answered 2026-11-30: (a)** — release from the tip, `mantle_range [1.17.1,)`.
 3. **Zoom on lines that get the client extensions (B2.5).** (a) Upstream parity, as decided for 1.21.1 (`case SPYGLASS: break`: the tool is
    drawn with no arm transform; a sword/cleaver handle shows magnified while zooming); (b) port the 26.x rule (both hands hidden when zooming
    is the action; +≈1.5 h per line, about 15 uitest scenarios that need rewriting without `captureFrame`). **Recommendation: (a)**, consistent with
