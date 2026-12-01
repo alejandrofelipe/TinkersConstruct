@@ -304,7 +304,7 @@ public class TinkerUiTestScenarios {
     registerAll(UiTestScenarios::register, ModList.get().isLoaded("craftingtweaks"));
     // a JEI category scenario only blames the entity ingredients failing while it is open; one failing before any category opened, or in
     // another scene, would fail nothing
-    UiTestScenarios.registerFinalCheck(JEI_ENTITY_CHECK, () -> unblamedFailures(EntityIngredientRenderer.failedEntities(), JeiCategoryScenario.BLAMED_ENTITIES));
+    UiTestScenarios.registerFinalCheck(JEI_ENTITY_CHECK, JeiCategoryScenario::unblamedEntityFailures);
   }
 
   /**
@@ -338,7 +338,7 @@ public class TinkerUiTestScenarios {
     register.accept(new MelterScenario());
     register.accept(new CastingPourScenario());
     register.accept(new BookScenario());
-    register.accept(new JeiCategoryScenario<>("melting", TConstructJEIConstants.MELTING).smoke());
+    register.accept(JeiCategoryScenario.melting());
     register.accept(new JeiItemListCleanupScenario());
     register.accept(new JeiCategoryTooltipsScenario());
     register.accept(new JeiMantleCookingScenario());
@@ -356,24 +356,7 @@ public class TinkerUiTestScenarios {
     register.accept(new TrimmedArmorScenario());
     register.accept(new WornArmorScenario());
     register.accept(new ItemAtlasGridScenario());
-    // every other Tinkers JEI category (JEIPlugin#registerCategories), melting is registered above
-    // 1.21.10 (JEI 26) listed all 1859 table / 1016 basin display recipes; JEI 27 hides the ones only showing hidden fluids
-    // (container filling with 30 absent compat or tag-hidden fluids: 120 table, 300 basin; variantless potion: 4 table, 10 basin)
-    register.accept(new JeiCategoryScenario<>("casting_table", TConstructJEIConstants.CASTING_TABLE, IDisplayableCastingRecipe::getFluids, 1735));
-    register.accept(new JeiCategoryScenario<>("casting_basin", TConstructJEIConstants.CASTING_BASIN, IDisplayableCastingRecipe::getFluids, 706));
-    // patternless (pick up) molding recipes have a null pattern, which the category used to NPE on
-    register.accept(new JeiCategoryScenario<>("molding", TConstructJEIConstants.MOLDING, "a recipe without pattern", recipe -> recipe.getPattern() == null));
-    register.accept(new JeiCategoryScenario<>("alloy", TConstructJEIConstants.ALLOY));
-    // the generated default recipe is always there, so require a datapack recipe (synced to the client)
-    // entity melting and severing must also lay out every recipe: 1.21.11 broke the ones with an entity without spawn egg
-    // (e.g. the player) as JEI 27 checks the entity/egg focus link sizes
-    register.accept(new JeiCategoryScenario<>("entity_melting", TConstructJEIConstants.ENTITY_MELTING, "a datapack recipe", recipe -> !(recipe instanceof DefaultEntityMeltingRecipe), true));
-    register.accept(new JeiCategoryScenario<>("foundry", TConstructJEIConstants.FOUNDRY));
-    register.accept(new JeiCategoryScenario<>("modifiers", TConstructJEIConstants.MODIFIERS));
-    register.accept(new JeiCategoryScenario<>("severing", TConstructJEIConstants.SEVERING, "the player beheading recipe", recipe -> recipe instanceof PlayerBeheadingRecipe, true));
-    register.accept(new JeiCategoryScenario<>("tool_building", TConstructJEIConstants.TOOL_BUILDING));
-    register.accept(new JeiCategoryScenario<>("part_builder", TConstructJEIConstants.PART_BUILDER));
-    register.accept(new JeiCategoryScenario<>("worktable", TConstructJEIConstants.MODIFIER_WORKTABLE));
+    JeiCategoryScenario.registerOthers(register);
     register.accept(new BookStructureScenario());
     register.accept(new FluidBlocksScenario());
     register.accept(new CastingCoolingScenario());
@@ -1053,6 +1036,8 @@ public class TinkerUiTestScenarios {
    * the category is not registered, no recipe of the type matches {@code mustShow} (any recipe by default), a recipe does not
    * lay out (when {@code allMustLayOut}), or the recipes GUI did not open. The mouse is parked in the corner every tick while
    * open, so no hover tooltip covers the recipes.
+   * The JEI recipe types are only named in this class, not in {@link TinkerUiTestScenarios}: FML loads that {@code @EventBusSubscriber}
+   * class without JEI installed too, and a JEI type in its methods fails mod construction ({@code OptionalModReferenceTest}).
    */
   private static class JeiCategoryScenario<T> implements UiTestScenario {
     private final String name;
@@ -1114,6 +1099,37 @@ public class TinkerUiTestScenarios {
     private JeiCategoryScenario<T> smoke() {
       this.smoke = true;
       return this;
+    }
+
+    /** The melting category scenario, part of the smoke set */
+    static JeiCategoryScenario<?> melting() {
+      return new JeiCategoryScenario<>("melting", TConstructJEIConstants.MELTING).smoke();
+    }
+
+    /** Registers every other Tinkers JEI category (JEIPlugin#registerCategories), see {@link #melting()} */
+    static void registerOthers(Consumer<UiTestScenario> register) {
+      // 1.21.10 (JEI 26) listed all 1859 table / 1016 basin display recipes; JEI 27 hides the ones only showing hidden fluids
+      // (container filling with 30 absent compat or tag-hidden fluids: 120 table, 300 basin; variantless potion: 4 table, 10 basin)
+      register.accept(new JeiCategoryScenario<>("casting_table", TConstructJEIConstants.CASTING_TABLE, IDisplayableCastingRecipe::getFluids, 1735));
+      register.accept(new JeiCategoryScenario<>("casting_basin", TConstructJEIConstants.CASTING_BASIN, IDisplayableCastingRecipe::getFluids, 706));
+      // patternless (pick up) molding recipes have a null pattern, which the category used to NPE on
+      register.accept(new JeiCategoryScenario<>("molding", TConstructJEIConstants.MOLDING, "a recipe without pattern", recipe -> recipe.getPattern() == null));
+      register.accept(new JeiCategoryScenario<>("alloy", TConstructJEIConstants.ALLOY));
+      // the generated default recipe is always there, so require a datapack recipe (synced to the client)
+      // entity melting and severing must also lay out every recipe: 1.21.11 broke the ones with an entity without spawn egg
+      // (e.g. the player) as JEI 27 checks the entity/egg focus link sizes
+      register.accept(new JeiCategoryScenario<>("entity_melting", TConstructJEIConstants.ENTITY_MELTING, "a datapack recipe", recipe -> !(recipe instanceof DefaultEntityMeltingRecipe), true));
+      register.accept(new JeiCategoryScenario<>("foundry", TConstructJEIConstants.FOUNDRY));
+      register.accept(new JeiCategoryScenario<>("modifiers", TConstructJEIConstants.MODIFIERS));
+      register.accept(new JeiCategoryScenario<>("severing", TConstructJEIConstants.SEVERING, "the player beheading recipe", recipe -> recipe instanceof PlayerBeheadingRecipe, true));
+      register.accept(new JeiCategoryScenario<>("tool_building", TConstructJEIConstants.TOOL_BUILDING));
+      register.accept(new JeiCategoryScenario<>("part_builder", TConstructJEIConstants.PART_BUILDER));
+      register.accept(new JeiCategoryScenario<>("worktable", TConstructJEIConstants.MODIFIER_WORKTABLE));
+    }
+
+    /** Problem of the {@link #JEI_ENTITY_CHECK} final check: entity ingredients that failed to draw with no category scenario blamed */
+    static @Nullable String unblamedEntityFailures() {
+      return unblamedFailures(EntityIngredientRenderer.failedEntities(), BLAMED_ENTITIES);
     }
 
     @Override
@@ -4333,10 +4349,10 @@ public class TinkerUiTestScenarios {
       transferred = true;
       NeoForge.EVENT_BUS.unregister(poller);
       try {
-        IJeiRuntime runtime = requireJeiRuntime();
+        IJeiRuntime runtime = JeiTransfer.requireJeiRuntime();
         @SuppressWarnings("unchecked")
         AbstractContainerScreen<CraftingStationContainerMenu> stationScreen = (AbstractContainerScreen<CraftingStationContainerMenu>) screen;
-        transfer = runJeiTransfer(runtime, stationScreen, RecipeTypes.CRAFTING, craftingRecipe(runtime, STICK), STICK.toString());
+        transfer = JeiTransfer.runJeiTransfer(runtime, stationScreen, RecipeTypes.CRAFTING, JeiTransfer.craftingRecipe(runtime, STICK), STICK.toString());
       } catch (IllegalStateException e) {
         failure = e.getMessage();
       }
@@ -4368,7 +4384,7 @@ public class TinkerUiTestScenarios {
       if (inGrid != 2 || planksOutsideGrid(menu) != 0) {
         throw new IllegalStateException(NAME + " expected both planks moved into the grid, found " + inGrid + " in the grid and " + planksOutsideGrid(menu) + " outside");
       }
-      requireTransferSuccess(NAME, transfer);
+      JeiTransfer.requireTransferSuccess(NAME, transfer);
       ctx.setScreen(null);
     }
 
@@ -4413,7 +4429,7 @@ public class TinkerUiTestScenarios {
       transfer = null;
       failure = null;
       parts.clear();
-      IJeiRuntime runtime = requireJeiRuntime();
+      IJeiRuntime runtime = JeiTransfer.requireJeiRuntime();
       IRecipeManager recipes = runtime.getRecipeManager();
       recipe = recipes.createRecipeLookup(TConstructJEIConstants.TOOL_BUILDING).get()
         .filter(r -> r.getOutput().asItem() == TinkerTools.pickaxe.asItem()).findFirst()
@@ -4477,7 +4493,7 @@ public class TinkerUiTestScenarios {
       try {
         @SuppressWarnings("unchecked")
         AbstractContainerScreen<TinkerStationContainerMenu> stationScreen = (AbstractContainerScreen<TinkerStationContainerMenu>) screen;
-        transfer = runJeiTransfer(requireJeiRuntime(), stationScreen, TConstructJEIConstants.TOOL_BUILDING, recipe, "the pickaxe");
+        transfer = JeiTransfer.runJeiTransfer(JeiTransfer.requireJeiRuntime(), stationScreen, TConstructJEIConstants.TOOL_BUILDING, recipe, "the pickaxe");
       } catch (IllegalStateException e) {
         failure = e.getMessage();
       }
@@ -4504,7 +4520,7 @@ public class TinkerUiTestScenarios {
       if (inInputs != parts.size() || outside != 0) {
         throw new IllegalStateException(NAME + " expected the 3 parts moved into the station inputs, found " + inInputs + " in the inputs and " + outside + " outside");
       }
-      requireTransferSuccess(NAME, transfer);
+      JeiTransfer.requireTransferSuccess(NAME, transfer);
       ctx.setScreen(null);
     }
 
@@ -4594,8 +4610,8 @@ public class TinkerUiTestScenarios {
       transferred = true;
       NeoForge.EVENT_BUS.unregister(poller);
       try {
-        IJeiRuntime runtime = requireJeiRuntime();
-        transfer = runJeiTransfer(runtime, screen, RecipeTypes.CRAFTING, craftingRecipe(runtime, STICK), STICK.toString());
+        IJeiRuntime runtime = JeiTransfer.requireJeiRuntime();
+        transfer = JeiTransfer.runJeiTransfer(runtime, screen, RecipeTypes.CRAFTING, JeiTransfer.craftingRecipe(runtime, STICK), STICK.toString());
       } catch (IllegalStateException e) {
         failure = e.getMessage();
       }
@@ -4627,7 +4643,7 @@ public class TinkerUiTestScenarios {
       if (inGrid != 2 || outside != 0) {
         throw new IllegalStateException(NAME + " expected both planks moved into the grid, found " + inGrid + " in the grid and " + outside + " outside");
       }
-      requireTransferSuccess(NAME, transfer);
+      JeiTransfer.requireTransferSuccess(NAME, transfer);
       ctx.setScreen(null);
     }
 
@@ -4646,54 +4662,63 @@ public class TinkerUiTestScenarios {
     }
   }
 
-  /** Gets the captured JEI runtime, or throws when {@code onRuntimeAvailable} never fired */
-  private static IJeiRuntime requireJeiRuntime() {
-    IJeiRuntime runtime = JEIPlugin.runtime;
-    if (runtime == null) {
-      throw new IllegalStateException("JEI runtime not captured - onRuntimeAvailable never fired");
-    }
-    return runtime;
-  }
-
-  /** Finds the crafting recipe with the given id in JEI */
-  private static RecipeHolder<CraftingRecipe> craftingRecipe(IJeiRuntime runtime, Identifier id) {
-    return runtime.getRecipeManager().createRecipeLookup(RecipeTypes.CRAFTING).get()
-      .filter(holder -> holder.id().identifier().equals(id)).findFirst()
-      .orElseThrow(() -> new IllegalStateException("JEI has no " + id + " crafting recipe"));
-  }
-
   /**
-   * Runs a JEI recipe transfer the way the recipes GUI's + button does since JEI 27: through the handler's context overload, first the check
-   * without transfer, then the transfer. Throws when JEI has no handler for the menu, cannot lay out the recipe or refuses it.
-   * @return  the transfer's context, which records the result the server reports
+   * JEI helpers of the recipe transfer scenarios. They live in this class, not in {@link TinkerUiTestScenarios}: FML loads that
+   * {@code @EventBusSubscriber} class without JEI installed too, and a JEI type in its methods fails mod construction
+   * ({@code OptionalModReferenceTest}).
    */
-  private static <R, C extends AbstractContainerMenu> UiTestTransferContext<R, C> runJeiTransfer(IJeiRuntime runtime, AbstractContainerScreen<C> screen, IRecipeType<R> type, R recipe, String what) {
-    IRecipeManager recipes = runtime.getRecipeManager();
-    IRecipeCategory<R> category = recipes.getRecipeCategory(type);
-    IRecipeSlotsView slots = recipes.createRecipeLayoutDrawable(category, recipe, runtime.getJeiHelpers().getFocusFactory().getEmptyFocusGroup())
-      .map(IRecipeLayoutDrawable::getRecipeSlotsView).orElseThrow(() -> new IllegalStateException("JEI could not lay out " + what));
-    C menu = screen.getMenu();
-    IRecipeTransferHandler<C, R> handler = runtime.getRecipeTransferManager().getRecipeTransferHandler(menu, category)
-      .orElseThrow(() -> new IllegalStateException("JEI has no recipe transfer handler for " + type.getUid() + " in " + menu.getClass().getSimpleName()));
-    Player player = Objects.requireNonNull(Minecraft.getInstance().player);
-    // what the + button checks first, then the click
-    IRecipeTransferError error = handler.transferRecipe(new UiTestTransferContext<>(recipe, type, screen, slots, player), false);
-    if (error != null) {
-      throw new IllegalStateException("JEI refuses to transfer " + what + " into " + menu.getClass().getSimpleName() + ": " + error.getType());
-    }
-    UiTestTransferContext<R, C> context = new UiTestTransferContext<>(recipe, type, screen, slots, player);
-    error = handler.transferRecipe(context, true);
-    if (error != null) {
-      throw new IllegalStateException("JEI failed to transfer " + what + " into " + menu.getClass().getSimpleName() + ": " + error.getType());
-    }
-    return context;
-  }
+  private static final class JeiTransfer {
+    private JeiTransfer() {}
 
-  /** Fails unless the server reported the transfer as a success */
-  private static void requireTransferSuccess(String name, @Nullable UiTestTransferContext<?,?> transfer) {
-    RecipeTransferResult result = transfer == null ? null : transfer.result;
-    if (result != RecipeTransferResult.SUCCESS) {
-      throw new IllegalStateException(name + " expected the server to report the transfer as a success, got " + result);
+    /** Gets the captured JEI runtime, or throws when {@code onRuntimeAvailable} never fired */
+    static IJeiRuntime requireJeiRuntime() {
+      IJeiRuntime runtime = JEIPlugin.runtime;
+      if (runtime == null) {
+        throw new IllegalStateException("JEI runtime not captured - onRuntimeAvailable never fired");
+      }
+      return runtime;
+    }
+
+    /** Finds the crafting recipe with the given id in JEI */
+    static RecipeHolder<CraftingRecipe> craftingRecipe(IJeiRuntime runtime, Identifier id) {
+      return runtime.getRecipeManager().createRecipeLookup(RecipeTypes.CRAFTING).get()
+        .filter(holder -> holder.id().identifier().equals(id)).findFirst()
+        .orElseThrow(() -> new IllegalStateException("JEI has no " + id + " crafting recipe"));
+    }
+
+    /**
+     * Runs a JEI recipe transfer the way the recipes GUI's + button does since JEI 27: through the handler's context overload, first the check
+     * without transfer, then the transfer. Throws when JEI has no handler for the menu, cannot lay out the recipe or refuses it.
+     * @return  the transfer's context, which records the result the server reports
+     */
+    static <R, C extends AbstractContainerMenu> UiTestTransferContext<R, C> runJeiTransfer(IJeiRuntime runtime, AbstractContainerScreen<C> screen, IRecipeType<R> type, R recipe, String what) {
+      IRecipeManager recipes = runtime.getRecipeManager();
+      IRecipeCategory<R> category = recipes.getRecipeCategory(type);
+      IRecipeSlotsView slots = recipes.createRecipeLayoutDrawable(category, recipe, runtime.getJeiHelpers().getFocusFactory().getEmptyFocusGroup())
+        .map(IRecipeLayoutDrawable::getRecipeSlotsView).orElseThrow(() -> new IllegalStateException("JEI could not lay out " + what));
+      C menu = screen.getMenu();
+      IRecipeTransferHandler<C, R> handler = runtime.getRecipeTransferManager().getRecipeTransferHandler(menu, category)
+        .orElseThrow(() -> new IllegalStateException("JEI has no recipe transfer handler for " + type.getUid() + " in " + menu.getClass().getSimpleName()));
+      Player player = Objects.requireNonNull(Minecraft.getInstance().player);
+      // what the + button checks first, then the click
+      IRecipeTransferError error = handler.transferRecipe(new UiTestTransferContext<>(recipe, type, screen, slots, player), false);
+      if (error != null) {
+        throw new IllegalStateException("JEI refuses to transfer " + what + " into " + menu.getClass().getSimpleName() + ": " + error.getType());
+      }
+      UiTestTransferContext<R, C> context = new UiTestTransferContext<>(recipe, type, screen, slots, player);
+      error = handler.transferRecipe(context, true);
+      if (error != null) {
+        throw new IllegalStateException("JEI failed to transfer " + what + " into " + menu.getClass().getSimpleName() + ": " + error.getType());
+      }
+      return context;
+    }
+
+    /** Fails unless the server reported the transfer as a success */
+    static void requireTransferSuccess(String name, @Nullable UiTestTransferContext<?,?> transfer) {
+      RecipeTransferResult result = transfer == null ? null : transfer.result;
+      if (result != RecipeTransferResult.SUCCESS) {
+        throw new IllegalStateException(name + " expected the server to report the transfer as a success, got " + result);
+      }
     }
   }
 
