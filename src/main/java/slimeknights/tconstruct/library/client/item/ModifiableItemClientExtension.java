@@ -98,7 +98,8 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
           break;
         }
 
-        case SPEAR:
+        // 1.21.11: the trident hold was renamed from SPEAR to TRIDENT (SPEAR is now the kinetic spear jab, left to vanilla)
+        case TRIDENT:
           applyItemArmTransform(poseStack, equipProgress, sideOffset);
           poseStack.translate(sideOffset * -0.5f, 0.7f, 0.1f);
           // change: added 45 degrees to take into account tools being diagonal
