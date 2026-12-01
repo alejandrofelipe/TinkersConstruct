@@ -1,27 +1,53 @@
 package slimeknights.tconstruct.gametest;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import slimeknights.tconstruct.TConstruct;
+import slimeknights.tconstruct.smeltery.TinkerSmeltery;
+import slimeknights.tconstruct.tables.TinkerTables;
+import slimeknights.tconstruct.tables.block.entity.chest.CastChestBlockEntity;
 import slimeknights.tconstruct.world.TinkerHeadType;
 import slimeknights.tconstruct.world.TinkerWorld;
 
+import java.util.List;
 import java.util.function.Consumer;
 
-/** Gametests for block and mob drops: Tinkers heads from charged creepers. */
+/** Gametests for block and mob drops: Tinkers heads from charged creepers and the cast chest keeping its inventory. */
 @PrefixGameTestTemplate(false)
 @GameTestHolder(TConstruct.MOD_ID)
 public class DropGameTests {
@@ -95,6 +121,218 @@ public class DropGameTests {
     }
     int heads = countHuskHeads(helper);
     helper.assertTrue(heads == 0, "expected no husk head after cancelling the drops, got " + heads);
+    helper.succeed();
+  }
+
+
+  /* Cast chest */
+
+  /** Places the given cast chest item on top of the floor at the relative position, the way a player would */
+  private static CastChestBlockEntity placeChest(GameTestHelper helper, ItemStack stack, BlockPos relative) {
+    ServerLevel level = helper.getLevel();
+    BlockPos floor = helper.absolutePos(relative.below());
+    BlockPlaceContext context = new BlockPlaceContext(level, null, InteractionHand.MAIN_HAND, stack, new BlockHitResult(Vec3.atCenterOf(floor), Direction.UP, floor, false));
+    BlockPos placed = context.getClickedPos();
+    InteractionResult result = ((BlockItem) stack.getItem()).place(context);
+    helper.assertTrue(result.consumesAction(), "cast chest was not placed: " + result);
+    if (!(level.getBlockEntity(placed) instanceof CastChestBlockEntity chest)) {
+      throw new IllegalStateException("no cast chest block entity at " + placed);
+    }
+    return chest;
+  }
+
+  /** Asserts the chest holds exactly the given stacks in its first slots, and nothing else */
+  private static void assertContents(GameTestHelper helper, CastChestBlockEntity chest, ItemStack... expected) {
+    IItemHandlerModifiable inventory = chest.getItemHandler();
+    for (int i = 0; i < inventory.getSlots(); i++) {
+      ItemStack actual = inventory.getStackInSlot(i);
+      ItemStack wanted = i < expected.length ? expected[i] : ItemStack.EMPTY;
+      helper.assertTrue(ItemStack.matches(actual, wanted), "slot " + i + ": expected " + wanted + ", got " + actual);
+    }
+  }
+
+  /** Breaks the cast chest at the position through its loot table, asserting it drops just the chest item, and removes the block */
+  private static ItemStack breakChest(GameTestHelper helper, BlockPos pos) {
+    ServerLevel level = helper.getLevel();
+    BlockState state = level.getBlockState(pos);
+    List<ItemStack> drops = Block.getDrops(state, level, pos, level.getBlockEntity(pos));
+    helper.assertTrue(drops.size() == 1 && drops.get(0).is(TinkerTables.castChest.asItem()), "expected a single cast chest drop, got " + drops);
+    level.removeBlock(pos, false);
+    return drops.get(0);
+  }
+
+  /** Asserts the stack holds no block entity data and exactly the given stacks (in the first slots) in its container component */
+  private static void assertDroppedContents(GameTestHelper helper, ItemStack drop, ItemStack... expected) {
+    helper.assertFalse(drop.has(DataComponents.BLOCK_ENTITY_DATA), "cast chest item has block entity data: " + drop.getComponentsPatch());
+    ItemContainerContents contents = drop.get(DataComponents.CONTAINER);
+    helper.assertTrue(contents != null, "cast chest item has no container contents: " + drop.getComponentsPatch());
+    assert contents != null;
+    List<ItemStack> stacks = contents.stream().toList();
+    helper.assertTrue(stacks.size() == expected.length, "expected " + expected.length + " container slots, got " + stacks);
+    for (int i = 0; i < expected.length; i++) {
+      helper.assertTrue(ItemStack.matches(stacks.get(i), expected[i]), "container slot " + i + ": expected " + expected[i] + ", got " + stacks.get(i));
+    }
+  }
+
+  /** Asserts the stack is a plain cast chest, which stacks with a crafted one */
+  private static void assertPlainChest(GameTestHelper helper, ItemStack drop, String what) {
+    helper.assertTrue(ItemStack.isSameItemSameComponents(drop, new ItemStack(TinkerTables.castChest)),
+                      "expected a plain cast chest from " + what + ", got " + drop.getComponentsPatch());
+  }
+
+  /**
+   * Breaking a filled cast chest drops it with its inventory in {@code minecraft:container}, and placing the dropped item restores it; the
+   * creative pick-block copy (block entity data without the items plus the components) restores it too. On 1.21.1 the container component
+   * adds no tooltip to a non shulker item (the shulker box contents tooltip is drawn by its block), so nothing is hidden. Empty and
+   * emptied chests drop a plain item, which stacks with crafted ones.
+   */
+  @GameTest(template = "gametest/empty_5x5x5", timeoutTicks = 100)
+  public static void cast_chest_keeps_inventory_when_broken(GameTestHelper helper) {
+    ServerLevel level = helper.getLevel();
+    BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+    BlockState state = TinkerTables.castChest.get().defaultBlockState();
+    level.setBlockAndUpdate(pos, state);
+    if (!(level.getBlockEntity(pos) instanceof CastChestBlockEntity chest)) {
+      throw new IllegalStateException("no cast chest block entity");
+    }
+    ItemStack ingots = new ItemStack(TinkerSmeltery.ingotCast.get(), 3);
+    ItemStack nuggets = new ItemStack(TinkerSmeltery.nuggetCast.get(), 1);
+    chest.getItemHandler().setStackInSlot(0, ingots.copy());
+    chest.getItemHandler().setStackInSlot(1, nuggets.copy());
+
+    // creative pick-block: like Minecraft#addCustomNbtData
+    ItemStack picked = new ItemStack(TinkerTables.castChest);
+    CompoundTag pickedTag = chest.saveCustomAndMetadata(level.registryAccess());
+    chest.removeComponentsFromTag(pickedTag);
+    BlockItem.setBlockEntityData(picked, chest.getType(), pickedTag);
+    picked.applyComponents(chest.collectComponents());
+    CustomData pickedData = picked.get(DataComponents.BLOCK_ENTITY_DATA);
+    helper.assertTrue(pickedData == null || !pickedData.copyTag().contains("Items"), "picked cast chest still holds the items in block entity data: " + pickedData);
+    helper.assertTrue(picked.has(DataComponents.CONTAINER), "picked cast chest has no container contents: " + picked.getComponentsPatch());
+
+    // loot table drop
+    ItemStack drop = breakChest(helper, pos);
+    assertDroppedContents(helper, drop, ingots, nuggets);
+    String castName = ingots.getHoverName().getString();
+    List<Component> tooltip = drop.getTooltipLines(Item.TooltipContext.of(level), null, TooltipFlag.NORMAL);
+    helper.assertTrue(tooltip.stream().noneMatch(line -> line.getString().contains(castName)), "cast chest item lists its contents in the tooltip: " + tooltip);
+
+    // place both again; the block entity keeps no copy of the applied component
+    CastChestBlockEntity placed = placeChest(helper, drop, new BlockPos(3, 1, 3));
+    assertContents(helper, placed, ingots, nuggets);
+    helper.assertFalse(placed.components().has(DataComponents.CONTAINER), "placed cast chest kept the container component: " + placed.components());
+    assertContents(helper, placeChest(helper, picked, new BlockPos(3, 1, 1)), ingots, nuggets);
+
+    // emptied chest: plain drop
+    for (int i = 0; i < placed.getItemHandler().getSlots(); i++) {
+      placed.getItemHandler().setStackInSlot(i, ItemStack.EMPTY);
+    }
+    assertPlainChest(helper, breakChest(helper, placed.getBlockPos()), "an emptied chest");
+
+    // never filled chest: plain drop
+    BlockPos emptyPos = helper.absolutePos(new BlockPos(1, 1, 3));
+    level.setBlockAndUpdate(emptyPos, state);
+    assertPlainChest(helper, breakChest(helper, emptyPos), "an empty chest");
+    helper.succeed();
+  }
+
+  /**
+   * Breaks the block like a player in the given game mode, following {@code ServerPlayerGameMode#destroyBlock}: {@code playerWillDestroy}, the
+   * block is removed, then the loot drops through {@code playerDestroy} unless the player is in creative
+   */
+  private static void breakAsPlayer(GameTestHelper helper, BlockPos pos, GameType mode) {
+    ServerLevel level = helper.getLevel();
+    Player player = helper.makeMockPlayer(mode);
+    mode.updatePlayerAbilities(player.getAbilities());
+    BlockState state = level.getBlockState(pos);
+    BlockEntity blockEntity = level.getBlockEntity(pos);
+    Block block = state.getBlock();
+    BlockState destroyed = block.playerWillDestroy(level, pos, state, player);
+    level.removeBlock(pos, false);
+    block.destroy(level, pos, destroyed);
+    if (!player.isCreative()) {
+      block.playerDestroy(level, player, pos, destroyed, blockEntity, player.getMainHandItem().copy());
+    }
+  }
+
+  /** Item entities lying in the block space at the position */
+  private static List<ItemEntity> itemsAt(GameTestHelper helper, BlockPos pos) {
+    return helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(pos));
+  }
+
+  /**
+   * Breaking a filled cast chest in creative drops no loot, so like a shulker box it drops the chest with its inventory instead
+   * (nothing is lost); an empty chest drops nothing.
+   */
+  @GameTest(template = "gametest/empty_5x5x5", timeoutTicks = 100)
+  public static void cast_chest_keeps_inventory_when_broken_in_creative(GameTestHelper helper) {
+    ServerLevel level = helper.getLevel();
+    BlockState state = TinkerTables.castChest.get().defaultBlockState();
+    BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+    level.setBlockAndUpdate(pos, state);
+    if (!(level.getBlockEntity(pos) instanceof CastChestBlockEntity chest)) {
+      throw new IllegalStateException("no cast chest block entity");
+    }
+    ItemStack ingots = new ItemStack(TinkerSmeltery.ingotCast.get(), 3);
+    chest.getItemHandler().setStackInSlot(0, ingots.copy());
+    breakAsPlayer(helper, pos, GameType.CREATIVE);
+    helper.assertTrue(level.getBlockState(pos).isAir(), "cast chest was not removed");
+    List<ItemEntity> drops = itemsAt(helper, pos);
+    helper.assertTrue(drops.size() == 1 && drops.get(0).getItem().is(TinkerTables.castChest.asItem()), "expected a single cast chest item, got " + drops);
+    assertDroppedContents(helper, drops.get(0).getItem(), ingots);
+
+    // empty chest: nothing to keep, so nothing drops
+    BlockPos emptyPos = helper.absolutePos(new BlockPos(3, 1, 3));
+    level.setBlockAndUpdate(emptyPos, state);
+    breakAsPlayer(helper, emptyPos, GameType.CREATIVE);
+    helper.assertTrue(itemsAt(helper, emptyPos).isEmpty(), "empty cast chest dropped " + itemsAt(helper, emptyPos));
+    helper.succeed();
+  }
+
+  /**
+   * Breaking a filled cast chest in survival drops exactly one chest item holding the inventory, from the loot table: the creative drop in
+   * {@code playerWillDestroy} must not add a second one.
+   */
+  @GameTest(template = "gametest/empty_5x5x5", timeoutTicks = 100)
+  public static void cast_chest_drops_once_when_broken_in_survival(GameTestHelper helper) {
+    ServerLevel level = helper.getLevel();
+    BlockPos pos = helper.absolutePos(new BlockPos(2, 1, 2));
+    level.setBlockAndUpdate(pos, TinkerTables.castChest.get().defaultBlockState());
+    if (!(level.getBlockEntity(pos) instanceof CastChestBlockEntity chest)) {
+      throw new IllegalStateException("no cast chest block entity");
+    }
+    ItemStack ingots = new ItemStack(TinkerSmeltery.ingotCast.get(), 3);
+    chest.getItemHandler().setStackInSlot(0, ingots.copy());
+    breakAsPlayer(helper, pos, GameType.SURVIVAL);
+    helper.assertTrue(level.getBlockState(pos).isAir(), "cast chest was not removed");
+    List<ItemEntity> drops = itemsAt(helper, pos);
+    int total = drops.stream().mapToInt(entity -> entity.getItem().getCount()).sum();
+    helper.assertTrue(drops.size() == 1 && total == 1 && drops.get(0).getItem().is(TinkerTables.castChest.asItem()),
+                      "expected exactly one cast chest item, got " + drops);
+    assertDroppedContents(helper, drops.get(0).getItem(), ingots);
+    helper.succeed();
+  }
+
+  /**
+   * Cast chests dropped by 3.11.6 and earlier hold the inventory in custom data ({@code TinkerData.Items}, written by the old loot table
+   * but never read back); placing one now restores it, and breaking it again drops the inventory in the container component.
+   */
+  @GameTest(template = "gametest/empty_5x5x5", timeoutTicks = 100)
+  public static void cast_chest_reads_legacy_item_inventory(GameTestHelper helper) {
+    ItemStack ingots = new ItemStack(TinkerSmeltery.ingotCast.get(), 2);
+    // the old loot table copied the block entity's "Items" list, which is the chest item handler's serialized list
+    ItemStackHandler handler = new ItemStackHandler(1);
+    handler.setStackInSlot(0, ingots.copy());
+    CompoundTag tinkerData = new CompoundTag();
+    tinkerData.put("Items", handler.serializeNBT(helper.getLevel().registryAccess()).getList("Items", CompoundTag.TAG_COMPOUND));
+    CompoundTag custom = new CompoundTag();
+    custom.put("TinkerData", tinkerData);
+    ItemStack legacy = new ItemStack(TinkerTables.castChest);
+    legacy.set(DataComponents.CUSTOM_DATA, CustomData.of(custom));
+
+    CastChestBlockEntity chest = placeChest(helper, legacy, new BlockPos(2, 1, 2));
+    assertContents(helper, chest, ingots);
+    assertDroppedContents(helper, breakChest(helper, chest.getBlockPos()), ingots);
     helper.succeed();
   }
 }

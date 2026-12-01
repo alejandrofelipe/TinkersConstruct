@@ -1,12 +1,14 @@
 package slimeknights.tconstruct.tables.block;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -40,6 +42,9 @@ public class ChestBlock extends TabbedTableBlock {
     Block.box(0.5D, 0.0D, 13.5D, 2.5D, 15.0D, 15.5D) //leg
                                                         );
 
+  /** Custom data key holding the inventory on items dropped by 3.11.6 and earlier */
+  private static final String LEGACY_DATA = "TinkerData";
+
   private final BlockEntitySupplier<? extends BlockEntity> blockEntity;
   private final boolean dropsItems;
   public ChestBlock(Properties builder, BlockEntitySupplier<? extends BlockEntity> blockEntity, boolean dropsItems) {
@@ -57,18 +62,32 @@ public class ChestBlock extends TabbedTableBlock {
   @Override
   public void setPlacedBy(Level worldIn, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
     super.setPlacedBy(worldIn, pos, state, placer, stack);
-    // check if we also have an inventory
-    CustomData blockEntityData = stack.get(DataComponents.BLOCK_ENTITY_DATA);
-    if (blockEntityData != null) {
-      CompoundTag tag = blockEntityData.copyTag();
-      if (tag.contains("TinkerData", Tag.TAG_COMPOUND)) {
-        CompoundTag tinkerData = tag.getCompound("TinkerData");
-        BlockEntity te = worldIn.getBlockEntity(pos);
-        if (te instanceof AbstractChestBlockEntity chest) {
-          chest.readInventory(tinkerData, worldIn.registryAccess());
-        }
+    // the cast chest inventory is the minecraft:container component, which BlockItem already applied (CastChestBlockEntity#applyImplicitComponents)
+    // items dropped by 3.11.6 and earlier hold it in custom data instead (1.20 root tag moved by the data fixer, and the old 1.21.1 loot table)
+    CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
+    if (customData != null) {
+      CompoundTag tag = customData.copyTag();
+      if (tag.contains(LEGACY_DATA, Tag.TAG_COMPOUND) && worldIn.getBlockEntity(pos) instanceof AbstractChestBlockEntity chest) {
+        chest.readInventory(tag.getCompound(LEGACY_DATA), worldIn.registryAccess());
       }
     }
+  }
+
+  @Override
+  public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+    // chests that keep their contents in the dropped item (cast chest) drop no loot when broken in creative, so drop the item with the
+    // contents like ShulkerBoxBlock does; the component is only there when the chest has contents
+    if (!dropsItems && !level.isClientSide && player.isCreative() && level.getBlockEntity(pos) instanceof AbstractChestBlockEntity chest) {
+      DataComponentMap components = chest.collectComponents();
+      if (components.has(DataComponents.CONTAINER)) {
+        ItemStack stack = new ItemStack(this);
+        stack.applyComponents(components);
+        ItemEntity entity = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, stack);
+        entity.setDefaultPickUpDelay();
+        level.addFreshEntity(entity);
+      }
+    }
+    return super.playerWillDestroy(level, pos, state, player);
   }
 
   @SuppressWarnings("deprecation")
