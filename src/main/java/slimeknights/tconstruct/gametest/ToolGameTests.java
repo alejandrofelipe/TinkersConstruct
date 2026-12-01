@@ -580,7 +580,7 @@ public class ToolGameTests {
 
   /**
    * Clicking a mob with the piggyback pack ({@code PiggyBackPackItem#interactLivingEntity}, reached through {@code Player#interactOn}) puts the mob on
-   * the player's back: the pig rides the player and exactly one pack moves from the hand to the chest slot. Broken from 1.21.4 to the post-M8 patch
+   * the player's back: the pig rides the player and exactly one pack moves from the hand to the chest slot. Broken from 1.21.4 until the piggyback fix
    * ({@code Entity#startRiding} refuses a vehicle whose type does not save, and {@code EntityType.PLAYER} is {@code noSave()}); {@code EntityMixin}
    * lets the pack's mount through. Controls: a plain {@code startRiding} onto a player is still refused, a pig clicked with a stick is not picked up, and the
    * permit covers the pack's own passenger only.

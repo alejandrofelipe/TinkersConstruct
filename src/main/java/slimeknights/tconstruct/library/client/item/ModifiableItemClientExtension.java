@@ -26,13 +26,13 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
   }
 
   /**
-   * Upstream's (1.20.1) copy of the vanilla first person transforms, changed for Tinker tools. Since 26.2 it only handles what it customizes and
+   * Upstream's (1.20.1) copy of the vanilla first person transforms, changed for Tinker tools. It only handles what it customizes and
    * returns false (vanilla's transform) for the rest:
    * <ul>
    *   <li>Kept from upstream: bow and crossbow draw scaled by the draw time (crossbow merged into the general path), the throw pose with the tool
    *   diagonal and the charge scaled by the draw time ({@code TRIDENT}, 1.20.1's {@code SPEAR}: 1.21.11 renamed the trident hold and gave
    *   {@code SPEAR} to the new kinetic spear jab), eat/drink and brush (same as vanilla), {@code BLOCK} drawn like {@code NONE} (the 1.20.1 vanilla
-   *   block pose: Tinkers shields are not {@code ShieldItem}s, and 26.2 vanilla's non-shield block pose would turn them sideways), the riptide spin
+   *   block pose: Tinkers shields are not {@code ShieldItem}s, and vanilla's current non-shield block pose would turn them sideways), the riptide spin
    *   at 105 degrees instead of vanilla's 65 (upstream's change, about the 45 degrees its throw pose adds for a diagonal tool), and {@code SPYGLASS}
    *   of the zoom modifier with no arm transform at all: upstream's switch had no case for it, so a zooming tool was drawn at the camera and did not
    *   show, as vanilla hides a scoping spyglass ({@code Player#isScoping}, which a Tinkers tool is not).</li>
@@ -162,7 +162,7 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
         case SPYGLASS:
           break;
 
-        // change (26.2): no case in the copy, vanilla applies its arm transform (TOOT_HORN, BUNDLE, the 1.21.11 SPEAR jab)
+        // change: no case in the copy, vanilla applies its arm transform (TOOT_HORN, BUNDLE, the 1.21.11 SPEAR jab)
         default:
           return false;
       }
@@ -172,7 +172,7 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
       poseStack.mulPose(Axis.YP.rotationDegrees(sideOffset * 105));
       poseStack.mulPose(Axis.ZP.rotationDegrees(sideOffset * -85));
     } else {
-      // change (26.2): the swing was a copy of vanilla's; vanilla also honours the swing_animation component (WHACK, STAB or NONE)
+      // change: the swing was a copy of vanilla's; vanilla also honours the swing_animation component (WHACK, STAB or NONE)
       return false;
     }
     return true;

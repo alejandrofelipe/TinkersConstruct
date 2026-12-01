@@ -2036,7 +2036,7 @@ public class TinkerUiTestScenarios {
   }
 
   /**
-   * Mantle's extra hearts must not draw in creative mode, where vanilla draws no health row: from the 1.21.1 port to the post-M8 patch they did
+   * Mantle's extra hearts must not draw in creative mode, where vanilla draws no health row: from the 1.21.1 port until the creative hearts fix they did
    * (NeoForge posts {@code RenderGuiLayerEvent.Pre} before the vanilla health layer checks {@code canHurtPlayer}; upstream checked
    * {@code shouldDrawSurvivalElements}). Same rig as {@code extra_hearts} (40 max health, black wall), in creative: no orange (Mantle) or red (vanilla)
    * heart pixels and nothing bright at all in the health row. Positive control in the same frame: the HUD is shown and the hotbar right below the
@@ -3672,7 +3672,7 @@ public class TinkerUiTestScenarios {
     }
   }
 
-  /* Tool use poses and use state item models (the 3.18.2 fixes, backported) */
+  /* Tool use poses and use state item models */
 
   /** Pixels darker than this (brightest channel) count as the black wall */
   private static final IntPredicate NOT_WALL = color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) >= 36;
