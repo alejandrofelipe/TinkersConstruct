@@ -1,5 +1,12 @@
 package slimeknights.tconstruct.client.uitest;
 
+import net.minecraft.client.CameraType;
+import net.minecraft.world.item.ItemUseAnimation;
+import slimeknights.tconstruct.library.tools.item.IModifiable;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+import slimeknights.tconstruct.library.tools.nbt.ToolDataOwnership;
+import slimeknights.tconstruct.library.client.model.TinkerItemProperties;
 import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
@@ -269,6 +276,10 @@ public class TinkerUiTestScenarios {
     UiTestScenarios.register(new JeiSmelterySlotScenario());
     UiTestScenarios.register(new JeiSmelteryTankScenario());
     UiTestScenarios.register(new SmelteryTankWorldScenario());
+    UiTestScenarios.register(new ToolDataClientThreadScenario());
+    UiTestScenarios.register(new ThrowUsePoseScenario());
+    UiTestScenarios.register(new UseStateModelScenario(UseState.BOW_PULLING));
+    UiTestScenarios.register(new UseStateModelScenario(UseState.JAVELIN_THROWING));
     if (ModList.get().isLoaded("craftingtweaks")) {
       UiTestScenarios.register(new CraftingTweaksRotateScenario());
     }
@@ -3620,6 +3631,363 @@ public class TinkerUiTestScenarios {
     @Override
     protected boolean isExpected(IClickableIngredient<?> clickable) {
       return clickable.getTypedIngredient().getIngredient(NeoForgeTypes.FLUID_STACK).filter(fluid -> fluid.is(TinkerFluids.moltenIron.get())).isPresent();
+    }
+  }
+
+  /* Tool use poses and use state item models (the 3.18.2 fixes, backported) */
+
+  /** Pixels darker than this (brightest channel) count as the black wall */
+  private static final IntPredicate NOT_WALL = color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) >= 36;
+
+  /** Builds a Tinkers tool from the given materials */
+  private static ItemStack tool(IModifiable item, MaterialId... materials) {
+    return ToolStack.createTool(item.asItem(), item.getToolDefinition(), MaterialNBT.of(Arrays.stream(materials).map(material -> MaterialVariant.of(material, "")).toArray(MaterialVariant[]::new))).createStack();
+  }
+
+  /**
+   * Base of the tool use scenarios: in front of a black wall the player holds a Tinkers tool built on the server in the first hotbar slot and keeps
+   * the use key down, so the game uses it for the whole capture.
+   */
+  private abstract static class ToolUseScenario implements UiTestScenario {
+    protected final String name;
+    private final BlockPos pos;
+
+    ToolUseScenario(String name, BlockPos pos) {
+      this.name = name;
+      this.pos = pos;
+    }
+
+    @Override
+    public Identifier id() {
+      return TConstruct.getResource(name);
+    }
+
+    /** Builds the held item, on the server thread */
+    protected abstract ItemStack createStack();
+
+    /** Adds anything else the player needs, on the server thread */
+    protected void addItems(Inventory inventory) {}
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      ctx.mc().setScreen(null);
+      ctx.runOnServer(() -> {
+        ServerLevel level = ctx.serverLevel();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState black = Blocks.BLACK_CONCRETE.defaultBlockState();
+        // a black wall north of the player and a black floor, so the measured regions only see the tool and the HUD
+        for (BlockPos block : BlockPos.betweenClosed(pos.offset(-4, -1, -3), pos.offset(4, 4, 2))) {
+          level.setBlockAndUpdate(block, block.getZ() - pos.getZ() == -3 || block.getY() < pos.getY() ? black : air);
+        }
+        ServerPlayer player = level.getServer().getPlayerList().getPlayers().getFirst();
+        player.removeAllEffects();
+        Inventory inventory = player.getInventory();
+        inventory.clearContent();
+        inventory.setItem(0, createStack());
+        addItems(inventory);
+        inventory.setSelectedSlot(0);
+        player.connection.teleport(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 180, 0);
+      });
+      ctx.player().getInventory().setSelectedSlot(0);
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      // the selected item's name above the hotbar fades out after about 2 seconds
+      return 60;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.mc().setScreen(null);
+      ctx.parkMouse();
+      // hold the use key: the game starts using the item and keeps using it while the key is down
+      ctx.mc().options.keyUse.setDown(true);
+    }
+
+    @Override
+    public int settleTicks() {
+      return 15;
+    }
+
+    /**
+     * Problems with the use of the held item: not using it with the animation, or no use ticks left. The use poses and the use state models only apply
+     * while {@code getUseItemRemainingTicks() > 0}; until this patch the client started using interaction tools with 0 ticks left (their use duration
+     * comes from the active modifier, which the client wrote into a detached copy of the tool data, see {@code ToolDataOwnership}).
+     */
+    protected List<String> useProblems(UiTestContext ctx, Item item, ItemUseAnimation animation) {
+      LocalPlayer player = ctx.player();
+      List<String> problems = new ArrayList<>();
+      if (!player.isUsingItem() || !player.getUseItem().is(item)) {
+        problems.add("expected the player using " + BuiltInRegistries.ITEM.getKey(item) + ", using " + player.getUseItem() + " (" + player.isUsingItem() + ")");
+        return problems;
+      }
+      ItemUseAnimation actual = player.getUseItem().getUseAnimation();
+      if (actual != animation) {
+        problems.add("use animation " + actual + ", expected " + animation);
+      }
+      if (player.getUseItemRemainingTicks() <= 0) {
+        problems.add("the client uses the item with " + player.getUseItemRemainingTicks() + " ticks left (use duration " + player.getUseItem().getUseDuration(player)
+                     + "), so no use pose or use state applies: client-side tool data detached from the stack (ToolDataOwnership client thread "
+                     + (ToolDataOwnership.canOwnOnThisThread() ? "ok" : "wrong") + ")?");
+      }
+      return problems;
+    }
+
+    @Override
+    public void cleanup(UiTestContext ctx) {
+      ctx.mc().options.keyUse.setDown(false);
+      if (ctx.player().isUsingItem()) {
+        ctx.player().stopUsingItem();
+      }
+      ctx.mc().options.setCameraType(CameraType.FIRST_PERSON);
+      ctx.runOnServer(() -> ctx.serverLevel().getServer().getPlayerList().getPlayers().getFirst().getInventory().clearContent());
+    }
+  }
+
+  /**
+   * In front of a black wall the player charges a javelin throw (use key held): the throwing module uses {@code ItemUseAnimation.TRIDENT}, 1.21.11's
+   * name for the trident hold ({@code SPEAR} became the kinetic spear jab, so a javelin charged with the jab), and the {@code tconstruct:charging}
+   * item model property is 1.75, the throwing state, with use ticks left on the client. No pixels: the first person throw pose needs the item client
+   * extension.
+   */
+  private static class ThrowUsePoseScenario extends ToolUseScenario {
+    ThrowUsePoseScenario() {
+      super("throw_use_pose", SITE.offset(470, 0, 0));
+    }
+
+    @Override
+    protected ItemStack createStack() {
+      return tool(TinkerTools.javelin.get(), MaterialIds.iron, MaterialIds.wood, MaterialIds.wood, MaterialIds.wood);
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      List<String> problems = useProblems(ctx, TinkerTools.javelin.get(), ItemUseAnimation.TRIDENT);
+      LocalPlayer player = ctx.player();
+      float charging = new TinkerItemProperties.Charging().get(player.getUseItem(), ctx.mc().level, player, 0);
+      if (charging != 1.75f) {
+        problems.add("tconstruct:charging is " + charging + ", expected 1.75 (throwing)");
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(name + ": " + String.join("; ", problems));
+      }
+    }
+  }
+
+  /** Use state of a {@link UseStateModelScenario} */
+  private enum UseState {
+    /** Longbow drawn (use key held): the pulling models change the limb and bowstring textures, so the hotbar icon differs */
+    BOW_PULLING("use_model_bow_pulling", 620, ItemDisplayContext.GUI, CameraType.FIRST_PERSON, ItemUseAnimation.BOW),
+    /** Javelin charging a throw (use key held): the throwing model only changes the third person display transform */
+    JAVELIN_THROWING("use_model_javelin_throwing", 660, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, CameraType.THIRD_PERSON_BACK, ItemUseAnimation.TRIDENT);
+
+    final String id;
+    final int offset;
+    /** Display context in which the state model differs from the idle one */
+    final ItemDisplayContext context;
+    final CameraType camera;
+    final ItemUseAnimation animation;
+
+    UseState(String id, int offset, ItemDisplayContext context, CameraType camera, ItemUseAnimation animation) {
+      this.id = id;
+      this.offset = offset;
+      this.context = context;
+      this.camera = camera;
+      this.animation = animation;
+    }
+  }
+
+  /**
+   * Tool item models dispatch on use states (from 1.21.4 until this patch the generated item definitions only dispatched on {@code tconstruct:broken},
+   * so the pulling and throwing models never showed). In front of a black wall the player holds the tool in hotbar slot 0 and uses it; slots 1 and 2
+   * hold idle copies.
+   * <ul>
+   *   <li>Model: the render state the game's item model resolver builds for the used stack, in the state's display context, must differ from the one
+   *   of the idle copy (model identity; for the javelin's display transform state also the transformed model bounds). Control: the two idle copies
+   *   resolve alike.</li>
+   *   <li>Pixels, bow: the hotbar draws each stack with the player as its owner, so the icon of slot 0 must differ from slot 1's, read from the
+   *   frame the suite captured. Control: slots 1 and 2 are equal and slot 1 shows an icon (differs from the empty slot 8).</li>
+   * </ul>
+   */
+  private static class UseStateModelScenario extends ToolUseScenario {
+    /** Channel difference above which two pixels differ */
+    private static final int PIXEL_DIFFERENCE = 40;
+    /** Least differing pixels between the used icon and the idle one; least icon pixels of the idle slot against the empty slot (the control) */
+    private static final int MIN_ICON_DIFFERENCE = 20, MIN_ICON_PIXELS = 60;
+    private final UseState state;
+
+    UseStateModelScenario(UseState state) {
+      super(state.id, SITE.offset(state.offset, 0, 0));
+      this.state = state;
+    }
+
+    @Override
+    protected ItemStack createStack() {
+      return switch (state) {
+        case BOW_PULLING -> tool(TinkerTools.longbow.get(), MaterialIds.wood, MaterialIds.wood, MaterialIds.wood, MaterialIds.string);
+        case JAVELIN_THROWING -> tool(TinkerTools.javelin.get(), MaterialIds.iron, MaterialIds.wood, MaterialIds.wood, MaterialIds.wood);
+      };
+    }
+
+    @Override
+    protected void addItems(Inventory inventory) {
+      ItemStack tool = inventory.getItem(0);
+      inventory.setItem(1, tool.copy());
+      inventory.setItem(2, tool.copy());
+      if (state == UseState.BOW_PULLING) {
+        inventory.setItem(3, new ItemStack(Items.ARROW, 64));
+      }
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.mc().particleEngine.clearParticles();
+      ctx.mc().options.setCameraType(state.camera);
+      // a standing player never turns its body, it only clamps it to 50 degrees of the head: face the body forward so the frame does not depend on
+      // what ran before
+      LocalPlayer player = ctx.player();
+      player.yBodyRot = player.yBodyRotO = player.yHeadRot = player.yHeadRotO = player.getYRot();
+      super.open(ctx);
+    }
+
+    @Override
+    public int settleTicks() {
+      // the longbow reaches its second pulling stage
+      return 20;
+    }
+
+    /** Render state the game's item model resolver builds for the stack held by the player */
+    private TrackingItemStackRenderState resolve(UiTestContext ctx, LocalPlayer player, ItemStack stack) {
+      TrackingItemStackRenderState renderState = new TrackingItemStackRenderState();
+      ctx.mc().getItemModelResolver().updateForLiving(renderState, stack, state.context, player);
+      return renderState;
+    }
+
+    /** Region of the icon of a hotbar slot in image pixels (x0, y0, x1, y1), one GUI pixel inside the 16 x 16 icon */
+    private static int[] slotRegion(UiTestContext ctx, NativeImage image, int slot) {
+      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+      float scale = image.getWidth() / (float) guiWidth;
+      // Gui#renderItemHotbar: x = screen center - 90 + slot * 20 + 2, y = GUI height - 19
+      int x = guiWidth / 2 - 90 + slot * 20 + 2, y = guiHeight - 19;
+      return new int[] {Math.round((x + 1) * scale), Math.round((y + 1) * scale), Math.round((x + 15) * scale), Math.round((y + 15) * scale)};
+    }
+
+    /** Pixels differing between the icons of two hotbar slots */
+    private static int iconDifference(UiTestContext ctx, NativeImage image, int slotA, int slotB) {
+      int[] a = slotRegion(ctx, image, slotA), b = slotRegion(ctx, image, slotB);
+      int count = 0;
+      for (int dy = 0; dy < a[3] - a[1]; dy++) {
+        for (int dx = 0; dx < a[2] - a[0]; dx++) {
+          int colorA = image.getPixel(a[0] + dx, a[1] + dy), colorB = image.getPixel(b[0] + dx, b[1] + dy);
+          int difference = Math.max(Math.abs(ARGB.red(colorA) - ARGB.red(colorB)), Math.max(Math.abs(ARGB.green(colorA) - ARGB.green(colorB)), Math.abs(ARGB.blue(colorA) - ARGB.blue(colorB))));
+          if (difference > PIXEL_DIFFERENCE) {
+            count++;
+          }
+        }
+      }
+      return count;
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      LocalPlayer player = ctx.player();
+      List<String> problems = useProblems(ctx, player.getInventory().getItem(0).getItem(), state.animation);
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(name + ": " + String.join("; ", problems));
+      }
+      Inventory inventory = player.getInventory();
+      ItemStack used = inventory.getItem(0), idle = inventory.getItem(1), idleCopy = inventory.getItem(2);
+      // model: the used stack resolves to another model than the idle copy, the two idle copies alike
+      TrackingItemStackRenderState usedState = resolve(ctx, player, used), idleState = resolve(ctx, player, idle), copyState = resolve(ctx, player, idleCopy);
+      if (!idleState.getModelIdentity().equals(copyState.getModelIdentity())) {
+        problems.add("control, the two idle copies resolve to different item models in " + state.context);
+      } else if (usedState.getModelIdentity().equals(idleState.getModelIdentity())) {
+        problems.add("the " + state.name().toLowerCase(Locale.ROOT) + " stack resolves to the idle item model in " + state.context
+                     + ": the item definition does not dispatch on the use state");
+      }
+      if (state.context != ItemDisplayContext.GUI && usedState.getModelBoundingBox().equals(idleState.getModelBoundingBox())) {
+        problems.add("the " + state.name().toLowerCase(Locale.ROOT) + " model has the idle display transform in " + state.context + " (bounds "
+                     + usedState.getModelBoundingBox() + ")");
+      }
+      if (state.context == ItemDisplayContext.GUI) {
+        // the frame the suite captured just before close() (RenderTargetCapture, no frame rendered in between)
+        try (NativeImage image = RenderTargetCapture.capture(ctx.mc().getMainRenderTarget(), false)) {
+          int used0 = iconDifference(ctx, image, 0, 1), idle12 = iconDifference(ctx, image, 1, 2), icon = iconDifference(ctx, image, 1, 8);
+          TConstruct.LOG.info("{}: hotbar icon differences: used vs idle {}, idle vs idle {}, idle vs empty {}", name, used0, idle12, icon);
+          if (icon < MIN_ICON_PIXELS || idle12 > 2) {
+            problems.add("control, hotbar slots 1 and 2 must show the same icon (" + idle12 + " pixels differ, at most 2) and slot 1 an icon (" + icon
+                         + " pixels against the empty slot 8, at least " + MIN_ICON_PIXELS + ")");
+          } else if (used0 < MIN_ICON_DIFFERENCE) {
+            problems.add("the hotbar icon of the " + state.name().toLowerCase(Locale.ROOT) + " stack is the idle icon (" + used0 + " pixels differ from slot 1, at least "
+                         + MIN_ICON_DIFFERENCE + " expected)");
+          }
+        }
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(name + ": " + String.join("; ", problems));
+      }
+    }
+  }
+
+  /**
+   * No menu: {@code ToolDataOwnership#canOwnOnThisThread} is true on the client thread (where the scenarios run) and false on a new thread. Its client
+   * thread came from {@code FMLClientSetupEvent#enqueueWork} from M5 until this patch, which runs on FML's {@code modloading-sync-worker}, so every
+   * client-side tool write went into a detached copy (the local player used interaction tools with 0 ticks left, see {@link ToolUseScenario}).
+   */
+  private static class ToolDataClientThreadScenario implements UiTestScenario {
+    private static final String NAME = "tool_data_client_thread";
+
+    @Override
+    public Identifier id() {
+      return TConstruct.getResource(NAME);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {}
+
+    @Override
+    public int prepareSettleTicks() {
+      return 1;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.mc().setScreen(null);
+      ctx.parkMouse();
+    }
+
+    @Override
+    public int settleTicks() {
+      return 2;
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      if (!ctx.mc().isSameThread()) {
+        throw new IllegalStateException(NAME + ": the scenario does not run on the client thread (" + Thread.currentThread().getName() + "), the check proves nothing");
+      }
+      List<String> problems = new ArrayList<>();
+      if (!ToolDataOwnership.canOwnOnThisThread()) {
+        problems.add("tools may not give stacks their own data on the client thread " + Thread.currentThread().getName());
+      }
+      AtomicBoolean other = new AtomicBoolean(true);
+      Thread thread = new Thread(() -> other.set(ToolDataOwnership.canOwnOnThisThread()), "uitest-tool-data-thread");
+      thread.start();
+      try {
+        thread.join(5000);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException(NAME + ": interrupted waiting for the other thread", e);
+      }
+      if (thread.isAlive()) {
+        problems.add("the other thread did not finish");
+      } else if (other.get()) {
+        problems.add("control, tools may give stacks their own data on a new thread too, the check proves nothing");
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(NAME + ": " + String.join("; ", problems));
+      }
     }
   }
 }
