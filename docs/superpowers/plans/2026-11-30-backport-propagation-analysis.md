@@ -342,3 +342,13 @@ only on request. Release per line at the end of its tier (one tag pair per line 
 8. **Deploy 3.11.7 / Mantle 1.12.3 to the Prism `1.21.1` instance** after the tags. (a) Yes, with the old jars moved to `mods-backup` as in
    hotfix 2; (b) no. **Recommendation: (a)** — it is the line that is actually played (needs your explicit OK when the time comes).
    **Answered 2026-12-01: (a)** — deploy after the tags; tags and deploy still each need the user's explicit OK at that moment.
+
+## Deferred findings
+
+From the 1.21.1 release delta review (2026-12-01):
+1. `OptionalModReferenceTest` (1.21.1 `bce010d149`, `src/test/java/slimeknights/tconstruct/common/OptionalModReferenceTest.java:101`) has no
+   positive detection control: the "> 10 classes" control proves the scan finds annotated classes, not that it detects a reference. Add a
+   second test running `optionalReferences` on a test fixture annotated `@EventBusSubscriber` that uses a JEI type (expects a non-empty
+   list). Do it in the first line that ports the guard and carry it to the others.
+2. Same file, Javadoc lines 27-33: says "classes FML always loads" but only scans annotated classes (classes loaded transitively by the
+   `@Mod` constructor or a subscriber's `<clinit>` are not covered). Make the text precise.
