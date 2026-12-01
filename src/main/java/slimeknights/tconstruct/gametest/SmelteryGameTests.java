@@ -9,7 +9,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -20,6 +22,7 @@ import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.fluids.TinkerFluids;
 import slimeknights.tconstruct.library.recipe.FluidValues;
 import slimeknights.tconstruct.smeltery.TinkerSmeltery;
+import slimeknights.tconstruct.smeltery.block.ChannelBlock;
 import slimeknights.tconstruct.smeltery.block.FaucetBlock;
 import slimeknights.tconstruct.smeltery.block.component.SearedTankBlock.TankType;
 import slimeknights.tconstruct.smeltery.block.controller.ControllerBlock;
@@ -290,6 +293,45 @@ public class SmelteryGameTests {
       helper.assertTrue(contains(alloyerBe, TinkerFluids.moltenAmethystBronze.get()),
         "expected molten amethyst bronze in alloyer tank");
     });
+  }
+
+  /**
+   * A channel placed without {@code getStateForPlacement} ({@code /setblock}, structures) takes its powered state from the real
+   * neighbor signal: unpowered on its own, powered next to a redstone block even when the placed state says unpowered, without
+   * touching its down connection. Losing the signal afterwards still clears the down connection, as before.
+   */
+  @GameTest(template = "gametest/empty_5x5x5", timeoutTicks = 100)
+  public static void channel_placed_takes_neighbor_power(GameTestHelper helper) {
+    ServerLevel level = helper.getLevel();
+    BlockState channel = TinkerSmeltery.searedChannel.get().defaultBlockState();
+    helper.assertFalse(channel.getValue(ChannelBlock.POWERED), "channel default state is powered");
+
+    // no signal: stays unpowered
+    BlockPos unpowered = helper.absolutePos(new BlockPos(1, 2, 1));
+    level.setBlockAndUpdate(unpowered.below(), TinkerSmeltery.searedBasin.get().defaultBlockState());
+    level.setBlockAndUpdate(unpowered, channel.setValue(ChannelBlock.DOWN, true));
+    helper.assertTrue(!level.getBlockState(unpowered).getValue(ChannelBlock.POWERED) && level.getBlockState(unpowered).getValue(ChannelBlock.DOWN),
+                      "unpowered channel changed on placement: " + level.getBlockState(unpowered));
+
+    // next to a redstone block: powered, placed with the default state and with an explicitly unpowered one (a saved structure)
+    BlockPos redstone = helper.absolutePos(new BlockPos(3, 2, 2));
+    level.setBlockAndUpdate(redstone, Blocks.REDSTONE_BLOCK.defaultBlockState());
+    BlockPos powered = redstone.west();
+    level.setBlockAndUpdate(powered.below(), TinkerSmeltery.searedBasin.get().defaultBlockState());
+    level.setBlockAndUpdate(powered, channel.setValue(ChannelBlock.DOWN, true));
+    helper.assertTrue(level.getBlockState(powered).getValue(ChannelBlock.POWERED) && level.getBlockState(powered).getValue(ChannelBlock.DOWN),
+                      "channel next to a redstone block is not powered with its down connection: " + level.getBlockState(powered));
+    BlockPos explicit = redstone.north();
+    level.setBlockAndUpdate(explicit, channel.setValue(ChannelBlock.POWERED, false));
+    helper.assertTrue(level.getBlockState(explicit).getValue(ChannelBlock.POWERED),
+                      "channel placed unpowered next to a redstone block did not pick up the signal: " + level.getBlockState(explicit));
+
+    // losing the signal clears the down connection (existing redstone behavior)
+    level.setBlockAndUpdate(redstone, Blocks.AIR.defaultBlockState());
+    BlockState after = level.getBlockState(powered);
+    helper.assertTrue(!after.getValue(ChannelBlock.POWERED) && !after.getValue(ChannelBlock.DOWN),
+                      "channel losing its signal should be unpowered without down connection: " + after);
+    helper.succeed();
   }
 
   /**
