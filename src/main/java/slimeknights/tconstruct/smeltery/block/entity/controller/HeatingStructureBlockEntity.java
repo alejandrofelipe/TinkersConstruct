@@ -628,8 +628,10 @@ public abstract class HeatingStructureBlockEntity extends NameableBlockEntity im
     // 1.21: writeBlockPos stores an INT_ARRAY, so no TAG_COMPOUND guard — readBlockPos's Optional handles missing keys
     NbtUtils.readBlockPos(nbt, TAG_ERROR_POS).ifPresent(pos -> this.errorPos = pos.offset(this.worldPosition));
     fuelModule.readFromTag(nbt);
-    if (nbt.contains(TAG_TEXTURE, Tag.TAG_STRING)) {
-      texture = RetexturedHelper.getBlock(nbt.getString(TAG_TEXTURE));
+    // saving skips air, so a missing tag means no texture (also clears a client copy that held one)
+    Block oldTexture = texture;
+    texture = RetexturedHelper.getBlock(nbt.getString(TAG_TEXTURE));
+    if (oldTexture != texture) {
       RetexturedHelper.onTextureUpdated(this);
     }
   }

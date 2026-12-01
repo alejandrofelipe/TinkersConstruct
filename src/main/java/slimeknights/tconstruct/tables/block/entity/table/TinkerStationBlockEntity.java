@@ -348,8 +348,10 @@ public class TinkerStationBlockEntity extends RetexturedTableBlockEntity impleme
   @Override
   public void loadAdditional(CompoundTag tags, HolderLookup.Provider registries) {
     super.loadAdditional(tags, registries);
-    if (tags.contains(MATERIAL_TAG, Tag.TAG_STRING)) {
-      material = Objects.requireNonNullElse(MaterialVariantId.tryParse(tags.getString(MATERIAL_TAG)), IMaterial.UNKNOWN_ID);
+    // saving skips the unknown material, so a missing tag means unknown (also clears a client copy that held a material)
+    MaterialVariantId oldMaterial = material;
+    material = tags.contains(MATERIAL_TAG, Tag.TAG_STRING) ? Objects.requireNonNullElse(MaterialVariantId.tryParse(tags.getString(MATERIAL_TAG)), IMaterial.UNKNOWN_ID) : IMaterial.UNKNOWN_ID;
+    if (!oldMaterial.equals(material)) {
       RetexturedHelper.onTextureUpdated(this);
     }
   }

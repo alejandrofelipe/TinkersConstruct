@@ -15,7 +15,6 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import slimeknights.tconstruct.smeltery.block.entity.CastingBlockEntity;
 
 import javax.annotation.Nonnull;
-import java.util.Objects;
 
 @RequiredArgsConstructor
 public class CastingFluidHandler implements IFluidHandler {
@@ -175,15 +174,10 @@ public class CastingFluidHandler implements IFluidHandler {
   /** Reads the tank from Tag */
   public void readFromTag(HolderLookup.Provider registries, CompoundTag nbt) {
     capacity = nbt.getInt(TAG_CAPACITY);
-    if (nbt.contains(TAG_FLUID, Tag.TAG_COMPOUND)) {
-      setFluid(FluidStack.parseOptional(registries, nbt.getCompound(TAG_FLUID)));
-    }
-    if (nbt.contains(TAG_FILTER, Tag.TAG_STRING)) {
-      Fluid fluid = BuiltInRegistries.FLUID.get(Objects.requireNonNull(ResourceLocation.tryParse(nbt.getString(TAG_FILTER))));
-      if (fluid != null) {
-        filter = fluid;
-      }
-    }
+    // saving skips an empty fluid and filter, so a missing key means empty (a client copy may still hold the previous ones)
+    setFluid(nbt.contains(TAG_FLUID, Tag.TAG_COMPOUND) ? FluidStack.parseOptional(registries, nbt.getCompound(TAG_FLUID)) : FluidStack.EMPTY);
+    ResourceLocation filterName = nbt.contains(TAG_FILTER, Tag.TAG_STRING) ? ResourceLocation.tryParse(nbt.getString(TAG_FILTER)) : null;
+    filter = filterName == null ? Fluids.EMPTY : BuiltInRegistries.FLUID.get(filterName);
   }
 
   /** Write the tank from NBT */
