@@ -330,7 +330,7 @@ only on request. Release per line at the end of its tier (one tag pair per line 
    D5/D6. **Recommendation: (a)**. **Answered 2026-12-01: (a)** — take all of D1–D6.
 5. **uitest harness on old lines.** (a) Write the new guards with the line's own Mantle API (render target read in `close()`, as 1.21.1 did),
    `mantle_range` unchanged; (b) port Mantle's `captureFrame` / `setScreen` / `UiTestTags` to each Mantle line and raise `mantle_range`.
-   **Recommendation: (a)** — no new Mantle minimums for a test-only gain.
+   **Recommendation: (a)** — no new Mantle minimums for a test-only gain. **Answered 2026-12-01: (a)**.
 6. **Mantle minimum for the hearts fix.** (a) Keep `mantle_range` and recommend the new Mantle (Tinkers 3.18.1 precedent: with the old Mantle
    the hearts bug stays, nothing crashes); (b) raise the range on every line. **Recommendation: (a)** (except 1.21.11, see 2).
 7. **Release cadence.** (a) One release per line per tier; (b) one release per line at the end of all its packages. **Recommendation: (a)**:
