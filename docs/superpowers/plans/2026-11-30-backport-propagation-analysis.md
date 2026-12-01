@@ -140,6 +140,7 @@ Checks: E1 `Map<FluidStack, …> cache = new ConcurrentHashMap` on 1.21.3/1.21.5
 | F1 | Mantle `UiTestContext#setScreen(null)` closes the server menu (self-check `mantle:menu_close`) | latent (the default `close()` calls `mc.setScreen(null)` directly) | ✅ (`0fd92b72` / `55c5169e`) | Port only if a new armor scenario flakes after a block menu scenario (the 1.21.11 full suite passes today). |
 | F2 | uitest skips the accessibility onboarding screen | ? (fresh worktrees ran fine in hotfix 2 and the 1.21.1 backport) | ✅ (`9464f405`) | If a new worktree stalls on it, seed `onboardAccessibility:false` in the run dir's `options.txt`; no Mantle change. |
 | F3 | Mantle uitest harness (`captureFrame`, `setScreen`, `clearInventory`, `UiTestTags`, progress, input isolation) | absent | ✅ | Porting it means a Mantle patch per line and a `mantle_range` raise (decision D5). |
+| F5 | **Suite UX of the uitest harness**: onboarding skip (`9464f405`), OS input isolation (`4905659e`, self-check `mantle:input_isolation`), clock paused while Shift/Ctrl/Alt are held (`045ce032`), progress bar + `uitest n/N` title hidden from every capture (`c73f7350`, `1c0d23e3`, `21fe070f`, self-check `mantle:progress_hidden`) | absent | ✅ | **Decided 2026-12-01: port to every line this round**, as package `P-<line>-F`, **first** in each line (before its uitest runs). Suite-internal: Tinkers never calls it, so `mantle_range` does not change (unlike F3) and it rides the Mantle bump each line already gets. The progress bar may be dropped on a line (title kept) if its self-check cannot prove the bar never reaches a capture there. ≈1–1.5 h per line. |
 | F4 | Contract guards (block entity sync/round trip, handler registration, recipe sync, golden diff) | ✅ BE sync on 1.21.1 … 1.21.8 (hotfix 2), round trip + handler/recipe guards on 1.21.10 tip | ✅ | No action. |
 
 ### Already everywhere (no action)
@@ -280,7 +281,7 @@ needs none.
 
 ### 3.4 Order and dependencies
 
-- **Within a line:** A → B1 → C → B2 → D → E → R. B1 before B2 on 1.21.10/1.21.11 (the thread fix and N1 are prerequisites of the use
+- **Within a line:** F (suite UX, F5; added 2026-12-01) → A → B1 → C → B2 → D → E → R. B1 before B2 on 1.21.10/1.21.11 (the thread fix and N1 are prerequisites of the use
   pose guards); C before B2 on 1.21.4 … 1.21.10 (C creates `ToolClientEvents#registerClientExtensions`, B2 extends it, as in the 26.x
   history). A, D, E have no dependency and can be reordered. The Mantle commits of a line (A3, D5, D7 …) go into that line's Mantle
   worktree; one Mantle bump per line release.
