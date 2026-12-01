@@ -37,8 +37,8 @@ public class SlimeEntityGameTests {
 
   /**
    * Size sets the bounding box, health and attack damage of every Tinkers slime. The bounding box, eye height and spawn box match the vanilla slime's
-   * at the same size (vanilla: {@code sized(0.52F, 0.52F)}, eye height 0.325, spawn box scale 4, all scaled by the size). From the 1.21.1 port to the
-   * post-M8 patch the Tinkers types kept the 1.20.1 base {@code sized(2.04F, 2.04F)}, which 1.20.5+ scales by the size again: 4x too wide.
+   * at the same size (vanilla: {@code sized(0.52F, 0.52F)}, eye height 0.325, spawn box scale 4, all scaled by the size). From the 1.21.1 port until the
+   * slime size fix the Tinkers types kept the 1.20.1 base {@code sized(2.04F, 2.04F)}, which 1.20.5+ scales by the size again: 4x too wide.
    */
   @TinkerGameTest(template = "gametest/empty_9x9x9", timeoutTicks = 20)
   public static void tinker_slimes_size(GameTestHelper helper) {
