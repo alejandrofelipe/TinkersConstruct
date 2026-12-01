@@ -67,12 +67,17 @@ Checks: A1 `git grep withMountPermit` (2 files on 26.x, 0 elsewhere); A2 `sized\
 | # | Fix | 1.21.1 | 1.21.4 | 1.21.5 | 1.21.8 | 1.21.10 | 1.21.11 | 26.1.2 | 26.2 | Source commits |
 |---|---|---|---|---|---|---|---|---|---|---|
 | B1.1 | Tool item models dispatch on use states (bow pulling, crossbow charge/loaded, staff charging, shield blocking, javelin throwing, rod cast) | — (legacy `ItemOverrides`) | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ 3.17.2 | ✅ 3.18.2 | 26.2 `98b4de0535`, `125b5c4489`, `2aee9d877b`, `9e1638235a` (+ uitest `42f7e001a8`, `25ceb46b76`, `fc5d164c9e`); 26.1.2 `0a8b68fa5c`, `2bddb9430e`, `91841d56c2`, `c537c5191c` |
-| B1.2 | `ToolDataOwnership` client thread from the render thread (else the local player uses interaction tools with 0 use ticks: no use pose, and the `tconstruct:charging` property never reaches the use state models) | — (no `ToolDataOwnership`) | — | — | — | ❌* | ❌* | ✅ | ✅ | 26.2 `6d5238b2c1` (guard `tool_data_client_thread` in `e5f1558004`); 26.1.2 `4e8a943638` |
+| B1.2 | `ToolDataOwnership` client thread from the render thread (else the local player uses interaction tools with 0 use ticks: no use pose, and the `tconstruct:charging` property never reaches the use state models) | — (no `ToolDataOwnership`) | — | — | — | —† | —† | ✅ | ✅ | 26.2 `6d5238b2c1` (guard `tool_data_client_thread` in `e5f1558004`); 26.1.2 `4e8a943638` |
 | B1.3 | N1: throwing uses `ItemUseAnimation.TRIDENT` (1.21.11 renamed the trident hold; `SPEAR` became the spear jab) | — | — | — | — | — (`SPEAR` is still the trident hold) | ❌ | ✅ | ✅ | part of 26.2 `e5f1558004` / 26.1.2 `2b4e6ef2c7` (3 lines: `ThrowingModule`, `TinkerItemProperties.Charging`, `ModifiableItemClientExtension`) |
 
 Checks: B1.1 the 3.18.2 plan verified the broken-only `toolItem` on every intermediate line; B1.2 `setClientThread` inside `enqueueWork`
 in `ToolClientEvents` on 1.21.10 (`:207`) and 1.21.11 (`:242`), `getRunningThread` only on 26.x; B1.3 `ItemUseAnimation.SPEAR` in
 `ThrowingModule:65`, `TinkerItemProperties:97`, `ModifiableItemClientExtension:101` on 1.21.11.
+
+† B1.2 corrected 2026-12-01 (1.21.11 release review): on NeoForge 21.10.64 and 21.11.48 `ClientModLoader.onResourceReload` passes the
+reload's apply executor (the render thread) as the sync executor of `ModLoader.dispatchParallelEvent`, so `enqueueWork` already runs on the
+render thread; only 26.x uses `ModWorkManager.syncExecutor()` (the `modloading-sync-worker`). The guard `tool_data_client_thread` passes on
+1.21.11 without `4e8a943638`, which is not picked there; P-12110-B1 drops it too (keep the scenario as an invariant guard).
 
 ### B2. Client extensions (dead since 1.21.4: NeoForge 21.2+ removed `initializeClient`)
 
@@ -366,3 +371,10 @@ From the release review of Tinkers 3.18.3 / 3.17.3 (2026-12-01):
 7. No positive control for `@Mod` (fixtures use `@EventBusSubscriber` only; `OptionalModReferenceTest.java:47,172`).
 8. 26.1.2 `e3a5543cf5` does not compile alone (bisect only).
 9. Mantle has no equivalent guard.
+From the 1.21.11 release review (Fable, 2026-12-01; no blocker, no important):
+
+10. 1.21.11 `7a14a93fdd` compiles only together with `399e53d015` (`FluidTintSource` is absent on the line; bisect only, same as item 8).
+11. `use_model_javelin_throwing` on 1.21.11 was red only before the TRIDENT fix (N1), never with the use state dispatch alone; the bow
+    scenario has the measured red for the same mechanism.
+12. Each later line's pick of B2 should drop the "post-M8 patch" / "Since 26.2" version labels from comments in the same adaptation
+    commit as the use state comments (`6d0ef50719` did it only for B1 on 1.21.11; B2 fixed there in the review batch).
