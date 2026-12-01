@@ -327,7 +327,7 @@ only on request. Release per line at the end of its tier (one tag pair per line 
    1.21.1 and keeps B2 small; revisit if the intermediate lines ever get players. **Answered 2026-12-01: (a)** — upstream zoom parity.
 4. **Upstream behaviour changes in D for 1.21.1** (channel unpowered default, `insideCheck` restored, creeper head only in the drops).
    (a) Take them (they shipped on 1.21.10+ without complaints; existing worlds keep their channel states); (b) take only D1 (cast chest) and
-   D5/D6. **Recommendation: (a)**.
+   D5/D6. **Recommendation: (a)**. **Answered 2026-12-01: (a)** — take all of D1–D6.
 5. **uitest harness on old lines.** (a) Write the new guards with the line's own Mantle API (render target read in `close()`, as 1.21.1 did),
    `mantle_range` unchanged; (b) port Mantle's `captureFrame` / `setScreen` / `UiTestTags` to each Mantle line and raise `mantle_range`.
    **Recommendation: (a)** — no new Mantle minimums for a test-only gain.
