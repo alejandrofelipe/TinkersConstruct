@@ -732,31 +732,6 @@ public class TinkerUiTestScenarios {
     }
   }
 
-  /** Clickable ingredient JEI's screen helper (which calls our {@code GuiContainerTankHandler} and its own slot logic) finds at the point */
-  @Nullable
-  private static IClickableIngredient<?> jeiClickableAt(Screen screen, int x, int y, Predicate<IClickableIngredient<?>> expected, List<String> found) {
-    IJeiRuntime runtime = JEIPlugin.runtime;
-    if (runtime == null) {
-      throw new IllegalStateException("JEI runtime not captured - onRuntimeAvailable never fired");
-    }
-    List<IClickableIngredient<?>> clickables = runtime.getScreenHelper().getClickableIngredientUnderMouse(screen, x, y).toList();
-    for (IClickableIngredient<?> clickable : clickables) {
-      Rect2i area = clickable.getArea();
-      found.add(clickable.getTypedIngredient().getIngredient() + " @ " + area.getX() + "," + area.getY() + " " + area.getWidth() + "x" + area.getHeight());
-    }
-    return clickables.stream().filter(expected).findFirst().orElse(null);
-  }
-
-  /** Predicate for a clickable fluid ingredient */
-  private static Predicate<IClickableIngredient<?>> isFluid(Fluid fluid) {
-    return clickable -> clickable.getTypedIngredient().getIngredient(NeoForgeTypes.FLUID_STACK).filter(stack -> stack.is(fluid)).isPresent();
-  }
-
-  /** Predicate for a clickable item ingredient */
-  private static Predicate<IClickableIngredient<?>> isItem(Item item) {
-    return clickable -> clickable.getTypedIngredient().getIngredient(VanillaTypes.ITEM_STACK).filter(stack -> stack.is(item)).isPresent();
-  }
-
   /** First point of the screen (in screen coordinates) whose fluid under the mouse is the given fluid, or null */
   @Nullable
   private static int[] findFluid(AbstractContainerScreen<?> screen, IScreenWithFluidTank tanks, Fluid fluid) {
@@ -773,9 +748,11 @@ public class TinkerUiTestScenarios {
 
   /**
    * JEI clickable ingredients on our screens must have their area in screen coordinates, like the mouse position JEI checks them against.
-   * Once the screen shows the target, asks JEI's screen helper for the ingredient there in a client tick (no mouse movement: the 1.21.1
-   * suite has no input isolation) and checks the area contains the point. Slot targets set the screen's hovered slot first, which vanilla
-   * otherwise updates from the mouse on render and JEI reads for slots.
+   * Once the screen shows the target, asks JEI's screen helper for the ingredient there in a client tick, passing the point directly (the
+   * suite isolates the game from OS mouse input, so the cursor is never moved) and checks the area contains the point. Slot targets set the
+   * screen's hovered slot first, which vanilla otherwise updates from the mouse on render and JEI reads for slots.
+   * The JEI helpers live in this class, not in {@link TinkerUiTestScenarios}: FML loads that {@code @EventBusSubscriber} class without JEI
+   * installed too, and a JEI type in its methods fails mod construction ({@code OptionalModReferenceTest}).
    */
   private abstract static class JeiClickableScenario implements UiTestScenario {
     private final String name;
@@ -808,6 +785,31 @@ public class TinkerUiTestScenarios {
     @Nullable
     protected String checkScreen(Screen screen) {
       return null;
+    }
+
+    /** Clickable ingredient JEI's screen helper (which calls our {@code GuiContainerTankHandler} and its own slot logic) finds at the point */
+    @Nullable
+    private static IClickableIngredient<?> jeiClickableAt(Screen screen, int x, int y, Predicate<IClickableIngredient<?>> expected, List<String> found) {
+      IJeiRuntime runtime = JEIPlugin.runtime;
+      if (runtime == null) {
+        throw new IllegalStateException("JEI runtime not captured - onRuntimeAvailable never fired");
+      }
+      List<IClickableIngredient<?>> clickables = runtime.getScreenHelper().getClickableIngredientUnderMouse(screen, x, y).toList();
+      for (IClickableIngredient<?> clickable : clickables) {
+        Rect2i area = clickable.getArea();
+        found.add(clickable.getTypedIngredient().getIngredient() + " @ " + area.getX() + "," + area.getY() + " " + area.getWidth() + "x" + area.getHeight());
+      }
+      return clickables.stream().filter(expected).findFirst().orElse(null);
+    }
+
+    /** Predicate for a clickable fluid ingredient */
+    protected static Predicate<IClickableIngredient<?>> isFluid(Fluid fluid) {
+      return clickable -> clickable.getTypedIngredient().getIngredient(NeoForgeTypes.FLUID_STACK).filter(stack -> stack.is(fluid)).isPresent();
+    }
+
+    /** Predicate for a clickable item ingredient */
+    protected static Predicate<IClickableIngredient<?>> isItem(Item item) {
+      return clickable -> clickable.getTypedIngredient().getIngredient(VanillaTypes.ITEM_STACK).filter(stack -> stack.is(item)).isPresent();
     }
 
     /** Resets the state and starts watching the screen, call from {@link #open} after opening it */
