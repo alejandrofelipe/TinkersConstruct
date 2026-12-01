@@ -77,7 +77,7 @@ class AbstractToolItemModelProviderTest extends BaseMcTest {
 
   @Test
   void useStateOverridesWithoutBrokenOverride_brokenModelStillDispatched() {
-    // an addon tool model whose overrides do not cover broken: up to 3.17.1 the broken condition was emitted, it must not vanish
+    // an addon tool model whose overrides do not cover broken: before the use state fix the broken condition was emitted, it must not vanish
     JsonObject model = itemModel(CHARGING);
     assertThat(model.get("type").getAsString()).isEqualTo("minecraft:condition");
     assertThat(model.get("property").getAsString()).isEqualTo("tconstruct:broken");

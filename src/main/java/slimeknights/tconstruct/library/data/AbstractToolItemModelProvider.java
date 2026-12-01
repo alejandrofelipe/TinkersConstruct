@@ -46,7 +46,7 @@ import java.util.stream.Stream;
  * {@code tconstruct:tool} item model in {@code items/<id>.json}. The legacy source models are read from
  * {@code tool_models/<id>.json} (see {@link #readToolJson}) so the model manager does not try to load them, and the
  * derived legacy models (broken, pulling, charging, blocking...) are only kept in {@link #models} instead of being written.
- * 3.18.2: the legacy {@code overrides} are translated into the item definition's dispatch tree ({@link #dispatch}); display variants
+ * The legacy {@code overrides} are translated into the item definition's dispatch tree ({@link #dispatch}); display variants
  * (blocking...) become generated display models under {@code models/item/} used as the tool's {@code transform_model}.
  */
 public abstract class AbstractToolItemModelProvider extends GenericDataProvider {
@@ -134,7 +134,7 @@ public abstract class AbstractToolItemModelProvider extends GenericDataProvider 
    * the legacy {@code overrides} of {@code tool_models/<id>.json} become the dispatch tree ({@link #dispatch}); a tool without overrides gets
    * its base model, or a {@code minecraft:condition} on {@code tconstruct:broken} when a broken model is given. A broken model given while no
    * override uses {@code tconstruct:broken} wraps the dispatch tree in that condition.
-   * 3.17.2: from 1.21.4 to 3.17.1 only the broken condition was emitted, so no use state model (pulling, blocking, cast...) ever showed.
+   * From 1.21.4 until the use state fix only the broken condition was emitted, so no use state model (pulling, blocking, cast...) ever showed.
    */
   protected void toolItem(Identifier id, JsonObject source, @Nullable JsonObject broken) {
     pendingTools.put(id, new PendingTool(source.deepCopy(), broken == null ? null : broken.deepCopy()));
@@ -159,7 +159,7 @@ public abstract class AbstractToolItemModelProvider extends GenericDataProvider 
     } else {
       model = convertToolDef(tool.base);
     }
-    // a broken model without a broken override (e.g. an addon tool model with only use state overrides) still shows when broken, as up to 3.17.1
+    // a broken model without a broken override (e.g. an addon tool model with only use state overrides) still shows when broken, as before the use state fix
     if (tool.broken != null && !dispatchesBroken) {
       JsonObject condition = new JsonObject();
       condition.addProperty("type", "minecraft:condition");
