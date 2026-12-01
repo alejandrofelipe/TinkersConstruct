@@ -82,6 +82,7 @@ import net.minecraft.world.item.equipment.trim.TrimMaterial;
 import net.minecraft.world.item.equipment.trim.TrimPattern;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.ItemLike;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -245,6 +246,7 @@ public class TinkerUiTestScenarios {
     UiTestScenarios.register(new StationCollapsedScenario());
     UiTestScenarios.register(new StationCollapsedOverlayScenario());
     UiTestScenarios.register(new ExtraHeartsScenario());
+    UiTestScenarios.register(new ExtraHeartsCreativeScenario());
     UiTestScenarios.register(new DynamicBlockModelsScenario());
     UiTestScenarios.register(new HeadItemsScenario());
     UiTestScenarios.register(new DynamicItemIconsScenario());
@@ -1911,9 +1913,14 @@ public class TinkerUiTestScenarios {
     }
   }
 
-  /** No menu: boosts the player past 20 HP and captures the in-world HUD to verify Mantle's custom extra-heart renderer. */
+  /**
+   * No menu: boosts the player past 20 HP and captures the in-world HUD to verify Mantle's custom extra-heart renderer. In survival, as the
+   * health row only draws there; asserts the orange extra hearts in the health row, the positive control for {@code extra_hearts_creative}.
+   */
   private static class ExtraHeartsScenario implements UiTestScenario {
     private final BlockPos pos = SITE.offset(60, 0, 0);
+    /** Game mode before the scenario, restored in cleanup */
+    private GameType previousMode = GameType.CREATIVE;
 
     @Override
     public Identifier id() {
@@ -1922,7 +1929,25 @@ public class TinkerUiTestScenarios {
 
     @Override
     public void prepare(UiTestContext ctx) {
-      ctx.sendCommand("tp @s " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
+      prepareRig(ctx);
+      ctx.sendCommand("gamemode survival");
+    }
+
+    /** Black wall, fixed camera and 40 max health at full health */
+    protected void prepareRig(UiTestContext ctx) {
+      previousMode = Objects.requireNonNull(ctx.mc().gameMode).getPlayerMode();
+      // a fixed camera facing a black concrete wall the scenario builds itself, so nothing behind the HUD (clouds, light terrain) passes for hearts
+      ctx.runOnServer(() -> {
+        ServerLevel level = ctx.serverLevel();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState black = Blocks.BLACK_CONCRETE.defaultBlockState();
+        for (BlockPos block : BlockPos.betweenClosed(pos.offset(-3, -1, -2), pos.offset(3, 4, 1))) {
+          int dz = block.getZ() - pos.getZ();
+          level.setBlockAndUpdate(block, dz == -2 || block.getY() < pos.getY() ? black : air);
+        }
+      });
+      // yaw 180 faces north, onto the wall 1.5 blocks in front of the eyes; pitch 0 so it fills the whole view
+      ctx.sendCommand("tp @s " + (pos.getX() + 0.5) + " " + pos.getY() + " " + (pos.getZ() + 0.5) + " 180 0");
       // 40 max HP -> a full extra heart row, so the custom multi-color rows render; heal to full so all show filled
       ctx.sendCommand("effect give @s minecraft:health_boost 600 4 true");
       ctx.sendCommand("effect give @s minecraft:instant_health 1 20 true");
@@ -1936,10 +1961,111 @@ public class TinkerUiTestScenarios {
     @Override
     public void open(UiTestContext ctx) {
       // no screen — the in-world HUD health bar is the capture target
+      if (!Objects.requireNonNull(ctx.mc().gameMode).canHurtPlayer()) {
+        throw new IllegalStateException("extra_hearts: the player is not in survival (" + ctx.mc().gameMode.getPlayerMode() + "), so no health row draws");
+      }
     }
 
     @Override
-    public void close(UiTestContext ctx) { /* nothing open */ }
+    public void close(UiTestContext ctx) {
+      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+      int left = guiWidth / 2 - 91;
+      // the suite captured this same frame just before close() (RenderTargetCapture, no frame rendered in between)
+      try (NativeImage image = RenderTargetCapture.capture(ctx.mc().getMainRenderTarget(), false)) {
+        int orange = countGuiRegion(image, left, guiHeight - 39, left + 80, guiHeight - 30, guiWidth, guiHeight, "extra_hearts: orange hearts in the health row",
+                                    hued(10, 45, 0.5f, 150));
+        if (orange < 150) {
+          throw new IllegalStateException("extra_hearts: only " + orange + " orange heart pixels in the health row, Mantle's extra hearts are not drawn");
+        }
+      }
+    }
+
+    @Override
+    public void cleanup(UiTestContext ctx) {
+      ctx.sendCommand("gamemode " + previousMode.getName());
+    }
+  }
+
+  /**
+   * Mantle's extra hearts must not draw in creative mode, where vanilla draws no health row: from the 1.21.1 port to the post-M8 patch they did
+   * (NeoForge posts {@code RenderGuiLayerEvent.Pre} before the vanilla health layer checks {@code canHurtPlayer}; upstream checked
+   * {@code shouldDrawSurvivalElements}). Same rig as {@code extra_hearts} (40 max health, black wall), in creative: no orange (Mantle) or red (vanilla)
+   * heart pixels and nothing bright at all in the health row. Positive control in the same frame: the HUD is shown and the hotbar right below the
+   * health row is drawn; {@code extra_hearts} is the positive control for the hearts themselves.
+   */
+  private static class ExtraHeartsCreativeScenario extends ExtraHeartsScenario {
+    @Override
+    public Identifier id() {
+      return TConstruct.getResource("extra_hearts_creative");
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      prepareRig(ctx);
+      ctx.sendCommand("gamemode creative");
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      if (Objects.requireNonNull(ctx.mc().gameMode).canHurtPlayer()) {
+        throw new IllegalStateException("extra_hearts_creative: the player is not in creative (" + ctx.mc().gameMode.getPlayerMode() + ")");
+      }
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      if (ctx.mc().options.hideGui) {
+        throw new IllegalStateException("extra_hearts_creative: control, the HUD is hidden, an empty health row proves nothing");
+      }
+      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+      int left = guiWidth / 2 - 91;
+      IntPredicate bright = color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) >= 80;
+      try (NativeImage image = RenderTargetCapture.capture(ctx.mc().getMainRenderTarget(), false)) {
+        // control: the hotbar (182 x 22 at the bottom center) draws in the same frame, so the HUD is on it
+        int hotbar = countGuiRegion(image, left, guiHeight - 22, left + 182, guiHeight, guiWidth, guiHeight, "extra_hearts_creative: control, the hotbar", bright);
+        if (hotbar < 3000) {
+          throw new IllegalStateException("extra_hearts_creative: control, the hotbar is not drawn (" + hotbar + " bright pixels), an empty health row proves nothing");
+        }
+        int x0 = left, y0 = guiHeight - 39, x1 = left + 80, y1 = guiHeight - 30;
+        int orange = countGuiRegion(image, x0, y0, x1, y1, guiWidth, guiHeight, "extra_hearts_creative: orange (Mantle) hearts in the health row", hued(10, 45, 0.5f, 150));
+        int red = countGuiRegion(image, x0, y0, x1, y1, guiWidth, guiHeight, "extra_hearts_creative: red (vanilla) hearts in the health row",
+                                 hued(0, 10, 0.5f, 120).or(hued(345, 360, 0.5f, 120)));
+        int brightHearts = countGuiRegion(image, x0, y0, x1, y1, guiWidth, guiHeight, "extra_hearts_creative: anything drawn over the black wall in the health row", bright);
+        if (orange >= 10 || red >= 10 || brightHearts >= 30) {
+          throw new IllegalStateException("extra_hearts_creative: a health row draws in creative (" + orange + " orange, " + red + " red, " + brightHearts
+                                          + " bright pixels); Mantle's extra hearts must skip creative like the vanilla health layer");
+        }
+      }
+    }
+  }
+
+  /**
+   * Counts the pixels of a GUI rectangle that pass the test, logging the count and the average color to recalibrate. Fails on a degenerate region,
+   * which would pass a "none match" check trivially.
+   */
+  private static int countGuiRegion(NativeImage image, int gx0, int gy0, int gx1, int gy1, int guiWidth, int guiHeight, String description, IntPredicate test) {
+    int x0 = Math.max(0, Math.round(gx0 * image.getWidth() / (float) guiWidth)), x1 = Math.min(image.getWidth(), Math.round(gx1 * image.getWidth() / (float) guiWidth));
+    int y0 = Math.max(0, Math.round(gy0 * image.getHeight() / (float) guiHeight)), y1 = Math.min(image.getHeight(), Math.round(gy1 * image.getHeight() / (float) guiHeight));
+    if (x1 <= x0 || y1 <= y0) {
+      throw new IllegalStateException(description + ": empty region [" + x0 + "," + y0 + ".." + x1 + "," + y1 + "] in a " + image.getWidth() + "x" + image.getHeight() + " frame");
+    }
+    int matching = 0;
+    long red = 0, green = 0, blue = 0;
+    for (int y = y0; y < y1; y++) {
+      for (int x = x0; x < x1; x++) {
+        int color = image.getPixel(x, y);
+        red += ARGB.red(color);
+        green += ARGB.green(color);
+        blue += ARGB.blue(color);
+        if (test.test(color)) {
+          matching++;
+        }
+      }
+    }
+    int total = (x1 - x0) * (y1 - y0);
+    TConstruct.LOG.info("{}: {} of {} pixels match in [{},{}..{},{}], average #{}", description, matching, total, x0, y0, x1, y1,
+                        String.format("%02X%02X%02X", red / total, green / total, blue / total));
+    return matching;
   }
 
   /** Fills the fluid handler of the block at the position through its capability in one committed transaction, failing unless all of it fits. */
