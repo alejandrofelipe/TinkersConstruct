@@ -333,6 +333,7 @@ only on request. Release per line at the end of its tier (one tag pair per line 
    **Recommendation: (a)** — no new Mantle minimums for a test-only gain. **Answered 2026-12-01: (a)**.
 6. **Mantle minimum for the hearts fix.** (a) Keep `mantle_range` and recommend the new Mantle (Tinkers 3.18.1 precedent: with the old Mantle
    the hearts bug stays, nothing crashes); (b) raise the range on every line. **Recommendation: (a)** (except 1.21.11, see 2).
+   **Answered 2026-12-01: (a)** — keep `mantle_range` and recommend the new Mantle (1.21.11 still `[1.17.1,)` per decision 2).
 7. **Release cadence.** (a) One release per line per tier; (b) one release per line at the end of all its packages. **Recommendation: (a)**:
    tier 2 ships the 3.18.2 parity soon, tier 3 does not block it.
 8. **Deploy 3.11.7 / Mantle 1.12.3 to the Prism `1.21.1` instance** after the tags. (a) Yes, with the old jars moved to `mods-backup` as in
