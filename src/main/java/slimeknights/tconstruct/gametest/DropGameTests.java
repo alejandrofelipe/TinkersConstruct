@@ -5,7 +5,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -44,6 +46,7 @@ import slimeknights.tconstruct.tables.block.entity.chest.CastChestBlockEntity;
 import slimeknights.tconstruct.world.TinkerHeadType;
 import slimeknights.tconstruct.world.TinkerWorld;
 
+import javax.annotation.Nullable;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -313,9 +316,28 @@ public class DropGameTests {
     helper.succeed();
   }
 
+  /** Cast chest item holding the given items list in custom data, like the items dropped by 3.11.6 and earlier */
+  private static ItemStack legacyChest(ListTag items) {
+    CompoundTag tinkerData = new CompoundTag();
+    tinkerData.put("Items", items);
+    CompoundTag custom = new CompoundTag();
+    custom.put("TinkerData", tinkerData);
+    custom.putString("other", "kept");
+    ItemStack legacy = new ItemStack(TinkerTables.castChest);
+    legacy.set(DataComponents.CUSTOM_DATA, CustomData.of(custom));
+    return legacy;
+  }
+
+  /** Asserts the custom data holds no legacy inventory, but keeps the unrelated key */
+  private static void assertNoLegacyData(GameTestHelper helper, @Nullable CustomData data, String what) {
+    helper.assertTrue(data != null && !data.contains("TinkerData") && data.contains("other"), what + " should keep only the unrelated custom data, got " + data);
+  }
+
   /**
    * Cast chests dropped by 3.11.6 and earlier hold the inventory in custom data ({@code TinkerData.Items}, written by the old loot table
-   * but never read back); placing one now restores it, and breaking it again drops the inventory in the container component.
+   * but never read back); placing one now restores it, and breaking it again drops the inventory in the container component. The block
+   * entity keeps the item's custom data, but the legacy inventory in it must not come back: a creative drop or pick-block copy of the changed
+   * chest restores the new inventory, not the legacy one.
    */
   @GameTest(template = "gametest/empty_5x5x5", timeoutTicks = 100)
   public static void cast_chest_reads_legacy_item_inventory(GameTestHelper helper) {
@@ -323,16 +345,44 @@ public class DropGameTests {
     // the old loot table copied the block entity's "Items" list, which is the chest item handler's serialized list
     ItemStackHandler handler = new ItemStackHandler(1);
     handler.setStackInSlot(0, ingots.copy());
-    CompoundTag tinkerData = new CompoundTag();
-    tinkerData.put("Items", handler.serializeNBT(helper.getLevel().registryAccess()).getList("Items", CompoundTag.TAG_COMPOUND));
-    CompoundTag custom = new CompoundTag();
-    custom.put("TinkerData", tinkerData);
-    ItemStack legacy = new ItemStack(TinkerTables.castChest);
-    legacy.set(DataComponents.CUSTOM_DATA, CustomData.of(custom));
+    ItemStack legacy = legacyChest(handler.serializeNBT(helper.getLevel().registryAccess()).getList("Items", CompoundTag.TAG_COMPOUND));
 
-    CastChestBlockEntity chest = placeChest(helper, legacy, new BlockPos(2, 1, 2));
+    CastChestBlockEntity chest = placeChest(helper, legacy.copy(), new BlockPos(2, 1, 2));
     assertContents(helper, chest, ingots);
     assertDroppedContents(helper, breakChest(helper, chest.getBlockPos()), ingots);
+
+    // changed after placement, then copied by pick-block and broken in creative
+    CastChestBlockEntity changed = placeChest(helper, legacy.copy(), new BlockPos(1, 1, 1));
+    ItemStack nuggets = new ItemStack(TinkerSmeltery.nuggetCast.get(), 1);
+    changed.getItemHandler().setStackInSlot(0, nuggets.copy());
+    ItemStack picked = new ItemStack(TinkerTables.castChest);
+    picked.applyComponents(changed.collectComponents());
+    assertNoLegacyData(helper, picked.get(DataComponents.CUSTOM_DATA), "the pick-block copy of a changed legacy chest");
+    breakAsPlayer(helper, changed.getBlockPos(), GameType.CREATIVE);
+    List<ItemEntity> drops = itemsAt(helper, changed.getBlockPos());
+    helper.assertTrue(drops.size() == 1, "expected a single creative drop, got " + drops);
+    ItemStack creativeDrop = drops.get(0).getItem().copy();
+    drops.get(0).discard();
+    assertNoLegacyData(helper, creativeDrop.get(DataComponents.CUSTOM_DATA), "the creative drop of a changed legacy chest");
+    assertContents(helper, placeChest(helper, creativeDrop, new BlockPos(3, 1, 3)), nuggets);
+    assertContents(helper, placeChest(helper, picked, new BlockPos(3, 1, 1)), nuggets);
+    helper.succeed();
+  }
+
+  /**
+   * Cast chests from a 1.20 world hold the 1.20 stack format in the legacy custom data (opaque to the data fixer): the byte {@code Count}
+   * the 1.21 item codec does not read, so placing one restored a single cast per slot.
+   */
+  @GameTest(template = "gametest/empty_5x5x5", timeoutTicks = 100)
+  public static void cast_chest_reads_legacy_1_20_counts(GameTestHelper helper) {
+    ItemStack ingots = new ItemStack(TinkerSmeltery.ingotCast.get(), 3);
+    CompoundTag item = new CompoundTag();
+    item.putInt("Slot", 0);
+    item.putString("id", BuiltInRegistries.ITEM.getKey(ingots.getItem()).toString());
+    item.putByte("Count", (byte) ingots.getCount());
+    ListTag items = new ListTag();
+    items.add(item);
+    assertContents(helper, placeChest(helper, legacyChest(items), new BlockPos(2, 1, 2)), ingots);
     helper.succeed();
   }
 }
