@@ -378,3 +378,8 @@ From the 1.21.11 release review (Fable, 2026-12-01; no blocker, no important):
     scenario has the measured red for the same mechanism.
 12. Each later line's pick of B2 should drop the "post-M8 patch" / "Since 26.2" version labels from comments in the same adaptation
     commit as the use state comments (`6d0ef50719` did it only for B1 on 1.21.11; B2 fixed there in the review batch).
+13. From the 1.21.11 delta review: cleanup tasks that call `ctx.serverLevel()` inside `runOnServer` (`ToolUseScenario`,
+    `hidden_effects_hud`, `jei_tool_inventory_transfer`) can log a FATAL when the scenario is the last one of a filtered run; fix once in
+    Mantle (`UiTestContext#runOnServer` resolves the server first, or the suite waits one server tick before FINISH). `checkIcon` derives
+    the GUI scale from frame width / GUI width (use the window's GUI scale); the helmet charging bar window keeps ticking during a
+    Shift/Ctrl/Alt pause (~3 s pause = false red); `effect_icons_inventory` restores `creative` instead of the previous game mode.
