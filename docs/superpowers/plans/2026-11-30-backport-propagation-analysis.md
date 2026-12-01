@@ -315,6 +315,7 @@ only on request. Release per line at the end of its tier (one tag pair per line 
 1. **Scope on the intermediate lines (1.21.4 … 1.21.11).** (a) Everything (tiers 1–4, ≈102 h); (b) tiers 1–3: 1.21.1 + post-M8 parity and
    use state models everywhere + rendering parity on 1.21.10/1.21.11, and record C/B2/D/E on 1.21.4–1.21.8 as known issues; (c) only 1.21.1.
    **Recommendation: (b)** — the cheap, well-guarded fixes reach every line, the expensive rewrites stay where no one plays.
+   **Answered 2026-12-01: (b)** — tiers 1–3; C/B2/D/E on 1.21.4–1.21.8 become known issues.
 2. **1.21.11 release base.** (a) Release from the branch tip, shipping the unreleased R3 fluid render seam and the JSpecify annotation
    migration (already validated in M7 Phase 0), with Mantle `1.17.1` required (`[1.17.1,)`); (b) branch the patch from the `v1.21.11-3.16.0` tag
    and leave the tip commits unreleased (the branch then diverges from what ships). **Recommendation: (a)** — linear history, the hearts fix
