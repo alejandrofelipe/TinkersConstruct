@@ -324,7 +324,7 @@ only on request. Release per line at the end of its tier (one tag pair per line 
 3. **Zoom on lines that get the client extensions (B2.5).** (a) Upstream parity, as decided for 1.21.1 (`case SPYGLASS: break`: the tool is
    drawn with no arm transform; a sword/cleaver handle shows magnified while zooming); (b) port the 26.x rule (both hands hidden when zooming
    is the action; +≈1.5 h per line, about 15 uitest scenarios that need rewriting without `captureFrame`). **Recommendation: (a)**, consistent with
-   1.21.1 and keeps B2 small; revisit if the intermediate lines ever get players.
+   1.21.1 and keeps B2 small; revisit if the intermediate lines ever get players. **Answered 2026-12-01: (a)** — upstream zoom parity.
 4. **Upstream behaviour changes in D for 1.21.1** (channel unpowered default, `insideCheck` restored, creeper head only in the drops).
    (a) Take them (they shipped on 1.21.10+ without complaints; existing worlds keep their channel states); (b) take only D1 (cast chest) and
    D5/D6. **Recommendation: (a)**.
