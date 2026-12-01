@@ -11,6 +11,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.FastColor;
@@ -36,6 +37,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
+import org.lwjgl.glfw.GLFW;
 import slimeknights.mantle.client.screen.MultiModuleScreen;
 import slimeknights.mantle.client.screen.book.BookScreen;
 import slimeknights.mantle.client.uitest.UiTestContext;
@@ -102,6 +104,7 @@ public class TinkerUiTestScenarios {
     UiTestScenarios.register(new StationCollapsedOverlayScenario());
     UiTestScenarios.register(new ExtraHeartsScenario());
     UiTestScenarios.register(new ExtraHeartsCreativeScenario());
+    UiTestScenarios.register(new BookEscapeLayerScenario());
     UiTestScenarios.register(new JeiTankClickableScenario());
     UiTestScenarios.register(new JeiSmelteryTankScenario());
     UiTestScenarios.register(new JeiSmelterySlotScenario());
@@ -671,6 +674,60 @@ public class TinkerUiTestScenarios {
         }
       } finally {
         restoreMode(ctx);
+      }
+    }
+  }
+
+  /**
+   * Escape on a Mantle book pushed as a GUI layer over another screen closes only the book: {@code BookScreen#keyPressed} used to call
+   * {@code super.keyPressed} twice for keys it does not handle, so Escape ran {@code onClose} (a GUI layer pop) twice and also closed the
+   * screen below. The capture shows the screen below (a plain background).
+   */
+  private static class BookEscapeLayerScenario implements UiTestScenario {
+    private static final String NAME = "book_escape_layer";
+    @Nullable
+    private Screen parent = null;
+
+    @Override
+    public ResourceLocation id() {
+      return TConstruct.getResource(NAME);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      // same deterministic hotbar.0 placement as book_materials_and_you (see its comment)
+      ctx.sendCommand("item replace entity @s hotbar.0 with tconstruct:materials_and_you");
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      return 20;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      Minecraft mc = ctx.mc();
+      InteractionResultHolder<ItemStack> result = ctx.player().getItemInHand(InteractionHand.MAIN_HAND).getItem().use(mc.level, ctx.player(), InteractionHand.MAIN_HAND);
+      if (result.getResult() == InteractionResult.PASS || !(mc.screen instanceof BookScreen book)) {
+        throw new IllegalStateException(NAME + ": the book screen did not open, found " + mc.screen);
+      }
+      parent = new Screen(Component.literal("uitest book parent")) {};
+      mc.setScreen(parent);
+      mc.pushGuiLayer(book);
+      if (mc.screen != book) {
+        throw new IllegalStateException(NAME + ": pushing the book as a GUI layer left " + mc.screen + " open");
+      }
+      book.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      Screen open = ctx.mc().screen;
+      Screen expected = parent;
+      parent = null;
+      ctx.mc().setScreen(null);
+      if (open != expected) {
+        throw new IllegalStateException(NAME + ": one Escape on the book should leave the screen below open, found " + open);
       }
     }
   }
