@@ -353,3 +353,16 @@ From the 1.21.1 release delta review (2026-12-01):
 2. Same file, Javadoc lines 27-33: says "classes FML always loads" but only scans annotated classes (classes loaded transitively by the
    `@Mod` constructor or a subscriber's `<clinit>` are not covered). Make the text precise.
 3. **Status:** items 1 and 2 are done in the 26.x patch (26.2 `b1d4665f93`, 26.1.2 `e3a5543cf5`): positive controls on ASM-generated fixtures, precise Javadoc, and the guard now also flags a referenced class that extends/implements an optional type (the 26.1.2 crash went through `UiTestTransferContext` → `IRecipeTransferContext`). The released 1.21.1 `3.11.7` keeps the first version of the guard (fix itself verified by a client without JEI); **port the 26.2 version of `OptionalModReferenceTest` to every line of this round and to the next 1.21.1 patch.**
+
+From the release review of Tinkers 3.18.3 / 3.17.3 (2026-12-01):
+4. A minimal install (Mantle + Tinkers without JEI, Crafting Tweaks/Balm/kuma and JSON Things) was only checked statically (jdeps); the
+   executed no-JEI clients still had the other optional mods. Start a client without all of them once, or say in tags that only the
+   JEI absence was executed.
+5. Widen `OptionalModReferenceTest` to "every main class outside `plugin/**` and an allowlist of uitest nested JEI/CT classes references
+   no optional mod" (jdeps shows it already holds); it would cover `TConstruct#registerModule` (`getDeclaredMethods` on 13 unannotated
+   modules) and `TinkerClient`.
+6. The guard is conservative (generic signatures, LocalVariableTable, annotations, `isLoaded`-guarded static calls) and silently skips
+   classes missing from the test classpath (`OptionalModReferenceTest.java:77-79`).
+7. No positive control for `@Mod` (fixtures use `@EventBusSubscriber` only; `OptionalModReferenceTest.java:47,172`).
+8. 26.1.2 `e3a5543cf5` does not compile alone (bisect only).
+9. Mantle has no equivalent guard.
