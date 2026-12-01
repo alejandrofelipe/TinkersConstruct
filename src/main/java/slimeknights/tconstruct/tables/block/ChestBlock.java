@@ -27,6 +27,7 @@ import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import slimeknights.tconstruct.library.utils.TagUtil;
 import slimeknights.tconstruct.tables.block.entity.chest.AbstractChestBlockEntity;
+import slimeknights.tconstruct.tables.block.entity.chest.CastChestBlockEntity;
 
 import javax.annotation.Nullable;
 
@@ -42,9 +43,6 @@ public class ChestBlock extends TabbedTableBlock {
     Block.box(13.5D, 0.0D, 13.5D, 15.5D, 15.0D, 15.5D), //leg
     Block.box(0.5D, 0.0D, 13.5D, 2.5D, 15.0D, 15.5D) //leg
                                                         );
-
-  /** Custom data key holding the inventory on items dropped before the container component */
-  private static final String LEGACY_DATA = "TinkerData";
 
   private final BlockEntitySupplier<? extends BlockEntity> blockEntity;
   private final boolean dropsItems;
@@ -65,11 +63,19 @@ public class ChestBlock extends TabbedTableBlock {
     super.setPlacedBy(worldIn, pos, state, placer, stack);
     // the cast chest inventory is the minecraft:container component, which BlockItem already applied (CastChestBlockEntity#applyImplicitComponents)
     // items dropped before the container component hold it in custom data instead (1.20 root tag moved by the data fixer, and the old loot table)
+    // the block entity keeps this custom data, CastChestBlockEntity#collectImplicitComponents leaves the legacy inventory out of copies
     CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
     if (customData != null) {
       CompoundTag tag = customData.copyTag();
-      if (TagUtil.contains(tag, LEGACY_DATA, Tag.TAG_COMPOUND) && worldIn.getBlockEntity(pos) instanceof AbstractChestBlockEntity chest) {
-        chest.readInventory(tag.getCompoundOrEmpty(LEGACY_DATA), worldIn.registryAccess());
+      if (TagUtil.contains(tag, CastChestBlockEntity.LEGACY_DATA, Tag.TAG_COMPOUND) && worldIn.getBlockEntity(pos) instanceof AbstractChestBlockEntity chest) {
+        CompoundTag legacy = tag.getCompoundOrEmpty(CastChestBlockEntity.LEGACY_DATA);
+        // custom data is opaque to the data fixer, so stacks from 1.20 keep the byte "Count" the 1.21 item codec does not read
+        for (Tag item : legacy.getListOrEmpty("Items")) {
+          if (item instanceof CompoundTag itemTag && !itemTag.contains("count") && TagUtil.contains(itemTag, "Count", TagUtil.TAG_ANY_NUMERIC)) {
+            itemTag.putInt("count", itemTag.getIntOr("Count", 1));
+          }
+        }
+        chest.readInventory(legacy, worldIn.registryAccess());
       }
     }
   }
