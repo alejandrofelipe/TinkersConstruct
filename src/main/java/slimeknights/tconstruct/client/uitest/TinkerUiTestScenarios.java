@@ -3750,8 +3750,9 @@ public class TinkerUiTestScenarios {
 
     /**
      * Problems with the use of the held item: not using it with the animation, or no use ticks left. The use poses and the use state models only apply
-     * while {@code getUseItemRemainingTicks() > 0}; until this patch the client started using interaction tools with 0 ticks left (their use duration
-     * comes from the active modifier, which the client wrote into a detached copy of the tool data, see {@code ToolDataOwnership}).
+     * while {@code getUseItemRemainingTicks() > 0}. The use duration of an interaction tool comes from the active modifier, which the client writes into
+     * the tool data: if the client tool data thread were not the render thread ({@code ToolDataOwnership}), that write would go into a detached copy and
+     * the client would start using the tool with 0 ticks left.
      */
     protected List<String> useProblems(UiTestContext ctx, Item item, ItemUseAnimation animation) {
       LocalPlayer player = ctx.player();
@@ -3969,9 +3970,10 @@ public class TinkerUiTestScenarios {
   }
 
   /**
-   * No menu: {@code ToolDataOwnership#canOwnOnThisThread} is true on the client thread (where the scenarios run) and false on a new thread. Its client
-   * thread came from {@code FMLClientSetupEvent#enqueueWork} from M5 until this patch, which runs on FML's {@code modloading-sync-worker}, so every
-   * client-side tool write went into a detached copy (the local player used interaction tools with 0 ticks left, see {@link ToolUseScenario}).
+   * No menu: {@code ToolDataOwnership#canOwnOnThisThread} is true on the client thread (where the scenarios run) and false on a new thread. Invariant
+   * guard: the tool data client thread must be the render thread. It is captured in {@code FMLClientSetupEvent#enqueueWork}, which runs on the render
+   * thread here (the client mod loader runs its sync work on the resource reload's apply executor); captured on any other thread, every client-side
+   * tool write would go into a detached copy and the local player would use interaction tools with 0 ticks left (see {@link ToolUseScenario}).
    */
   private static class ToolDataClientThreadScenario implements UiTestScenario {
     private static final String NAME = "tool_data_client_thread";
