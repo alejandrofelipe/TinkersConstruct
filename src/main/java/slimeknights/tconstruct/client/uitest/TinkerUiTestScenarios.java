@@ -909,11 +909,6 @@ public class TinkerUiTestScenarios {
       register.accept(new JeiCategoryScenario<>("worktable", TConstructJEIConstants.MODIFIER_WORKTABLE));
     }
 
-    /** Problem of the {@link #JEI_ENTITY_CHECK} final check: entity ingredients that failed to draw with no category scenario blamed */
-    static @Nullable String unblamedEntityFailures() {
-      return unblamedFailures(EntityIngredientRenderer.failedEntities(), BLAMED_ENTITIES);
-    }
-
     @Override
     public Identifier id() {
       return TConstruct.getResource("jei_" + name + "_category");
