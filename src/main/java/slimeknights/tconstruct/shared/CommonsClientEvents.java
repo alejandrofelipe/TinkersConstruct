@@ -3,7 +3,10 @@ package slimeknights.tconstruct.shared;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.font.FontManager;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.effect.MobEffect;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
@@ -12,6 +15,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.common.ClientEventBase;
+import slimeknights.tconstruct.common.TinkerEffect;
 import slimeknights.tconstruct.library.client.book.TinkerBook;
 import slimeknights.tconstruct.library.client.model.UniqueGuiModel;
 import slimeknights.tconstruct.library.utils.DomainDisplayName;
@@ -38,6 +42,19 @@ public class CommonsClientEvents extends ClientEventBase {
     TinkerBook.MIGHTY_SMELTING.fontRenderer = unicode;
     TinkerBook.FANTASTIC_FOUNDRY.fontRenderer = unicode;
     TinkerBook.ENCYCLOPEDIA.fontRenderer = unicode;
+  }
+
+  /**
+   * 1.21.4: {@code MobEffect#initializeClient} was removed; every Tinkers effect registers its client extensions here: the show/hide of
+   * {@link TinkerEffect#initializeClient}, or the effect's own icons where it overrides it (carry).
+   */
+  @SubscribeEvent
+  static void registerClientExtensions(RegisterClientExtensionsEvent event) {
+    for (MobEffect effect : BuiltInRegistries.MOB_EFFECT) {
+      if (effect instanceof TinkerEffect tinker && !event.isMobEffectRegistered(effect)) {
+        tinker.initializeClient(extensions -> event.registerMobEffect(extensions, effect));
+      }
+    }
   }
 
   @SubscribeEvent
