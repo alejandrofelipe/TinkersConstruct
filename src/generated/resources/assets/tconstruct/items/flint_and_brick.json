@@ -2,14 +2,33 @@
   "model": {
     "type": "minecraft:condition",
     "on_false": {
-      "type": "tconstruct:tool",
-      "modifier_maps": [
-        "tconstruct:flint_and_brick"
+      "type": "minecraft:range_dispatch",
+      "entries": [
+        {
+          "model": {
+            "type": "tconstruct:tool",
+            "modifier_maps": [
+              "tconstruct:flint_and_brick"
+            ],
+            "textures": {
+              "tool": "tconstruct:item/tool/flint_and_brick/tool"
+            },
+            "transform_model": "tconstruct:item/tool/flint_and_brick/blocking"
+          },
+          "threshold": 2.0
+        }
       ],
-      "textures": {
-        "tool": "tconstruct:item/tool/flint_and_brick/tool"
+      "fallback": {
+        "type": "tconstruct:tool",
+        "modifier_maps": [
+          "tconstruct:flint_and_brick"
+        ],
+        "textures": {
+          "tool": "tconstruct:item/tool/flint_and_brick/tool"
+        },
+        "transform_model": "neoforge:item/default"
       },
-      "transform_model": "neoforge:item/default"
+      "property": "tconstruct:charging"
     },
     "on_true": {
       "type": "tconstruct:tool",

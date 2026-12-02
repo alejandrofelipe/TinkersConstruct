@@ -1,5 +1,5 @@
 {
-  "parent": "tconstruct:item/sword",
+  "parent": "neoforge:item/default-tool",
   "display": {
     "thirdperson_righthand": {
       "rotation": [ 180, -90, 55 ],

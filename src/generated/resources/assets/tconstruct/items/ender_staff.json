@@ -2,25 +2,317 @@
   "model": {
     "type": "minecraft:condition",
     "on_false": {
-      "type": "tconstruct:tool",
-      "first_modifiers": [
+      "type": "minecraft:range_dispatch",
+      "entries": [
         {
-          "name": "tconstruct:dyed"
+          "model": {
+            "type": "minecraft:range_dispatch",
+            "entries": [
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "first_modifiers": [
+                    {
+                      "name": "tconstruct:dyed"
+                    },
+                    {
+                      "name": "tconstruct:embellishment"
+                    }
+                  ],
+                  "large": true,
+                  "modifier_maps": [
+                    "tconstruct:staff/ender/2",
+                    "tconstruct:staff/ender",
+                    "tconstruct:staff"
+                  ],
+                  "textures": {
+                    "large_tool": "tconstruct:item/tool/staff/ender_large_2",
+                    "tool": "tconstruct:item/tool/staff/ender_2"
+                  },
+                  "transform_model": "tconstruct:item/base/staff_charging"
+                },
+                "threshold": 0.4
+              },
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "first_modifiers": [
+                    {
+                      "name": "tconstruct:dyed"
+                    },
+                    {
+                      "name": "tconstruct:embellishment"
+                    }
+                  ],
+                  "large": true,
+                  "modifier_maps": [
+                    "tconstruct:staff/ender/3",
+                    "tconstruct:staff/ender",
+                    "tconstruct:staff"
+                  ],
+                  "textures": {
+                    "large_tool": "tconstruct:item/tool/staff/ender_large_3",
+                    "tool": "tconstruct:item/tool/staff/ender_3"
+                  },
+                  "transform_model": "tconstruct:item/base/staff_charging"
+                },
+                "threshold": 0.7
+              },
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "first_modifiers": [
+                    {
+                      "name": "tconstruct:dyed"
+                    },
+                    {
+                      "name": "tconstruct:embellishment"
+                    }
+                  ],
+                  "large": true,
+                  "modifier_maps": [
+                    "tconstruct:staff/ender/4",
+                    "tconstruct:staff/ender",
+                    "tconstruct:staff"
+                  ],
+                  "textures": {
+                    "large_tool": "tconstruct:item/tool/staff/ender_large_4",
+                    "tool": "tconstruct:item/tool/staff/ender_4"
+                  },
+                  "transform_model": "tconstruct:item/base/staff_charging"
+                },
+                "threshold": 0.9
+              },
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "first_modifiers": [
+                    {
+                      "name": "tconstruct:dyed"
+                    },
+                    {
+                      "name": "tconstruct:embellishment"
+                    }
+                  ],
+                  "large": true,
+                  "modifier_maps": [
+                    "tconstruct:staff/ender/5",
+                    "tconstruct:staff/ender",
+                    "tconstruct:staff"
+                  ],
+                  "textures": {
+                    "large_tool": "tconstruct:item/tool/staff/ender_large_5",
+                    "tool": "tconstruct:item/tool/staff/ender_5"
+                  },
+                  "transform_model": "tconstruct:item/base/staff_charging"
+                },
+                "threshold": 1.0
+              }
+            ],
+            "fallback": {
+              "type": "tconstruct:tool",
+              "first_modifiers": [
+                {
+                  "name": "tconstruct:dyed"
+                },
+                {
+                  "name": "tconstruct:embellishment"
+                }
+              ],
+              "large": true,
+              "modifier_maps": [
+                "tconstruct:staff/ender/1",
+                "tconstruct:staff/ender",
+                "tconstruct:staff"
+              ],
+              "textures": {
+                "large_tool": "tconstruct:item/tool/staff/ender_large_1",
+                "tool": "tconstruct:item/tool/staff/ender_1"
+              },
+              "transform_model": "tconstruct:item/base/staff_charging"
+            },
+            "property": "tconstruct:charge"
+          },
+          "threshold": 1.0
         },
         {
-          "name": "tconstruct:embellishment"
+          "model": {
+            "type": "minecraft:range_dispatch",
+            "entries": [
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "first_modifiers": [
+                    {
+                      "name": "tconstruct:dyed"
+                    },
+                    {
+                      "name": "tconstruct:embellishment"
+                    }
+                  ],
+                  "large": true,
+                  "modifier_maps": [
+                    "tconstruct:staff/ender/1",
+                    "tconstruct:staff/ender",
+                    "tconstruct:staff"
+                  ],
+                  "textures": {
+                    "large_tool": "tconstruct:item/tool/staff/ender_large_1",
+                    "tool": "tconstruct:item/tool/staff/ender_1"
+                  },
+                  "transform_model": "tconstruct:item/tool/staff/ender/blocking_1"
+                },
+                "threshold": 0.05
+              },
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "first_modifiers": [
+                    {
+                      "name": "tconstruct:dyed"
+                    },
+                    {
+                      "name": "tconstruct:embellishment"
+                    }
+                  ],
+                  "large": true,
+                  "modifier_maps": [
+                    "tconstruct:staff/ender/2",
+                    "tconstruct:staff/ender",
+                    "tconstruct:staff"
+                  ],
+                  "textures": {
+                    "large_tool": "tconstruct:item/tool/staff/ender_large_2",
+                    "tool": "tconstruct:item/tool/staff/ender_2"
+                  },
+                  "transform_model": "tconstruct:item/tool/staff/ender/blocking_2"
+                },
+                "threshold": 0.4
+              },
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "first_modifiers": [
+                    {
+                      "name": "tconstruct:dyed"
+                    },
+                    {
+                      "name": "tconstruct:embellishment"
+                    }
+                  ],
+                  "large": true,
+                  "modifier_maps": [
+                    "tconstruct:staff/ender/3",
+                    "tconstruct:staff/ender",
+                    "tconstruct:staff"
+                  ],
+                  "textures": {
+                    "large_tool": "tconstruct:item/tool/staff/ender_large_3",
+                    "tool": "tconstruct:item/tool/staff/ender_3"
+                  },
+                  "transform_model": "tconstruct:item/tool/staff/ender/blocking_3"
+                },
+                "threshold": 0.7
+              },
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "first_modifiers": [
+                    {
+                      "name": "tconstruct:dyed"
+                    },
+                    {
+                      "name": "tconstruct:embellishment"
+                    }
+                  ],
+                  "large": true,
+                  "modifier_maps": [
+                    "tconstruct:staff/ender/4",
+                    "tconstruct:staff/ender",
+                    "tconstruct:staff"
+                  ],
+                  "textures": {
+                    "large_tool": "tconstruct:item/tool/staff/ender_large_4",
+                    "tool": "tconstruct:item/tool/staff/ender_4"
+                  },
+                  "transform_model": "tconstruct:item/tool/staff/ender/blocking_4"
+                },
+                "threshold": 0.9
+              },
+              {
+                "model": {
+                  "type": "tconstruct:tool",
+                  "first_modifiers": [
+                    {
+                      "name": "tconstruct:dyed"
+                    },
+                    {
+                      "name": "tconstruct:embellishment"
+                    }
+                  ],
+                  "large": true,
+                  "modifier_maps": [
+                    "tconstruct:staff/ender/5",
+                    "tconstruct:staff/ender",
+                    "tconstruct:staff"
+                  ],
+                  "textures": {
+                    "large_tool": "tconstruct:item/tool/staff/ender_large_5",
+                    "tool": "tconstruct:item/tool/staff/ender_5"
+                  },
+                  "transform_model": "tconstruct:item/tool/staff/ender/blocking_5"
+                },
+                "threshold": 1.0
+              }
+            ],
+            "fallback": {
+              "type": "tconstruct:tool",
+              "first_modifiers": [
+                {
+                  "name": "tconstruct:dyed"
+                },
+                {
+                  "name": "tconstruct:embellishment"
+                }
+              ],
+              "large": true,
+              "modifier_maps": [
+                "tconstruct:staff/ender",
+                "tconstruct:staff"
+              ],
+              "textures": {
+                "large_tool": "tconstruct:item/tool/staff/ender_large",
+                "tool": "tconstruct:item/tool/staff/ender"
+              },
+              "transform_model": "tconstruct:item/tool/staff/ender/blocking"
+            },
+            "property": "tconstruct:charge"
+          },
+          "threshold": 2.0
         }
       ],
-      "large": true,
-      "modifier_maps": [
-        "tconstruct:staff/ender",
-        "tconstruct:staff"
-      ],
-      "textures": {
-        "large_tool": "tconstruct:item/tool/staff/ender_large",
-        "tool": "tconstruct:item/tool/staff/ender"
+      "fallback": {
+        "type": "tconstruct:tool",
+        "first_modifiers": [
+          {
+            "name": "tconstruct:dyed"
+          },
+          {
+            "name": "tconstruct:embellishment"
+          }
+        ],
+        "large": true,
+        "modifier_maps": [
+          "tconstruct:staff/ender",
+          "tconstruct:staff"
+        ],
+        "textures": {
+          "large_tool": "tconstruct:item/tool/staff/ender_large",
+          "tool": "tconstruct:item/tool/staff/ender"
+        },
+        "transform_model": "tconstruct:item/base/staff"
       },
-      "transform_model": "tconstruct:item/base/staff"
+      "property": "tconstruct:charging"
     },
     "on_true": {
       "type": "tconstruct:tool",
