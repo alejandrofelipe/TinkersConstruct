@@ -39,7 +39,7 @@ public class FluidClientEvents extends ClientEventBase {
 
   /**
    * 1.21.4: {@code FluidType#initializeClient} was removed; the potion fluid is not a Mantle texture fluid type, so its potion tinted extension
-   * registers here. Mantle's fluid model listener then gives the potion fluids a model from it (26.1: without it they had none).
+   * registers here (without it the potion fluid had NeoForge's default extension: no texture, no tint).
    */
   @SubscribeEvent
   static void registerClientExtensions(RegisterClientExtensionsEvent event) {

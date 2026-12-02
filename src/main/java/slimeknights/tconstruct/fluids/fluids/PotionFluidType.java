@@ -6,9 +6,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
-import net.minecraft.world.level.material.FluidState;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
-import net.neoforged.neoforge.client.fluid.FluidTintSource;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
 import slimeknights.mantle.fluid.texture.ClientTextureFluidType;
@@ -52,25 +50,14 @@ public class PotionFluidType extends FluidType {
 
   /**
    * Creates the client extensions: the fluid texture of the type, tinted by the potion color of the stack (an empty potion keeps the texture color).
-   * 1.21.4: {@code FluidType#initializeClient} was removed, {@code FluidClientEvents} calls this (from 1.21.4 to the post-M8 patch nothing did); 26.1:
-   * the texture and tint live in the fluid model, which Mantle builds from the {@link ClientTextureFluidType} registered here.
+   * 1.21.4: {@code FluidType#initializeClient} was removed, {@code FluidClientEvents} calls this (from 1.21.4 until the client extensions fix nothing
+   * did, so the potion fluid had NeoForge's default extension: no texture, no tint).
    */
   public void initializeClient(Consumer<IClientFluidTypeExtensions> consumer) {
     consumer.accept(new ClientTextureFluidType(this) {
       @Override
-      protected FluidTintSource createTintSource() {
-        FluidTintSource texture = super.createTintSource();
-        return new FluidTintSource() {
-          @Override
-          public int color(FluidState state) {
-            return texture.color(state);
-          }
-
-          @Override
-          public int colorAsStack(FluidStack stack) {
-            return tintColor(stack, texture.colorAsStack(stack));
-          }
-        };
+      public int getTintColor(FluidStack stack) {
+        return tintColor(stack, getTintColor());
       }
     });
   }
