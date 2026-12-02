@@ -25,6 +25,19 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
     poseStack.translate(sideOffset * 0.56f, -0.52f + equippedProgress * -0.6f, -0.72f);
   }
 
+  /**
+   * Upstream's (1.20.1) copy of the vanilla first person transforms, changed for Tinker tools. Since 26.2 it only handles what it customizes and
+   * returns false (vanilla's transform) for the rest:
+   * <ul>
+   *   <li>Kept from upstream: bow and crossbow draw scaled by the draw time (crossbow merged into the general path), the throw pose with the tool
+   *   diagonal ({@code SPEAR}, see the post-M8 plan N1), eat/drink and brush (same as vanilla), {@code BLOCK} drawn like {@code NONE} (the
+   *   1.20.1 vanilla block pose: Tinkers shields are not {@code ShieldItem}s, and 26.2 vanilla's non-shield block pose would turn them sideways), and
+   *   the riptide spin at 105 degrees instead of vanilla's 65 (upstream's change, about the 45 degrees its throw pose adds for a diagonal tool).</li>
+   *   <li>Vanilla: every other use animation ({@code SPYGLASS} of the zoom modifier, {@code TOOT_HORN}, {@code BUNDLE}, {@code TRIDENT}), which the
+   *   copy had no case for and so drew without any arm transform (as 1.20.1 vanilla did for them); and the hand when not using the item, where
+   *   vanilla's {@code WHACK} swing is the same transform as the copy's and vanilla also honours the {@code swing_animation} component.</li>
+   * </ul>
+   */
   @Override
   public boolean applyForgeHandTransform(PoseStack poseStack, LocalPlayer player, HumanoidArm arm, ItemStack stack, float partialTicks, float equipProgress, float swingProgress) {
     // why don't you give me the arm that is used on the next line???
@@ -139,6 +152,11 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
             poseStack.mulPose(Axis.XP.rotationDegrees(xRot));
           }
           // end: applyBrushTransform
+          break;
+
+        // change (26.2): no case in the copy, vanilla applies its arm transform (SPYGLASS, TOOT_HORN, BUNDLE, TRIDENT)
+        default:
+          return false;
       }
     } else if (player.isAutoSpinAttack()) {
       applyItemArmTransform(poseStack, equipProgress, sideOffset);
@@ -146,18 +164,8 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
       poseStack.mulPose(Axis.YP.rotationDegrees(sideOffset * 105));
       poseStack.mulPose(Axis.ZP.rotationDegrees(sideOffset * -85));
     } else {
-      poseStack.translate(
-        sideOffset * -0.4f * Mth.sin(Mth.sqrt(swingProgress) * PI),
-        0.2f * Mth.sin(Mth.sqrt(swingProgress) * PI * 2),
-        -0.2f * Mth.sin(swingProgress * PI));
-      applyItemArmTransform(poseStack, equipProgress, sideOffset);
-      // begin: applyItemArmAttackTransform
-      poseStack.mulPose(Axis.YP.rotationDegrees(sideOffset * (45 + Mth.sin(swingProgress * swingProgress * (float)Math.PI) * -20)));
-      float rotation = Mth.sin(Mth.sqrt(swingProgress) * PI);
-      poseStack.mulPose(Axis.ZP.rotationDegrees(sideOffset * rotation * -20));
-      poseStack.mulPose(Axis.XP.rotationDegrees(rotation * -80));
-      poseStack.mulPose(Axis.YP.rotationDegrees(sideOffset * -45));
-      // end: applyItemArmAttackTransform
+      // change (26.2): the swing was a copy of vanilla's; vanilla also honours the swing_animation component (WHACK, STAB or NONE)
+      return false;
     }
     return true;
   }
