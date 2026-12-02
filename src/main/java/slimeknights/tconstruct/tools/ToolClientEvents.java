@@ -206,7 +206,8 @@ public class ToolClientEvents extends ClientEventBase {
 
   /**
    * 1.21.4: {@code IItemExtension#initializeClient} was removed, so register the client extensions of Tinkers items here: the worn armor renderers of
-   * armor items, and the first person block pose of tools, launchers and shields (the only client item extension registered for those on this line).
+   * armor items, and the first person arm transforms of tools, launchers and the crossbow (its loaded arm pose too). The tool ones were never
+   * registered from 1.21.4 to the post-M8 patch.
    * Every Tinkers item class in the registry, whatever its namespace. Lowest priority, after every mod's normal listeners ({@code ModLoader#postEvent}
    * runs each priority across all mods), so an addon registering its own extension for its item comes first and is skipped here instead of failing as
    * a duplicate.
@@ -219,11 +220,15 @@ public class ToolClientEvents extends ClientEventBase {
           armor.initializeClient(extensions -> event.registerItem(extensions, item));
         } else if (item instanceof SlimeskullItem slimeskull) {
           slimeskull.initializeClient(extensions -> event.registerItem(extensions, item));
-        } else if (item instanceof ModifiableItem || item instanceof ModifiableLauncherItem) {
-          event.registerItem(ToolBlockPoseClientExtension.INSTANCE, item);
+        } else if (item instanceof ModifiableItem tool) {
+          tool.initializeClient(extensions -> event.registerItem(extensions, item));
+        } else if (item instanceof ModifiableLauncherItem launcher) {
+          launcher.initializeClient(extensions -> event.registerItem(extensions, item));
         }
       }
     }
+    // MobEffect#initializeClient was removed too: the helmet charging icon with its charge bar, hidden in the inventory
+    TinkerModifiers.helmetCharging.get().initializeClient(extensions -> event.registerMobEffect(extensions, TinkerModifiers.helmetCharging.get()));
   }
 
   @SubscribeEvent

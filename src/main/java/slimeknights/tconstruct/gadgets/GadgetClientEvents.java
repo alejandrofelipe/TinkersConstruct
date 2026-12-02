@@ -36,4 +36,5 @@ public class GadgetClientEvents extends ClientEventBase {
     event.registerEntityRenderer(TinkerGadgets.quartzShurikenEntity.get(), shuriken);
     event.registerEntityRenderer(TinkerGadgets.flintShurikenEntity.get(), shuriken);
   }
+  // the carry effect's icons per level (CarryPotionEffect#initializeClient) register with every Tinkers effect in CommonsClientEvents
 }
