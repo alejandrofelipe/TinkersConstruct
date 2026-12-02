@@ -406,3 +406,12 @@ Mantle `v1.21.10-1.16..173766f1`):
 21. Piggyback carrying a mob across teleport / dimension change has no guard (re-mount may bypass the permit).
 22. For T4/tag: the full uitest must confirm the 60 results `COMMANDS.md` claims; the no-JEI client run in `8c58de7847` predates B2 — run
     once at the head or say the head was checked statically (guard + jdeps).
+
+From the 1.21.8 packages F/A/B1 (2026-12-02, Mantle `20ad83b2..e4a7ec7b`, Tinkers `17eea4d71e..f1ec240467`):
+
+23. `Invoke-Battery -Datagen` is always red on 1.21.8 (and likely 1.21.4/1.21.5: no `DatagenCacheKeeper` before M5): it runs `runData`
+    then `runServerData`, which purge each other, so the golden diff sees the purged side. Needs per-line handling (run each side and
+    diff only its own tree, or `git restore` the purged side). Until then, verify datagen on those lines by hand.
+24. Picks kept their source subjects on 1.21.8: Mantle `4005e84e` and Tinkers `f1ec240467` say "fix(1.21.10)". Write tags from the plan.
+25. On 1.21.8 `runClientUiTest` does not fail on a bad result — read `uitest-results.json` (noted in that line's COMMANDS).
+26. F6 on 1.21.8: `v1.21.8-3.14.2` loads without JEI (executed, 0 `NoClassDefFoundError`); the guard is hardening there too.
