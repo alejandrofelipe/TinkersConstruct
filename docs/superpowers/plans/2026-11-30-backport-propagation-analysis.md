@@ -430,3 +430,12 @@ From the 1.21.8 release review (Fable, 2026-12-02; verdict ship-after-fixes; can
     client executed at the head (static: guard + `javap`), nor Mantle 1.15.2 required; must list C/B2/D/E as known issues and mention the
     first mixin config (`tconstruct.mixins.json`, MixinExtras 0.5.3 from NeoForge 21.8.57).
 31. With `-Dmantle.uitest` and no JEI, `JeiCategoryScenario.melting()` fails in `clientSetup` (dev only).
+
+From the 1.21.8 delta review of the blocking fix (2026-12-02, Tinkers `f1ec240467..399b54e453`; ship after T4):
+
+32. `TinkerUiTestScenarios.java:1512` (`SWORD`, 0.015 / 0.70): the sword pixel guard alone would pass with 3.14.2's look (0.039 / 0.59);
+    the extension identity check catches that regression. Note it in the enum Javadoc.
+33. No offhand or left-handed block scenario (the code mirrors vanilla); optional offhand variant of `shield_block_pose`.
+34. When B2.1 is ported to 1.21.8 (or 1.21.5 / 1.21.4 after they take this fix), it must **replace** `ToolBlockPoseClientExtension` and its
+    listener, not add to them: two LOWEST listeners in one class have undefined order and `isItemRegistered` makes the first win silently.
+35. An addon `ModifiableItem` without a `blocking` variant now shows idle while blocking (no vanilla rotation) — upstream / 1.21.10 parity.
