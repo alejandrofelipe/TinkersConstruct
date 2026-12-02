@@ -453,3 +453,16 @@ From the 1.21.5 packages and release review (Fable, 2026-12-02; verdict ship; Ti
     (runtime `mantle_range` unchanged). The battery JSON does not record the composite Mantle SHA.
 41. Mantle `docs/COMMANDS.md:337-338` (1.21.5) says Mantle self-checks run first; they run last. Published bodies wrong for the line:
     Tinkers `4c784dff95` ("not compiled on 1.21.8"), Mantle `4ff7247c` ("1.21.11 WAIT_WORLD phase") — write tags from the plan.
+
+From the 1.21.4 packages and release review (Fable, 2026-12-02; verdict ship; Tinkers `v1.21.4-3.12.3..9d34e99aab`, Mantle `v1.21.4-1.13.1..d1c8f32e`):
+
+42. **Test isolation (fixed before the T4):** `prepareRig` (`TinkerUiTestScenarios.java:591`) reads the client game mode in the tick the previous
+    scenario's `close()` sent `gamemode creative`, so `extra_hearts_creative` restores SURVIVAL and the last 7 scenarios ran in survival (HUD
+    pixels in the block pose frames, slime hits possible). 1.21.5 masks it because `head_items` restores creative first. Same code on 1.21.5.
+43. `3c5ef549b1` (block entity sync gametest) is already in `v1.21.4-3.12.3`; §1 of this plan was wrong (as #37) — not new in the tag.
+44. The 13 new "Missing texture references … particle" warnings on 1.21.4 (18 → 31) are benign: per item that first bakes a display model
+    without `particle`; they saturate at 31. The 123 "Failed to load model" (legacy `tconstruct:tool` / `fluid_container` loader models kept
+    in `models/item`) stay until the 1.21.5 `tool_models/` layout is ported (package E).
+45. 1.21.4 provider: the `run()` filter (display model replaces the derived legacy model on the same path) has no test of its own; addons
+    whose hand-written override is a child of the legacy model now fail in datagen — say it in the tag. Published body of `ad0e7bb797`
+    claims `close()` restores the game mode (it restored the wrong one, #42).
