@@ -177,7 +177,7 @@ public class CastingFluidHandler implements IFluidHandler {
     // saving skips an empty fluid and filter, so a missing key means empty (a client copy may still hold the previous ones)
     setFluid(nbt.contains(TAG_FLUID, Tag.TAG_COMPOUND) ? FluidStack.parseOptional(registries, nbt.getCompound(TAG_FLUID)) : FluidStack.EMPTY);
     ResourceLocation filterName = nbt.contains(TAG_FILTER, Tag.TAG_STRING) ? ResourceLocation.tryParse(nbt.getString(TAG_FILTER)) : null;
-    filter = filterName == null ? Fluids.EMPTY : BuiltInRegistries.FLUID.get(filterName);
+    filter = filterName == null ? Fluids.EMPTY : BuiltInRegistries.FLUID.getValue(filterName);
   }
 
   /** Write the tank from NBT */
