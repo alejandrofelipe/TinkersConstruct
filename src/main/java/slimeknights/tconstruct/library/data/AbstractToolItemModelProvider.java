@@ -29,24 +29,48 @@ import slimeknights.tconstruct.library.tools.item.ranged.ModifiableLauncherItem;
 import javax.annotation.Nullable;
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 
-/** Helper for generating tool item models */
+/**
+ * Helper for generating tool item models.
+ * PORT 1.21.4: the {@code tconstruct:tool} block-model loader no longer exists, tools render through the inline
+ * {@code tconstruct:tool} item model in {@code items/<id>.json}. The legacy {@code overrides} of the tool's source model
+ * ({@code models/item/<id>.json}) are translated into the item definition's dispatch tree ({@link #dispatch}); display variants
+ * (blocking...) become generated display models under {@code models/item/} used as the tool's {@code transform_model}, written
+ * in place of the derived legacy model at the same path.
+ */
 public abstract class AbstractToolItemModelProvider extends GenericDataProvider {
+  /** Legacy override properties in dispatch order: the conditional ones first, then the range ones */
+  private static final List<String> DISPATCH_ORDER = List.of("tconstruct:broken", "tconstruct:cast", "tconstruct:charging", "tconstruct:ammo", "tconstruct:charge");
+  /** Boolean properties ({@code minecraft:condition}); the others are {@code minecraft:range_dispatch} */
+  private static final Set<String> CONDITIONAL_PROPERTIES = Set.of("tconstruct:broken", "tconstruct:cast");
+
+  /** Derived legacy models by path, written unless a generated display model takes the path; the overrides resolve to them when building the item definitions */
   protected final Map<String,JsonObject> models = new HashMap<>();
   /** PORT 1.21.4: item-model definitions (assets/<ns>/items/<id>.json), keyed by item id */
   protected final Map<ResourceLocation,JsonObject> itemModels = new HashMap<>();
+  /** Tools recorded by {@link #toolItem}, their item definitions are built once every model is added */
+  private final Map<ResourceLocation,PendingTool> pendingTools = new LinkedHashMap<>();
+  /** Generated display models (models/item/<path>.json): a display variant's display over its parent's transform model */
+  private final Map<ResourceLocation,JsonObject> displayModels = new HashMap<>();
   private final PathProvider itemPath;
+  private final PathProvider modelPath;
   protected final ResourceManager resourceManager;
   protected final String modId;
   public AbstractToolItemModelProvider(PackOutput packOutput, ResourceManager resourceManager, String modId) {
     super(packOutput, Target.RESOURCE_PACK, "models/item");
     this.itemPath = packOutput.createPathProvider(Target.RESOURCE_PACK, "items");
+    this.modelPath = packOutput.createPathProvider(Target.RESOURCE_PACK, "models/item");
     this.resourceManager = resourceManager;
     this.modId = modId;
   }
@@ -58,13 +82,19 @@ public abstract class AbstractToolItemModelProvider extends GenericDataProvider 
   public CompletableFuture<?> run(CachedOutput cache) {
     try {
       addModels();
+      for (Map.Entry<ResourceLocation,PendingTool> entry : pendingTools.entrySet()) {
+        itemModels.put(entry.getKey(), buildToolItem(entry.getKey(), entry.getValue()));
+      }
     } catch (IOException e) {
       return CompletableFuture.failedFuture(e);
     }
     // no key comparator - I want them sorted in the same order as the input models for easier readability
-    return allOf(Stream.concat(
-      models.entrySet().stream().map((entry) -> saveJson(cache, resource(entry.getKey()), entry.getValue(), null)),
-      itemModels.entrySet().stream().map((entry) -> DataProvider.saveStable(cache, entry.getValue(), itemPath.json(entry.getKey())))));
+    // a display variant reached by the overrides is written as its generated display model instead of the derived legacy model
+    return allOf(Stream.concat(Stream.concat(
+      models.entrySet().stream().filter((entry) -> !displayModels.containsKey(resource(entry.getKey())))
+            .map((entry) -> saveJson(cache, resource(entry.getKey()), entry.getValue(), null)),
+      itemModels.entrySet().stream().map((entry) -> DataProvider.saveStable(cache, entry.getValue(), itemPath.json(entry.getKey())))),
+      displayModels.entrySet().stream().map((entry) -> DataProvider.saveStable(cache, entry.getValue(), modelPath.json(entry.getKey())))));
   }
 
   /**
@@ -104,24 +134,210 @@ public abstract class AbstractToolItemModelProvider extends GenericDataProvider 
   }
 
   /**
-   * Emits the {@code items/<id>.json} item-model definition for a tool, dispatching the broken variant via a
-   * {@code minecraft:condition} on {@code tconstruct:broken}.
-   * PORT 1.21.4: the charging/blocking display override and the ranged (pulling/ammo/charge) dispatches are not yet
-   * reconstructed here; ranged tools (bows, staves) + armor/shields still need their items/ definitions.
+   * Emits the {@code items/<id>.json} item-model definition for a tool. The definition is built once every model is added (see {@link #run}):
+   * the legacy {@code overrides} of {@code models/item/<id>.json} become the dispatch tree ({@link #dispatch}); a tool without overrides gets
+   * its base model, or a {@code minecraft:condition} on {@code tconstruct:broken} when a broken model is given. A broken model given while no
+   * override uses {@code tconstruct:broken} wraps the dispatch tree in that condition.
+   * From 1.21.4 until the use state fix only the broken condition was emitted, so no use state model (pulling, blocking, cast...) ever showed.
    */
   protected void toolItem(ResourceLocation id, JsonObject source, @Nullable JsonObject broken) {
-    JsonObject model = convertToolDef(source);
-    if (broken != null) {
+    pendingTools.put(id, new PendingTool(source.deepCopy(), broken == null ? null : broken.deepCopy()));
+  }
+
+  /** Base and broken model of a tool recorded by {@link #toolItem} */
+  private record PendingTool(JsonObject base, @Nullable JsonObject broken) {}
+
+  /** Builds the item definition of a tool recorded by {@link #toolItem} */
+  private JsonObject buildToolItem(ResourceLocation id, PendingTool tool) throws IOException {
+    JsonObject legacy = readJson(id);
+    JsonObject model;
+    boolean dispatchesBroken = false;
+    if (legacy.has("overrides") && !legacy.getAsJsonArray("overrides").isEmpty()) {
+      JsonArray overrides = legacy.getAsJsonArray("overrides");
+      model = dispatch(id, tool.base, overrides);
+      for (JsonElement override : overrides) {
+        for (String property : GsonHelper.getAsJsonObject(override.getAsJsonObject(), "predicate").keySet()) {
+          dispatchesBroken |= ResourceLocation.parse(property).toString().equals("tconstruct:broken");
+        }
+      }
+    } else {
+      model = convertToolDef(tool.base);
+    }
+    // a broken model without a broken override (e.g. an addon tool model with only use state overrides) still shows when broken, as before the use state fix
+    if (tool.broken != null && !dispatchesBroken) {
       JsonObject condition = new JsonObject();
       condition.addProperty("type", "minecraft:condition");
       condition.addProperty("property", "tconstruct:broken");
-      condition.add("on_true", convertToolDef(broken));
+      condition.add("on_true", convertToolDef(tool.broken));
       condition.add("on_false", model);
       model = condition;
     }
     JsonObject def = new JsonObject();
     def.add("model", model);
-    itemModels.put(id, def);
+    return def;
+  }
+
+  /** A legacy override: the model applies when every predicate property is at least its threshold */
+  private record LegacyOverride(Map<String,Float> predicate, ResourceLocation model) {
+    boolean matches(Map<String,Float> values) {
+      for (Map.Entry<String,Float> entry : predicate.entrySet()) {
+        if (values.getOrDefault(entry.getKey(), Float.NEGATIVE_INFINITY) < entry.getValue()) {
+          return false;
+        }
+      }
+      return true;
+    }
+  }
+
+  /**
+   * Translates a tool's legacy {@code overrides} (1.21.1 {@code ItemOverrides}: the last override whose predicates all hold wins, a predicate
+   * holds when the property is at least its threshold) into nested item model nodes: a {@code minecraft:condition} per boolean property and a
+   * {@code minecraft:range_dispatch} per range property, in {@link #DISPATCH_ORDER}, with entries at the legacy thresholds. Each leaf is the
+   * override selected by the representative values of its branch (the threshold, or below every threshold), the base model when none is;
+   * identical sibling branches collapse.
+   * @param id         Tool item id
+   * @param base       Legacy base tool model
+   * @param overrides  Legacy overrides
+   * @return  Item model node
+   * @throws IOException  if an override uses an unknown property or references a model that cannot be resolved
+   */
+  protected JsonObject dispatch(ResourceLocation id, JsonObject base, JsonArray overrides) throws IOException {
+    List<LegacyOverride> list = new ArrayList<>();
+    Map<String,TreeSet<Float>> thresholds = new HashMap<>();
+    for (JsonElement element : overrides) {
+      JsonObject override = element.getAsJsonObject();
+      Map<String,Float> predicate = new HashMap<>();
+      for (Map.Entry<String,JsonElement> entry : GsonHelper.getAsJsonObject(override, "predicate").entrySet()) {
+        String property = ResourceLocation.parse(entry.getKey()).toString();
+        float threshold = entry.getValue().getAsFloat();
+        if (!DISPATCH_ORDER.contains(property)) {
+          throw new IOException("Unknown override property " + property + " in tool model " + id);
+        }
+        if (CONDITIONAL_PROPERTIES.contains(property) && (threshold <= 0 || threshold > 1)) {
+          throw new IOException("Boolean override property " + property + " needs a threshold in (0, 1], got " + threshold + " in tool model " + id);
+        }
+        predicate.put(property, threshold);
+        thresholds.computeIfAbsent(property, key -> new TreeSet<>()).add(threshold);
+      }
+      list.add(new LegacyOverride(predicate, ResourceLocation.parse(GsonHelper.getAsString(override, "model"))));
+    }
+    return dispatchNode(id, base, list, thresholds, 0, Map.of(), new HashMap<>());
+  }
+
+  /** Builds the node for the properties from {@code index} on, the earlier ones fixed to {@code values} */
+  private JsonObject dispatchNode(ResourceLocation id, JsonObject base, List<LegacyOverride> overrides, Map<String,TreeSet<Float>> thresholds, int index,
+                                  Map<String,Float> values, Map<ResourceLocation,JsonObject> leaves) throws IOException {
+    if (index == DISPATCH_ORDER.size()) {
+      ResourceLocation selected = null;
+      for (LegacyOverride override : overrides) {
+        if (override.matches(values)) {
+          selected = override.model;
+        }
+      }
+      ResourceLocation key = selected == null ? id.withPrefix("item/") : selected;
+      JsonObject leaf = leaves.get(key);
+      if (leaf == null) {
+        leaf = resolveOverrideModel(id, base, key);
+        leaves.put(key, leaf);
+      }
+      return leaf;
+    }
+    String property = DISPATCH_ORDER.get(index);
+    TreeSet<Float> propertyThresholds = thresholds.get(property);
+    if (propertyThresholds == null) {
+      return dispatchNode(id, base, overrides, thresholds, index + 1, values, leaves);
+    }
+    JsonObject fallback = dispatchNode(id, base, overrides, thresholds, index + 1, withValue(values, property, Float.NEGATIVE_INFINITY), leaves);
+    if (CONDITIONAL_PROPERTIES.contains(property)) {
+      JsonObject onTrue = dispatchNode(id, base, overrides, thresholds, index + 1, withValue(values, property, 1), leaves);
+      if (onTrue.equals(fallback)) {
+        return fallback;
+      }
+      JsonObject condition = new JsonObject();
+      condition.addProperty("type", "minecraft:condition");
+      condition.addProperty("property", property);
+      condition.add("on_true", onTrue);
+      condition.add("on_false", fallback);
+      return condition;
+    }
+    JsonArray entries = new JsonArray();
+    JsonObject previous = fallback;
+    for (float threshold : propertyThresholds) {
+      JsonObject model = dispatchNode(id, base, overrides, thresholds, index + 1, withValue(values, property, threshold), leaves);
+      if (!model.equals(previous)) {
+        JsonObject entry = new JsonObject();
+        entry.addProperty("threshold", threshold);
+        entry.add("model", model);
+        entries.add(entry);
+      }
+      previous = model;
+    }
+    if (entries.isEmpty()) {
+      return fallback;
+    }
+    JsonObject range = new JsonObject();
+    range.addProperty("type", "minecraft:range_dispatch");
+    range.addProperty("property", property);
+    range.add("entries", entries);
+    range.add("fallback", fallback);
+    return range;
+  }
+
+  /** Copy of the values with the property set */
+  private static Map<String,Float> withValue(Map<String,Float> values, String property, float value) {
+    Map<String,Float> copy = new HashMap<>(values);
+    copy.put(property, value);
+    return copy;
+  }
+
+  /**
+   * Resolves a model referenced by a legacy override (or the tool's own legacy model) into a {@code tconstruct:tool} item model node:
+   * <ul>
+   *   <li>the tool's own legacy model ({@code <ns>:item/<id>}) is the base model;</li>
+   *   <li>a derived tool model of {@link #models} ({@link #transformTool}, e.g. {@code pulling_2}) is converted as is;</li>
+   *   <li>a derived display variant of {@link #models} ({@link #withDisplay}, e.g. {@code blocking_2}) is its parent's node with a generated
+   *   display model as {@code transform_model}: the variant's display over the parent's transform model, so each display context resolves
+   *   through the parent chain as the legacy child model did;</li>
+   *   <li>a hand-written model (e.g. {@code throwing}) is a display model for the base tool, used as its {@code transform_model}: it must
+   *   be parented to a transform model, not to the legacy tool model.</li>
+   * </ul>
+   */
+  private JsonObject resolveOverrideModel(ResourceLocation id, JsonObject base, ResourceLocation model) throws IOException {
+    if (model.equals(id.withPrefix("item/"))) {
+      return convertToolDef(base);
+    }
+    if (!model.getPath().startsWith("item/")) {
+      throw new IOException("Override model " + model + " of tool " + id + " is not an item model");
+    }
+    String path = model.getPath().substring("item/".length());
+    JsonObject derived = model.getNamespace().equals(modId) ? models.get(path) : null;
+    if (derived != null) {
+      if (derived.has("textures")) {
+        return convertToolDef(derived);
+      }
+      if (!derived.has("display") || !derived.has("parent")) {
+        throw new IOException("Derived model " + model + " of tool " + id + " is neither a tool model nor a display variant");
+      }
+      JsonObject node = resolveOverrideModel(id, base, ResourceLocation.parse(GsonHelper.getAsString(derived, "parent"))).deepCopy();
+      JsonObject display = new JsonObject();
+      display.addProperty("parent", GsonHelper.getAsString(node, "transform_model"));
+      display.add("display", derived.get("display"));
+      displayModels.put(model.withPath(path), display);
+      node.addProperty("transform_model", model.toString());
+      return node;
+    }
+    // hand-written display model of the base tool
+    JsonObject handWritten = readJson(model.withPath(path));
+    String parent = GsonHelper.getAsString(handWritten, "parent", "");
+    ResourceLocation parentId = ResourceLocation.tryParse(parent);
+    if (parentId != null && (parentId.equals(id.withPrefix("item/"))
+                             || (parentId.getNamespace().equals(modId) && parentId.getPath().startsWith("item/") && models.containsKey(parentId.getPath().substring("item/".length()))))) {
+      throw new IOException("Override model " + model + " of tool " + id + " is parented to the legacy tool model " + parent
+                            + ", which is no model since 1.21.4: parent it to the tool's transform model");
+    }
+    JsonObject node = convertToolDef(base);
+    node.addProperty("transform_model", model.toString());
+    return node;
   }
 
 

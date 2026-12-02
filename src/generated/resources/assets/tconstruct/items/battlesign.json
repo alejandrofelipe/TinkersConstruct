@@ -2,25 +2,55 @@
   "model": {
     "type": "minecraft:condition",
     "on_false": {
-      "type": "tconstruct:tool",
-      "modifier_maps": [
-        "tconstruct:battlesign"
-      ],
-      "parts": [
+      "type": "minecraft:range_dispatch",
+      "entries": [
         {
-          "index": 0,
-          "name": "head"
-        },
-        {
-          "index": 1,
-          "name": "handle"
+          "model": {
+            "type": "tconstruct:tool",
+            "modifier_maps": [
+              "tconstruct:battlesign"
+            ],
+            "parts": [
+              {
+                "index": 0,
+                "name": "head"
+              },
+              {
+                "index": 1,
+                "name": "handle"
+              }
+            ],
+            "textures": {
+              "handle": "tconstruct:item/tool/battlesign/handle",
+              "head": "tconstruct:item/tool/battlesign/head"
+            },
+            "transform_model": "tconstruct:item/tool/battlesign/blocking"
+          },
+          "threshold": 2.0
         }
       ],
-      "textures": {
-        "handle": "tconstruct:item/tool/battlesign/handle",
-        "head": "tconstruct:item/tool/battlesign/head"
+      "fallback": {
+        "type": "tconstruct:tool",
+        "modifier_maps": [
+          "tconstruct:battlesign"
+        ],
+        "parts": [
+          {
+            "index": 0,
+            "name": "head"
+          },
+          {
+            "index": 1,
+            "name": "handle"
+          }
+        ],
+        "textures": {
+          "handle": "tconstruct:item/tool/battlesign/handle",
+          "head": "tconstruct:item/tool/battlesign/head"
+        },
+        "transform_model": "tconstruct:item/base/battlesign"
       },
-      "transform_model": "tconstruct:item/base/battlesign"
+      "property": "tconstruct:charging"
     },
     "on_true": {
       "type": "tconstruct:tool",
