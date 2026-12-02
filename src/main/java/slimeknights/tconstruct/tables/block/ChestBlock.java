@@ -61,7 +61,7 @@ public class ChestBlock extends TabbedTableBlock {
   public void setPlacedBy(Level worldIn, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
     super.setPlacedBy(worldIn, pos, state, placer, stack);
     // the cast chest inventory is the minecraft:container component, which BlockItem already applied (CastChestBlockEntity#applyImplicitComponents)
-    // items dropped by 3.11.6 and earlier hold it in custom data instead (1.20 root tag moved by the data fixer, and the old 1.21.1 loot table)
+    // items dropped before the container component hold it in custom data instead (1.20 root tag moved by the data fixer, and the old loot table)
     // the block entity keeps this custom data, CastChestBlockEntity#collectImplicitComponents leaves the legacy inventory out of copies
     CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
     if (customData != null) {

@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -60,7 +61,7 @@ public class DropGameTests {
   private static Creeper chargedCreeper(GameTestHelper helper) {
     ServerLevel level = helper.getLevel();
     Creeper creeper = helper.spawnWithNoFreeWill(EntityType.CREEPER, new BlockPos(1, 1, 1));
-    LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
+    LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
     if (bolt == null) {
       throw new IllegalStateException("could not create a lightning bolt");
     }
@@ -73,7 +74,7 @@ public class DropGameTests {
   /** Kills the husk as if by the creeper's explosion */
   private static void killByCreeper(GameTestHelper helper, Husk husk, Creeper creeper) {
     ServerLevel level = helper.getLevel();
-    husk.hurt(level.damageSources().mobAttack(creeper), Float.MAX_VALUE);
+    husk.hurtServer(level, level.damageSources().mobAttack(creeper), Float.MAX_VALUE);
     helper.assertTrue(husk.isDeadOrDying(), "husk survived");
   }
 
@@ -185,7 +186,7 @@ public class DropGameTests {
 
   /**
    * Breaking a filled cast chest drops it with its inventory in {@code minecraft:container}, and placing the dropped item restores it; the
-   * creative pick-block copy (block entity data without the items plus the components) restores it too. On 1.21.1 the container component
+   * creative pick-block copy (block entity data without the items plus the components) restores it too. On this line the container component
    * adds no tooltip to a non shulker item (the shulker box contents tooltip is drawn by its block), so nothing is hidden. Empty and
    * emptied chests drop a plain item, which stacks with crafted ones.
    */
@@ -203,9 +204,9 @@ public class DropGameTests {
     chest.getItemHandler().setStackInSlot(0, ingots.copy());
     chest.getItemHandler().setStackInSlot(1, nuggets.copy());
 
-    // creative pick-block: like Minecraft#addCustomNbtData
+    // creative pick-block: like ServerGamePacketListenerImpl#addBlockDataToItem
     ItemStack picked = new ItemStack(TinkerTables.castChest);
-    CompoundTag pickedTag = chest.saveCustomAndMetadata(level.registryAccess());
+    CompoundTag pickedTag = chest.saveCustomOnly(level.registryAccess());
     chest.removeComponentsFromTag(pickedTag);
     BlockItem.setBlockEntityData(picked, chest.getType(), pickedTag);
     picked.applyComponents(chest.collectComponents());
@@ -316,7 +317,7 @@ public class DropGameTests {
     helper.succeed();
   }
 
-  /** Cast chest item holding the given items list in custom data, like the items dropped by 3.11.6 and earlier */
+  /** Cast chest item holding the given items list in custom data, like the items dropped before the container component */
   private static ItemStack legacyChest(ListTag items) {
     CompoundTag tinkerData = new CompoundTag();
     tinkerData.put("Items", items);
@@ -334,7 +335,7 @@ public class DropGameTests {
   }
 
   /**
-   * Cast chests dropped by 3.11.6 and earlier hold the inventory in custom data ({@code TinkerData.Items}, written by the old loot table
+   * Cast chests dropped before the container component hold the inventory in custom data ({@code TinkerData.Items}, written by the old loot table
    * but never read back); placing one now restores it, and breaking it again drops the inventory in the container component. The block
    * entity keeps the item's custom data, but the legacy inventory in it must not come back: a creative drop or pick-block copy of the changed
    * chest restores the new inventory, not the legacy one.

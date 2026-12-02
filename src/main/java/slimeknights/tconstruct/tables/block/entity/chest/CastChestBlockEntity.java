@@ -26,7 +26,7 @@ import java.util.List;
  */
 public class CastChestBlockEntity extends AbstractChestBlockEntity {
   private static final Component NAME = TConstruct.makeTranslation("gui", "cast_chest");
-  /** Custom data key holding the inventory on items dropped by 3.11.6 and earlier, read by {@code ChestBlock#setPlacedBy} */
+  /** Custom data key holding the inventory on items dropped before the container component, read by {@code ChestBlock#setPlacedBy} */
   public static final String LEGACY_DATA = "TinkerData";
   public CastChestBlockEntity(BlockPos pos, BlockState state) {
     super(TinkerTables.castChestTile.get(), pos, state, NAME, new CastChestIItemHandler());
