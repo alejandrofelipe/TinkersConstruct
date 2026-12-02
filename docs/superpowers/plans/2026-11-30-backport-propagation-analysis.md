@@ -383,3 +383,26 @@ From the 1.21.11 release review (Fable, 2026-12-01; no blocker, no important):
     Mantle (`UiTestContext#runOnServer` resolves the server first, or the suite waits one server tick before FINISH). `checkIcon` derives
     the GUI scale from frame width / GUI width (use the window's GUI scale); the helmet charging bar window keeps ticking during a
     Shift/Ctrl/Alt pause (~3 s pause = false red); `effect_icons_inventory` restores `creative` instead of the previous game mode.
+
+From the 1.21.10 release review (Fable, 2026-12-02; verdict ship, no blocker, no important; candidate Tinkers `v1.21.10-3.15.0..c8d09e5922`,
+Mantle `v1.21.10-1.16..173766f1`):
+
+14. **Tag text (minor, blocking only if the tag repeats it):** on 1.21.10, 3.15.0 already loaded without JEI (`8c58de7847` body: a
+    `getstatic` handing an `IRecipeType` to a constructor does not make the verifier load the type). Describe F6 there as hardening + guard,
+    not as a crash fix. The workspace CLAUDE.md status line was corrected.
+15. **Tag text (minor):** package C changes addon-facing armor API in a patch release — `AbstractArmorModel` removed,
+    `ArmorTexture#renderTexture` → `submit`, `MultilayerArmorModel` loses `setup`/`renderArmor`/protected fields, `ArmorModelDispatcher`
+    loses its `getHumanoidArmorModel` override (an addon `ArmorTexture` built against 3.15.0 gets `AbstractMethodError` when worn; the path
+    was dead at runtime in 3.15.0). List them in the tag with the new API (`TinkerEffect#initializeClient`, `PotionFluidType#initializeClient` /
+    `tintColor`, `PiggyBackPackItem#withMountPermit` / `isMountingOn`, constructors taking `equipmentAsset`). Same applies to 1.21.11 3.16.1.
+16. Zoom comments (`ModifiableItemClientExtension.java:35-37,158`, `TinkerUiTestScenarios.java:3748-3751`) say the zooming tool "does not
+    show"; the 26.2 measurement (`b54f8901fa`) and decision D3 say sword/cleaver handles show. `zoom_use_pose` checks only "handled +
+    identity matrix". Same on 1.21.11. Fix the comments in a later patch; never repeat "does not show" in tags.
+17. Published commit bodies wrong for 1.21.10 (do not rewrite): `156593bd8b` carries the previous commit's message (empty `f1b51a593c`
+    documents it); `7218df2ad5`, `85ea228c3c` mention TRIDENT/SPEAR jab/`WHACK`/`swing_animation` from 1.21.11. Write tags from this plan.
+18. `TinkerArmorLayer.java:33` says "equipment asset without layers" (it has one transparent layer).
+19. `potion_fluid_tint` texture `== null` check can never fail (`FluidTextureManager` returns the water FALLBACK); tint checks are real.
+20. `TinkerSpriteSourceProvider.java:36` `TRIMS` lacks `bolt` and `flow` (fallback tint + `LOG.error` with a Tinkers trim material); same on 26.2.
+21. Piggyback carrying a mob across teleport / dimension change has no guard (re-mount may bypass the permit).
+22. For T4/tag: the full uitest must confirm the 60 results `COMMANDS.md` claims; the no-JEI client run in `8c58de7847` predates B2 — run
+    once at the head or say the head was checked statically (guard + jdeps).
