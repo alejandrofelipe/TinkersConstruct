@@ -47,7 +47,9 @@ class OptionalModReferenceTest {
   private static final Set<String> ALWAYS_LOADED = Set.of("Lnet/neoforged/fml/common/EventBusSubscriber;", "Lnet/neoforged/fml/common/Mod;");
   /**
    * Packages of the mods Tinkers compiles against but does not require: JEI ({@code type="optional"} in neoforge.mods.toml), and the
-   * compat mods with no dependency entry at all (Crafting Tweaks with Balm and kuma-api, JSON Things)
+   * compat mod with no dependency entry at all (Crafting Tweaks with Balm and kuma-api). JSON Things is not compiled on this line (its plugin
+   * package is excluded and its dependency commented out in {@code build.gradle}); its package stays listed so the check covers the plugin
+   * if it comes back.
    */
   private static final List<String> OPTIONAL_PACKAGES = List.of("mezz/", "net/blay09/mods/", "dev/gigaherz/jsonthings/");
   /** Internal name of the generated fixture class */
