@@ -97,7 +97,7 @@ public class TinkerUiTestScenarios {
     UiTestScenarios.register(new MelterScenario());
     UiTestScenarios.register(new CastingPourScenario());
     UiTestScenarios.register(new BookScenario());
-    UiTestScenarios.register(new JeiCategoryScenario<>("melting", TConstructJEIConstants.MELTING));
+    UiTestScenarios.register(JeiCategoryScenario.melting());
     UiTestScenarios.register(new JeiItemListCleanupScenario());
     UiTestScenarios.register(new BookInteriorScenario());
     UiTestScenarios.register(new StationReflowScenario());
@@ -107,20 +107,7 @@ public class TinkerUiTestScenarios {
     UiTestScenarios.register(new DynamicBlockModelsScenario());
     UiTestScenarios.register(new HeadItemsScenario());
     UiTestScenarios.register(new DynamicItemIconsScenario());
-    // every other Tinkers JEI category (JEIPlugin#registerCategories), melting is registered above
-    UiTestScenarios.register(new JeiCategoryScenario<>("casting_table", TConstructJEIConstants.CASTING_TABLE));
-    UiTestScenarios.register(new JeiCategoryScenario<>("casting_basin", TConstructJEIConstants.CASTING_BASIN));
-    // patternless (pick up) molding recipes have a null pattern, which the category used to NPE on
-    UiTestScenarios.register(new JeiCategoryScenario<>("molding", TConstructJEIConstants.MOLDING, "a recipe without pattern", recipe -> recipe.getPattern() == null));
-    UiTestScenarios.register(new JeiCategoryScenario<>("alloy", TConstructJEIConstants.ALLOY));
-    // the generated default recipe is always there, so require a datapack recipe (synced to the client)
-    UiTestScenarios.register(new JeiCategoryScenario<>("entity_melting", TConstructJEIConstants.ENTITY_MELTING, "a datapack recipe", recipe -> !(recipe instanceof DefaultEntityMeltingRecipe)));
-    UiTestScenarios.register(new JeiCategoryScenario<>("foundry", TConstructJEIConstants.FOUNDRY));
-    UiTestScenarios.register(new JeiCategoryScenario<>("modifiers", TConstructJEIConstants.MODIFIERS));
-    UiTestScenarios.register(new JeiCategoryScenario<>("severing", TConstructJEIConstants.SEVERING));
-    UiTestScenarios.register(new JeiCategoryScenario<>("tool_building", TConstructJEIConstants.TOOL_BUILDING));
-    UiTestScenarios.register(new JeiCategoryScenario<>("part_builder", TConstructJEIConstants.PART_BUILDER));
-    UiTestScenarios.register(new JeiCategoryScenario<>("worktable", TConstructJEIConstants.MODIFIER_WORKTABLE));
+    JeiCategoryScenario.registerOthers(UiTestScenarios::register);
     UiTestScenarios.register(new BookStructureScenario());
     if (ModList.get().isLoaded("craftingtweaks")) {
       UiTestScenarios.register(new CraftingTweaksRotateScenario());
@@ -367,6 +354,8 @@ public class TinkerUiTestScenarios {
    * Opens the JEI recipes GUI on one Tinkers recipe category and captures its first page. Fails when the runtime is missing,
    * the category is not registered, no recipe of the type matches {@code mustShow} (any recipe by default), or the recipes
    * GUI did not open. The mouse is parked in the corner every tick while open, so no hover tooltip covers the recipes.
+   * The JEI recipe types are only named in this class, not in {@link TinkerUiTestScenarios}: FML loads that {@code @EventBusSubscriber}
+   * class without JEI installed too, and a JEI type in its methods fails mod construction ({@code OptionalModReferenceTest}).
    */
   private static class JeiCategoryScenario<T> implements UiTestScenario {
     private final String name;
@@ -386,6 +375,28 @@ public class TinkerUiTestScenarios {
 
     private JeiCategoryScenario(String name, RecipeType<T> type) {
       this(name, type, "any recipe", recipe -> true);
+    }
+
+    /** The melting category scenario */
+    static JeiCategoryScenario<?> melting() {
+      return new JeiCategoryScenario<>("melting", TConstructJEIConstants.MELTING);
+    }
+
+    /** Registers every other Tinkers JEI category (JEIPlugin#registerCategories), see {@link #melting()} */
+    static void registerOthers(Consumer<UiTestScenario> register) {
+      register.accept(new JeiCategoryScenario<>("casting_table", TConstructJEIConstants.CASTING_TABLE));
+      register.accept(new JeiCategoryScenario<>("casting_basin", TConstructJEIConstants.CASTING_BASIN));
+      // patternless (pick up) molding recipes have a null pattern, which the category used to NPE on
+      register.accept(new JeiCategoryScenario<>("molding", TConstructJEIConstants.MOLDING, "a recipe without pattern", recipe -> recipe.getPattern() == null));
+      register.accept(new JeiCategoryScenario<>("alloy", TConstructJEIConstants.ALLOY));
+      // the generated default recipe is always there, so require a datapack recipe (synced to the client)
+      register.accept(new JeiCategoryScenario<>("entity_melting", TConstructJEIConstants.ENTITY_MELTING, "a datapack recipe", recipe -> !(recipe instanceof DefaultEntityMeltingRecipe)));
+      register.accept(new JeiCategoryScenario<>("foundry", TConstructJEIConstants.FOUNDRY));
+      register.accept(new JeiCategoryScenario<>("modifiers", TConstructJEIConstants.MODIFIERS));
+      register.accept(new JeiCategoryScenario<>("severing", TConstructJEIConstants.SEVERING));
+      register.accept(new JeiCategoryScenario<>("tool_building", TConstructJEIConstants.TOOL_BUILDING));
+      register.accept(new JeiCategoryScenario<>("part_builder", TConstructJEIConstants.PART_BUILDER));
+      register.accept(new JeiCategoryScenario<>("worktable", TConstructJEIConstants.MODIFIER_WORKTABLE));
     }
 
     @Override
