@@ -415,3 +415,18 @@ From the 1.21.8 packages F/A/B1 (2026-12-02, Mantle `20ad83b2..e4a7ec7b`, Tinker
 24. Picks kept their source subjects on 1.21.8: Mantle `4005e84e` and Tinkers `f1ec240467` say "fix(1.21.10)". Write tags from the plan.
 25. On 1.21.8 `runClientUiTest` does not fail on a bad result — read `uitest-results.json` (noted in that line's COMMANDS).
 26. F6 on 1.21.8: `v1.21.8-3.14.2` loads without JEI (executed, 0 `NoClassDefFoundError`); the guard is hardening there too.
+
+From the 1.21.8 release review (Fable, 2026-12-02; verdict ship-after-fixes; candidate Tinkers `v1.21.8-3.14.2..f1ec240467`, Mantle `20ad83b2..e4a7ec7b`):
+
+27. **Important (in the fix batch):** B1.1 without B2.1 changes first person blocking: 1.21.8 `ItemInHandRenderer` applies the sword-block
+    rotation to every non-`ShieldItem`, and the `blocking` display variants (designed for an unrotated arm) now ride under it. Measure with a
+    first person blocking scenario (head vs 3.14.2); if wrong, a minimal BLOCK-only item extension (arm transform, no rotation). **Check the
+    same `case BLOCK` on 1.21.5 / 1.21.4 before P-1215-B1 / P-1214-B1.**
+28. Mantle self-checks `input_isolation` / `progress_hidden` did not run at the 1.21.8 head (only dirty at `ba286f41`); the T4 must confirm the
+    37 results by reading `uitest-results.json` (item 25).
+29. The client side of datagen on 1.21.8 has no recorded check (item 23): in the T4 run `runData` alone and `git status` before
+    `runServerData`, or the tag says "client side checked by hand".
+30. Tag must not claim first person use poses fixed (B1 changes model selection only; arms stay vanilla while B2 is deferred), nor a no-JEI
+    client executed at the head (static: guard + `javap`), nor Mantle 1.15.2 required; must list C/B2/D/E as known issues and mention the
+    first mixin config (`tconstruct.mixins.json`, MixinExtras 0.5.3 from NeoForge 21.8.57).
+31. With `-Dmantle.uitest` and no JEI, `JeiCategoryScenario.melting()` fails in `clientSetup` (dev only).
