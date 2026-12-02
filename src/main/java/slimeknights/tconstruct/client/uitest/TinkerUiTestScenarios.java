@@ -21,6 +21,7 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -37,6 +38,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.EventBusSubscriber.Bus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.joml.Matrix4f;
@@ -46,6 +48,7 @@ import slimeknights.mantle.client.uitest.UiTestContext;
 import slimeknights.mantle.client.uitest.UiTestScenario;
 import slimeknights.mantle.client.uitest.UiTestScenarios;
 import slimeknights.tconstruct.TConstruct;
+import slimeknights.tconstruct.library.client.item.ToolBlockPoseClientExtension;
 import slimeknights.tconstruct.library.client.model.TinkerItemProperties;
 import slimeknights.tconstruct.library.materials.definition.MaterialId;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariant;
@@ -63,6 +66,7 @@ import slimeknights.tconstruct.tables.client.inventory.TinkerStationScreen;
 import slimeknights.tconstruct.tables.client.inventory.ToolTableScreen;
 import slimeknights.tconstruct.tools.TinkerModifiers;
 import slimeknights.tconstruct.tools.TinkerTools;
+import slimeknights.tconstruct.tools.data.ModifierIds;
 import slimeknights.tconstruct.tools.data.material.MaterialIds;
 
 import java.lang.reflect.Field;
@@ -112,6 +116,9 @@ public class TinkerUiTestScenarios {
     UiTestScenarios.register(new ThrowUsePoseScenario());
     for (UseState state : UseState.values()) {
       UiTestScenarios.register(new UseStateModelScenario(state));
+    }
+    for (BlockingItem item : BlockingItem.values()) {
+      UiTestScenarios.register(new BlockPoseScenario(item));
     }
   }
 
@@ -1056,6 +1063,146 @@ public class TinkerUiTestScenarios {
             problems.add("the hotbar icon of the " + state.name().toLowerCase(Locale.ROOT) + " stack is the idle icon (" + used0 + " pixels differ from slot 1, at least "
                          + MIN_ICON_DIFFERENCE + " expected)");
           }
+        }
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(name + ": " + String.join("; ", problems));
+      }
+    }
+  }
+
+  /**
+   * Item a {@link BlockPoseScenario} blocks with, and where its blocking model shows in a 1280 x 720 frame. Measured: plate shield 0.222 of the frame
+   * from y = 0.43, sword 0.037 from y = 0.60 with the block pose extension; without it (vanilla's non-shield block pose) 0.024 from y = 0.80 and 0.0002
+   * from y = 0.98.
+   */
+  private enum BlockingItem {
+    /** Plate shield, blocking from its trait: the {@code shield_blocking} display variant, the shield over the lower right of the view */
+    PLATE_SHIELD("shield_block_pose", 450, 0.12f, 0.55f),
+    /** Sword with the blocking modifier: the {@code blocking} display variant of a tool, held low across the view */
+    SWORD("sword_block_pose", 480, 0.015f, 0.70f);
+
+    final String id;
+    final int offset;
+    /** Least share of the frame the item covers */
+    final float minCoverage;
+    /** Highest top edge of the item, as a share of the frame height from the top */
+    final float maxTop;
+
+    BlockingItem(String id, int offset, float minCoverage, float maxTop) {
+      this.id = id;
+      this.offset = offset;
+      this.minCoverage = minCoverage;
+      this.maxTop = maxTop;
+    }
+  }
+
+  /**
+   * First person block pose. In front of a black wall the player blocks (use key held, {@code BLOCK}) with a Tinkers item in the main hand, the off hand
+   * empty, so the frame only shows the item and the HUD. The blocking item models ({@code tconstruct:charging} 2) only set first person display
+   * transforms, made for the plain arm transform (upstream's block pose). Vanilla turns any blocking item that is not a {@code ShieldItem} sideways,
+   * which pushed both items mostly out of the view, so Tinkers registers a client extension with the plain arm transform for its tools.
+   * <ul>
+   *   <li>Extension: the used item has the block pose extension, which applies the plain arm transform for the blocking hand and leaves the other
+   *   hand to vanilla.</li>
+   *   <li>Pixels: the item covers enough of the frame (outside the hotbar and the crosshair) and reaches high enough, read from the frame the suite
+   *   captured.</li>
+   * </ul>
+   */
+  private static class BlockPoseScenario extends ToolUseScenario {
+    /** Brightest channel from which a pixel belongs to the item rather than the black wall */
+    private static final int ITEM_BRIGHTNESS = 48;
+    private final BlockingItem item;
+
+    BlockPoseScenario(BlockingItem item) {
+      super(item.id, SITE.offset(item.offset, 0, 0));
+      this.item = item;
+    }
+
+    @Override
+    protected ItemStack createStack() {
+      return switch (item) {
+        case PLATE_SHIELD -> tool(TinkerTools.plateShield.get(), MaterialIds.wood, MaterialIds.iron);
+        case SWORD -> {
+          ToolStack sword = ToolStack.copyFrom(tool(TinkerTools.sword.get(), MaterialIds.iron, MaterialIds.wood, MaterialIds.wood));
+          sword.addModifier(ModifierIds.blocking, 1);
+          yield sword.createStack();
+        }
+      };
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      // clears the particles (clearParticles is private on this line), keeping the current level
+      ctx.mc().particleEngine.setLevel(ctx.mc().level);
+      ctx.mc().options.setCameraType(CameraType.FIRST_PERSON);
+      super.open(ctx);
+    }
+
+    @Override
+    protected void check(UiTestContext ctx) {
+      LocalPlayer player = ctx.player();
+      List<String> problems = useProblems(ctx, player.getInventory().getItem(0).getItem(), ItemUseAnimation.BLOCK);
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(name + ": " + String.join("; ", problems));
+      }
+      ItemStack stack = player.getUseItem();
+      float charging = new TinkerItemProperties.Charging().get(stack, ctx.mc().level, player, 0);
+      if (charging != 2) {
+        problems.add("tconstruct:charging is " + charging + ", expected 2 (blocking)");
+      }
+      IClientItemExtensions extensions = IClientItemExtensions.of(stack);
+      if (extensions != ToolBlockPoseClientExtension.INSTANCE) {
+        problems.add("the item has no Tinkers block pose client extension (" + extensions + "), vanilla turns a non-ShieldItem sideways");
+      } else {
+        PoseStack pose = new PoseStack();
+        boolean handled = extensions.applyForgeHandTransform(pose, player, player.getMainArm(), stack, 0, 0, 0);
+        // ItemInHandRenderer#applyItemArmTransform with no equip progress
+        Matrix4f expected = new Matrix4f().translate((player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1) * 0.56f, -0.52f, -0.72f);
+        if (!handled) {
+          problems.add("the extension leaves the block to vanilla's transform (applyForgeHandTransform returned false)");
+        } else if (!pose.last().pose().equals(expected, 1e-5f)) {
+          problems.add("the block arm transform is not the plain arm transform: " + pose.last().pose() + ", expected " + expected);
+        }
+        if (extensions.applyForgeHandTransform(new PoseStack(), player, player.getMainArm().getOpposite(), stack, 0, 0, 0)) {
+          problems.add("the extension handles the hand that is not blocking, vanilla's transform must apply there");
+        }
+      }
+      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+      // the frame the suite captured just before close() (Screenshot#takeScreenshot reads it synchronously, no frame rendered in between)
+      try (NativeImage image = Screenshot.takeScreenshot(ctx.mc().getMainRenderTarget())) {
+        float scale = image.getWidth() / (float) guiWidth;
+        // Gui#renderItemHotbar: 182 x 22 at the bottom center (the selected slot frame 24 x 23); the crosshair: 15 x 15 at the center
+        int hotbarX0 = Math.round((guiWidth / 2 - 92) * scale), hotbarX1 = Math.round((guiWidth / 2 + 92) * scale), hotbarY0 = Math.round((guiHeight - 23) * scale);
+        int crossX0 = Math.round((guiWidth / 2 - 8) * scale), crossX1 = Math.round((guiWidth / 2 + 8) * scale);
+        int crossY0 = Math.round((guiHeight / 2 - 8) * scale), crossY1 = Math.round((guiHeight / 2 + 8) * scale);
+        int count = 0, minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, maxX = -1, maxY = -1;
+        long sumX = 0, sumY = 0;
+        for (int y = 0; y < image.getHeight(); y++) {
+          for (int x = 0; x < image.getWidth(); x++) {
+            if (y >= hotbarY0 && x >= hotbarX0 && x < hotbarX1 || x >= crossX0 && x < crossX1 && y >= crossY0 && y < crossY1) {
+              continue;
+            }
+            int color = image.getPixel(x, y);
+            if (Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) >= ITEM_BRIGHTNESS) {
+              count++;
+              sumX += x;
+              sumY += y;
+              minX = Math.min(minX, x);
+              minY = Math.min(minY, y);
+              maxX = Math.max(maxX, x);
+              maxY = Math.max(maxY, y);
+            }
+          }
+        }
+        float coverage = count / (float) (image.getWidth() * image.getHeight());
+        TConstruct.LOG.info("{}: the item covers {} of {}x{} pixels ({}), bounds [{},{}..{},{}], centre ({},{})", name, count, image.getWidth(), image.getHeight(),
+                            String.format(Locale.ROOT, "%.3f", coverage), minX, minY, maxX, maxY,
+                            count == 0 ? -1 : sumX / count, count == 0 ? -1 : sumY / count);
+        float top = count == 0 ? 1 : minY / (float) image.getHeight();
+        if (coverage < item.minCoverage || top > item.maxTop) {
+          problems.add(String.format(Locale.ROOT, "the blocking item covers %.4f of the frame from y = %.2f, expected at least %.3f from y <= %.2f: not upstream's block pose",
+                                     coverage, top, item.minCoverage, item.maxTop));
         }
       }
       if (!problems.isEmpty()) {
