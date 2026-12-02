@@ -439,3 +439,17 @@ From the 1.21.8 delta review of the blocking fix (2026-12-02, Tinkers `f1ec24046
 34. When B2.1 is ported to 1.21.8 (or 1.21.5 / 1.21.4 after they take this fix), it must **replace** `ToolBlockPoseClientExtension` and its
     listener, not add to them: two LOWEST listeners in one class have undefined order and `isItemRegistered` makes the first win silently.
 35. An addon `ModifiableItem` without a `blocking` variant now shows idle while blocking (no vanilla rotation) — upstream / 1.21.10 parity.
+
+From the 1.21.5 packages and release review (Fable, 2026-12-02; verdict ship; Tinkers `v1.21.5-3.13.3..e3ae8325f7`, Mantle `v1.21.5-1.14.1..347e88ef`):
+
+36. F6 on 1.21.5: `v1.21.5-3.13.3` has no JEI reference in the outer `TinkerUiTestScenarios` (`javap`); hardening + guard, checked statically.
+37. `v1.21.5-3.13.3` already points at `ec0e5bad78` (the block entity sync gametest shipped); §1 of this plan was wrong — do not list it as new.
+38. The 1.21.5 `UiTestSuite` has no SETUP phase (no `doMobSpawning false`, no join cancel; superflat slimes spawn): `extra_hearts_creative`
+    can go falsely red and the block pose pixel criteria falsely green (the extension identity check still holds). Fix in the rigs with
+    `gamerule doMobSpawning false` + `kill @e[type=!player,distance=..24]` via `ctx.sendCommand` (no new Mantle API). A red there = test isolation.
+39. No `UiTestScenario#cleanup` on 1.21.5: a failing `open`/`capture`/timeout skips `close()` and leaks use key / third person / survival
+    to the next scenario — a red right after a failed tool-use scenario = test isolation.
+40. Tinkers' `UiTestSuiteTest` calls package-private methods only in Mantle 1.14.2 — compiling 3.13.4's tests needs the sibling Mantle head
+    (runtime `mantle_range` unchanged). The battery JSON does not record the composite Mantle SHA.
+41. Mantle `docs/COMMANDS.md:337-338` (1.21.5) says Mantle self-checks run first; they run last. Published bodies wrong for the line:
+    Tinkers `4c784dff95` ("not compiled on 1.21.8"), Mantle `4ff7247c` ("1.21.11 WAIT_WORLD phase") — write tags from the plan.
