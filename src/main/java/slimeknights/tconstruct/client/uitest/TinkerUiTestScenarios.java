@@ -1,5 +1,6 @@
 package slimeknights.tconstruct.client.uitest;
 
+import com.google.common.collect.Ordering;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import mezz.jei.api.constants.RecipeTypes;
@@ -52,6 +53,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -60,6 +62,7 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -132,7 +135,9 @@ import slimeknights.mantle.registration.object.EnumObject;
 import slimeknights.mantle.util.RetexturedHelper;
 import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.fluids.fluids.PotionFluidType;
+import slimeknights.tconstruct.gadgets.TinkerGadgets;
 import slimeknights.tconstruct.library.client.item.ModifiableItemClientExtension;
+import slimeknights.tconstruct.library.modifiers.hook.interaction.GeneralInteractionModifierHook;
 import slimeknights.tconstruct.library.tools.item.ranged.ModifiableCrossbowItem;
 import slimeknights.tconstruct.shared.CommonsClientEvents;
 import slimeknights.tconstruct.shared.TinkerEffects;
@@ -202,6 +207,9 @@ import org.lwjgl.glfw.GLFW;
 import org.objectweb.asm.Type;
 
 import javax.annotation.Nullable;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -279,6 +287,9 @@ public class TinkerUiTestScenarios {
     UiTestScenarios.register(new PotionFluidTintScenario());
     UiTestScenarios.register(new CrossbowChargePoseScenario());
     UiTestScenarios.register(new ZoomUsePoseScenario());
+    UiTestScenarios.register(new ShieldBlockPoseScenario());
+    UiTestScenarios.register(new EffectIconsHudScenario());
+    UiTestScenarios.register(new EffectIconsInventoryScenario());
     if (ModList.get().isLoaded("craftingtweaks")) {
       UiTestScenarios.register(new CraftingTweaksRotateScenario());
     }
@@ -3772,6 +3783,314 @@ public class TinkerUiTestScenarios {
       if (!problems.isEmpty()) {
         throw new IllegalStateException(name + ": " + String.join("; ", problems));
       }
+    }
+  }
+
+  /**
+   * In front of a black wall the player blocks with a Tinkers plate shield (use key held: {@code BLOCK}). Tinkers' item client extension keeps
+   * upstream's block pose, the plain arm transform (the 1.20.1 vanilla block pose, still vanilla's pose for a {@code ShieldItem}): its
+   * {@code applyForgeHandTransform} returns true with only that translation. A plate shield is no {@code ShieldItem}, so handing the block to vanilla
+   * (returning false) turns it into vanilla's non-shield block pose. Third person: the extension gives no arm pose, so vanilla's {@code BLOCK} applies.
+   */
+  private static class ShieldBlockPoseScenario extends ToolUseScenario {
+    ShieldBlockPoseScenario() {
+      super("shield_block_pose", SITE.offset(450, 0, 0));
+    }
+
+    @Override
+    protected ItemStack createStack() {
+      return tool(TinkerTools.plateShield.get(), MaterialIds.wood, MaterialIds.iron);
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      List<String> problems = useProblems(ctx, TinkerTools.plateShield.get(), ItemUseAnimation.BLOCK);
+      LocalPlayer player = ctx.player();
+      ItemStack stack = player.getMainHandItem();
+      IClientItemExtensions extensions = IClientItemExtensions.of(stack);
+      if (!(extensions instanceof ModifiableItemClientExtension)) {
+        problems.add("the plate shield has no Tinkers item client extension (" + extensions + ")");
+      } else {
+        PoseStack pose = new PoseStack();
+        boolean handled = extensions.applyForgeHandTransform(pose, player, player.getMainArm(), stack, 0, 0, 0);
+        // ModifiableItemClientExtension#applyItemArmTransform with no equip progress
+        Matrix4f expected = new Matrix4f().translate((player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1) * 0.56f, -0.52f, -0.72f);
+        if (!handled) {
+          problems.add("the extension leaves the block to vanilla's arm transform (applyForgeHandTransform returned false), which turns a non-ShieldItem sideways");
+        } else if (!pose.last().pose().equals(expected, 1e-5f)) {
+          problems.add("the block arm transform is not upstream's plain arm transform: " + pose.last().pose() + ", expected " + expected);
+        }
+        ArmPose extensionPose = extensions.getArmPose(player, InteractionHand.MAIN_HAND, stack);
+        if (extensionPose != null) {
+          problems.add("the extension gives the third person arm pose " + extensionPose + ", expected none (vanilla's)");
+        }
+      }
+      ArmPose thirdPerson = thirdPersonPose(player, stack, InteractionHand.MAIN_HAND);
+      if (thirdPerson != ArmPose.BLOCK) {
+        problems.add("third person pose while blocking " + thirdPerson + ", expected BLOCK");
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(name + ": " + String.join("; ", problems));
+      }
+    }
+  }
+
+
+  /* Effect icons */
+
+  /** Tinkers mob effect icon sprites */
+  private static final ResourceLocation CARRY_2 = TConstruct.getResource("textures/gui/sprites/mob_effect/carry_2.png");
+  private static final ResourceLocation HELMET_CHARGING = TConstruct.getResource("textures/gui/sprites/mob_effect/helmet_charging.png");
+  private static final ResourceLocation HELMET_CHARGING_BAR = TConstruct.getResource("textures/gui/sprites/mob_effect/helmet_charging_bar.png");
+  /** Draw time stored on the helmet, and the charging effect duration: the bar covers (220 - duration) * 18 / 200 rows, 5 to 11 while this runs */
+  private static final int DRAWTIME = 200, CHARGING_DURATION = 160;
+  /** Allowed difference per channel between a sprite texel and the frame */
+  private static final int TEXEL_TOLERANCE = 12;
+
+  /**
+   * Gives the player the carry effect at level 2 (amplifier 1, the {@code carry_2} icon) and the helmet charging effect, with a plate helmet whose draw
+   * time makes the charging effect draw its bar. No particles: one drifting in front of the camera could cover a checked pixel.
+   */
+  private static void applyEffectIcons(UiTestContext ctx) {
+    ctx.runOnServer(() -> {
+      ServerPlayer player = ctx.serverLevel().getServer().getPlayerList().getPlayers().getFirst();
+      player.removeAllEffects();
+      player.addEffect(new MobEffectInstance(TinkerGadgets.carryEffect, 6000, 1, false, false, true));
+      ModifiableArmorItem item = TinkerTools.plateArmor.get(ArmorType.HELMET);
+      ToolStack helmet = ToolStack.createTool(item, item.getToolDefinition(), MaterialNBT.of(MaterialVariant.of(MaterialIds.iron, ""), MaterialVariant.of(MaterialIds.iron, "")));
+      helmet.getPersistentData().putInt(GeneralInteractionModifierHook.KEY_DRAWTIME, DRAWTIME);
+      player.setItemSlot(EquipmentSlot.HEAD, helmet.createStack());
+      // as HelmetChargingEffect#startUsingHelmet adds it
+      player.addEffect(new MobEffectInstance(TinkerModifiers.helmetCharging, CHARGING_DURATION, 0, true, false, true));
+    });
+  }
+
+  /**
+   * Removes the effects and the helmet. The server is resolved here, not in the task: after the last scenario of a run the suite leaves the world
+   * before the server runs the task, and {@code Minecraft#getSingleplayerServer} is null by then.
+   */
+  private static void removeEffectIcons(UiTestContext ctx) {
+    MinecraftServer server = Objects.requireNonNull(ctx.mc().getSingleplayerServer(), "uitest: no integrated server");
+    ctx.runOnServer(() -> {
+      for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+        player.removeAllEffects();
+        player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+      }
+    });
+  }
+
+  /** Checks the client has exactly the carry and helmet charging effects */
+  private static MobEffectInstance assertEffectIcons(UiTestContext ctx, String name) {
+    LocalPlayer player = ctx.player();
+    MobEffectInstance carry = player.getEffect(TinkerGadgets.carryEffect), charging = player.getEffect(TinkerModifiers.helmetCharging);
+    if (player.getActiveEffects().size() != 2 || carry == null || carry.getAmplifier() != 1 || charging == null) {
+      throw new IllegalStateException(name + ": expected carry (amplifier 1) and helmet charging on the client, found " + player.getActiveEffects());
+    }
+    return charging;
+  }
+
+  /** Reads a sprite texture from the resource manager */
+  private static NativeImage readSprite(UiTestContext ctx, ResourceLocation texture) {
+    Resource resource = ctx.mc().getResourceManager().getResource(texture).orElseThrow(() -> new IllegalStateException("uitest: missing texture " + texture));
+    try (InputStream stream = resource.open()) {
+      return NativeImage.read(stream);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  /**
+   * Compares the opaque texels of the sprite rows [{@code fromRow}, {@code toRow}) with the frame where an 18x18 icon at the GUI position draws them,
+   * adding a problem when fewer than 90 % match. The icons draw untinted (white), so an opaque texel shows as itself.
+   */
+  private static void checkIcon(UiTestContext ctx, NativeImage frame, NativeImage sprite, int guiX, int guiY, int fromRow, int toRow, String description, List<String> problems) {
+    double scale = (double) frame.getWidth() / ctx.mc().getWindow().getGuiScaledWidth();
+    int texelSize = 18 / sprite.getWidth();
+    int compared = 0, matching = 0;
+    List<String> mismatches = new ArrayList<>();
+    for (int y = fromRow; y < toRow; y++) {
+      for (int x = 0; x < sprite.getWidth(); x++) {
+        int texel = sprite.getPixel(x, y);
+        if (ARGB.alpha(texel) != 255) {
+          continue;
+        }
+        int pixel = frame.getPixel((int) ((guiX + (x + 0.5) * texelSize) * scale), (int) ((guiY + (y + 0.5) * texelSize) * scale));
+        compared++;
+        if (Math.abs(ARGB.red(pixel) - ARGB.red(texel)) <= TEXEL_TOLERANCE && Math.abs(ARGB.green(pixel) - ARGB.green(texel)) <= TEXEL_TOLERANCE
+            && Math.abs(ARGB.blue(pixel) - ARGB.blue(texel)) <= TEXEL_TOLERANCE) {
+          matching++;
+        } else if (mismatches.size() < 4) {
+          mismatches.add(String.format(Locale.ROOT, "(%d,%d) #%06X vs #%06X", x, y, texel & 0xFFFFFF, pixel & 0xFFFFFF));
+        }
+      }
+    }
+    String stats = String.format(Locale.ROOT, "%d of %d opaque texels of rows %d-%d match at GUI %d,%d (scale %.2f)%s", matching, compared, fromRow, toRow - 1, guiX, guiY, scale,
+                                 mismatches.isEmpty() ? "" : ", e.g. texel vs frame " + mismatches);
+    TConstruct.LOG.info("{}: {}", description, stats);
+    if (compared == 0 || matching * 10 < compared * 9) {
+      problems.add(description + " is not drawn: " + stats);
+    }
+  }
+
+  /**
+   * No menu: the HUD effect icons, drawn by Tinkers' {@code IClientMobEffectExtensions#renderGuiIcon} (the HUD passes the slot position, the icon
+   * goes 3 pixels in, as vanilla's own icon): the carry effect picks its icon by level ({@code carry_2}, vanilla's fallback would draw
+   * {@code carry}), the helmet charging effect draws its icon and, while the helmet charges, the bar over its lower rows. Each icon is compared texel
+   * by texel with its sprite where the HUD lays it out (same order and positions as {@code Gui#renderEffects}), in the frame the suite captured.
+   */
+  private static class EffectIconsHudScenario implements UiTestScenario {
+    private static final String NAME = "effect_icons_hud";
+
+    @Override
+    public ResourceLocation id() {
+      return TConstruct.getResource(NAME);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      ctx.mc().setScreen(null);
+      applyEffectIcons(ctx);
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      return 10;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.mc().setScreen(null);
+      ctx.parkMouse();
+    }
+
+    @Override
+    public int settleTicks() {
+      return 10;
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      MobEffectInstance charging = assertEffectIcons(ctx, NAME);
+      // Gui#renderEffects: right to left in reverse natural order, beneficial effects on the top row, the others (both of these are neutral) below
+      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth();
+      int beneficial = 0, other = 0;
+      int[] carryPos = null, chargingPos = null;
+      for (MobEffectInstance instance : Ordering.natural().reverse().sortedCopy(ctx.player().getActiveEffects())) {
+        Holder<MobEffect> effect = instance.getEffect();
+        int x = guiWidth, y = 1;
+        if (effect.value().isBeneficial()) {
+          x -= 25 * ++beneficial;
+        } else {
+          x -= 25 * ++other;
+          y += 26;
+        }
+        if (effect.is(TinkerGadgets.carryEffect.getKey())) {
+          carryPos = new int[] {x + 3, y + 3};
+        } else if (effect.is(TinkerModifiers.helmetCharging.getKey())) {
+          chargingPos = new int[] {x + 3, y + 3};
+        }
+      }
+      try (NativeImage frame = RenderTargetCapture.capture(ctx.mc().getMainRenderTarget(), false);
+           NativeImage carry = readSprite(ctx, CARRY_2);
+           NativeImage chargingIcon = readSprite(ctx, HELMET_CHARGING);
+           NativeImage bar = readSprite(ctx, HELMET_CHARGING_BAR)) {
+        List<String> problems = new ArrayList<>();
+        checkIcon(ctx, frame, carry, carryPos[0], carryPos[1], 0, 18, NAME + ": carry level 2 icon", problems);
+        // the bar covers 5 to 11 of the 18 rows from the bottom while the effect runs down: top rows show the icon, bottom rows the bar
+        checkIcon(ctx, frame, chargingIcon, chargingPos[0], chargingPos[1], 0, 6, NAME + ": helmet charging icon above the bar", problems);
+        checkIcon(ctx, frame, bar, chargingPos[0], chargingPos[1], 14, 18, NAME + ": helmet charging bar (duration " + charging.getDuration() + ")", problems);
+        if (!problems.isEmpty()) {
+          throw new IllegalStateException(String.join("; ", problems));
+        }
+      }
+    }
+
+    @Override
+    public void cleanup(UiTestContext ctx) {
+      removeEffectIcons(ctx);
+    }
+  }
+
+  /**
+   * The survival inventory in front of a black wall, with the carry (amplifier 1) and helmet charging effects: NeoForge filters the effect list with
+   * {@code isVisibleInInventory}, false for helmet charging, so the list has one entry, carry, whose icon Tinkers'
+   * {@code IClientMobEffectExtensions#renderInventoryIcon} draws ({@code carry_2}, compared texel by texel at {@code EffectsInInventory}'s first
+   * entry), and no second entry (its left edge stays dark).
+   */
+  private static class EffectIconsInventoryScenario implements UiTestScenario {
+    private static final String NAME = "effect_icons_inventory";
+    private static final IntPredicate BRIGHT = color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) >= 80;
+    private final BlockPos pos = SITE.offset(430, 0, 0);
+
+    @Override
+    public ResourceLocation id() {
+      return TConstruct.getResource(NAME);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      ctx.mc().setScreen(null);
+      // survival: in creative the inventory screen is replaced by the creative tabs
+      ctx.sendCommand("gamemode survival");
+      ctx.runOnServer(() -> {
+        ServerLevel level = ctx.serverLevel();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState black = Blocks.BLACK_CONCRETE.defaultBlockState();
+        for (BlockPos block : BlockPos.betweenClosed(pos.offset(-3, -1, -2), pos.offset(3, 4, 1))) {
+          level.setBlockAndUpdate(block, block.getZ() - pos.getZ() == -2 || block.getY() < pos.getY() ? black : air);
+        }
+        level.getServer().getPlayerList().getPlayers().getFirst().connection.teleport(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 180, 0);
+      });
+      applyEffectIcons(ctx);
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      return 20;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.mc().setScreen(new InventoryScreen(ctx.player()));
+      ctx.parkMouse();
+    }
+
+    @Override
+    public int settleTicks() {
+      return 10;
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      if (!(ctx.mc().screen instanceof InventoryScreen screen)) {
+        throw new IllegalStateException(NAME + ": the inventory closed before the capture, found " + ctx.mc().screen);
+      }
+      assertEffectIcons(ctx, NAME);
+      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+      // EffectsInInventory: entries 32 pixels high every 33 pixels from the top of the inventory, starting right of it; the icon 7 pixels into the entry
+      int x0 = screen.leftPos + screen.imageWidth + 2;
+      try (NativeImage frame = RenderTargetCapture.capture(ctx.mc().getMainRenderTarget(), false); NativeImage carry = readSprite(ctx, CARRY_2)) {
+        List<String> problems = new ArrayList<>();
+        checkIcon(ctx, frame, carry, x0 + 7, screen.topPos + 7, 0, 18, NAME + ": carry level 2 icon in the first inventory entry", problems);
+        // the left 10 pixels of an entry: its rim and background, left of the icon
+        int first = countGuiRegion(frame, x0, screen.topPos, x0 + 10, screen.topPos + 32, guiWidth, guiHeight, NAME + ": left of the first effect entry (carry)", BRIGHT);
+        int second = countGuiRegion(frame, x0, screen.topPos + 33, x0 + 10, screen.topPos + 65, guiWidth, guiHeight, NAME + ": left of the second effect entry (helmet charging, hidden)", BRIGHT);
+        if (first < 100) {
+          problems.add(NAME + ": control, the inventory lists no effect (" + first + " bright pixels left of the first entry)");
+        } else if (second >= 30) {
+          problems.add(NAME + ": the inventory lists a second effect (" + second + " bright pixels): helmet charging must be hidden (isVisibleInInventory of its extension, not registered?)");
+        }
+        if (!problems.isEmpty()) {
+          throw new IllegalStateException(String.join("; ", problems));
+        }
+      }
+    }
+
+    @Override
+    public void cleanup(UiTestContext ctx) {
+      ctx.mc().setScreen(null);
+      removeEffectIcons(ctx);
+      ctx.sendCommand("gamemode creative");
     }
   }
 }
