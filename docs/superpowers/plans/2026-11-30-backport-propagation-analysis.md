@@ -466,3 +466,12 @@ From the 1.21.4 packages and release review (Fable, 2026-12-02; verdict ship; Ti
 45. 1.21.4 provider: the `run()` filter (display model replaces the derived legacy model on the same path) has no test of its own; addons
     whose hand-written override is a child of the legacy model now fail in datagen — say it in the tag. Published body of `ad0e7bb797`
     claims `close()` restores the game mode (it restored the wrong one, #42).
+
+From the 1.21.4 release step (2026-12-02; isolation fix Tinkers `42f72b81e0`, bump Mantle `8c7240c3` / Tinkers `6280177ed3`):
+
+46. The block pose frames (1.21.8 / 1.21.5 / 1.21.4) contain a brown object at the bottom right (x ≈ 965–1165) that the coverage count
+    includes; the "sword without extension 0.0002" is likely that object, not the blade (the blade is not visible). The guard still holds
+    (thresholds + extension identity); exclude that region or identify the object before reusing the numbers.
+47. `Invoke-Battery`'s "missing textures" client-log check counts the benign "Missing texture references … particle" warnings, so the 1.21.4
+    T4 JSON is red with all suites green (31 warnings: 18 pre-existing on 3.12.3 + 13 from B1's display models, #44). Give the check a
+    per-line allowlist for the `particle` reference (or match only real missing sprites) before the next pre-1.21.5 certification.
