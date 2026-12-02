@@ -39,7 +39,7 @@ public class TinkerEffect extends MobEffect {
   /**
    * Creates the client extensions of this effect: hides it in the inventory and the HUD unless it is shown (Magnetic and Repulsive are hidden).
    * 1.21.4: {@code MobEffect#initializeClient} was removed, {@code CommonsClientEvents} calls this for every Tinkers effect on
-   * {@code RegisterClientExtensionsEvent} (from 1.21.4 to the post-M8 patch nothing did, so hidden effects showed). Subclasses with their own
+   * {@code RegisterClientExtensionsEvent} (from 1.21.4 until the client extension fix nothing did, so hidden effects showed). Subclasses with their own
    * icons override it.
    */
   public void initializeClient(Consumer<IClientMobEffectExtensions> consumer) {
