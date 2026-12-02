@@ -2,17 +2,26 @@ package slimeknights.tconstruct.client.uitest;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import mezz.jei.api.runtime.IJeiRuntime;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -33,6 +42,12 @@ import slimeknights.mantle.client.uitest.UiTestContext;
 import slimeknights.mantle.client.uitest.UiTestScenario;
 import slimeknights.mantle.client.uitest.UiTestScenarios;
 import slimeknights.tconstruct.TConstruct;
+import slimeknights.tconstruct.library.client.model.TinkerItemProperties;
+import slimeknights.tconstruct.library.materials.definition.MaterialId;
+import slimeknights.tconstruct.library.materials.definition.MaterialVariant;
+import slimeknights.tconstruct.library.tools.item.IModifiable;
+import slimeknights.tconstruct.library.tools.nbt.MaterialNBT;
+import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 import slimeknights.tconstruct.shared.TinkerCommons;
 import slimeknights.tconstruct.gametest.SmelteryRigs;
 import slimeknights.tconstruct.plugin.jei.JEIPlugin;
@@ -44,10 +59,16 @@ import slimeknights.tconstruct.tables.TinkerTables;
 import slimeknights.tconstruct.tables.client.inventory.TinkerStationScreen;
 import slimeknights.tconstruct.tables.client.inventory.ToolTableScreen;
 import slimeknights.tconstruct.tools.TinkerModifiers;
+import slimeknights.tconstruct.tools.TinkerTools;
+import slimeknights.tconstruct.tools.data.material.MaterialIds;
 import slimeknights.tconstruct.world.TinkerHeadType;
 import slimeknights.tconstruct.world.TinkerWorld;
 
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.IntPredicate;
@@ -86,6 +107,10 @@ public class TinkerUiTestScenarios {
     UiTestScenarios.register(new ExtraHeartsCreativeScenario());
     UiTestScenarios.register(new DynamicBlockModelsScenario());
     UiTestScenarios.register(new HeadItemsScenario());
+    UiTestScenarios.register(new ThrowUsePoseScenario());
+    for (UseState state : UseState.values()) {
+      UiTestScenarios.register(new UseStateModelScenario(state));
+    }
   }
 
   /** Places a single block and opens its GUI. */
@@ -820,5 +845,385 @@ public class TinkerUiTestScenarios {
     }
     hue *= 60;
     return hue < 0 ? hue + 360 : hue;
+  }
+
+  /* Tool use states and use state item models */
+
+  /** Builds a Tinkers tool from the given materials */
+  private static ItemStack tool(IModifiable item, MaterialId... materials) {
+    return ToolStack.createTool(item.asItem(), item.getToolDefinition(), MaterialNBT.of(Arrays.stream(materials).map(material -> MaterialVariant.of(material, "")).toArray(MaterialVariant[]::new))).createStack();
+  }
+
+  /**
+   * Base of the tool use scenarios: in front of a black wall the player holds a Tinkers tool built on the server in the first hotbar slot and keeps
+   * the use key down, so the game uses it for the whole capture. This line's uitest API has no cleanup hook: {@link #close} runs the
+   * scenario's {@link #check} and then releases the use key, stops using the item and clears the inventory, also when the check fails.
+   */
+  private abstract static class ToolUseScenario implements UiTestScenario {
+    protected final String name;
+    private final BlockPos pos;
+
+    ToolUseScenario(String name, BlockPos pos) {
+      this.name = name;
+      this.pos = pos;
+    }
+
+    @Override
+    public ResourceLocation id() {
+      return TConstruct.getResource(name);
+    }
+
+    /** Builds the held item, on the server thread */
+    protected abstract ItemStack createStack();
+
+    /** Adds anything else the player needs, on the server thread */
+    protected void addItems(Inventory inventory) {}
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      ctx.mc().setScreen(null);
+      ctx.runOnServer(() -> {
+        ServerLevel level = ctx.serverLevel();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState black = Blocks.BLACK_CONCRETE.defaultBlockState();
+        // a black wall north of the player and a black floor, so the measured regions only see the tool and the HUD
+        for (BlockPos block : BlockPos.betweenClosed(pos.offset(-4, -1, -3), pos.offset(4, 4, 2))) {
+          level.setBlockAndUpdate(block, block.getZ() - pos.getZ() == -3 || block.getY() < pos.getY() ? black : air);
+        }
+        ServerPlayer player = level.getServer().getPlayerList().getPlayers().getFirst();
+        player.removeAllEffects();
+        Inventory inventory = player.getInventory();
+        inventory.clearContent();
+        inventory.setItem(0, createStack());
+        addItems(inventory);
+        inventory.setSelectedSlot(0);
+        player.connection.teleport(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 180, 0);
+      });
+      ctx.player().getInventory().setSelectedSlot(0);
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      // the selected item's name above the hotbar fades out after about 2 seconds
+      return 60;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.mc().setScreen(null);
+      // hold the use key: the game starts using the item and keeps using it while the key is down
+      ctx.mc().options.keyUse.setDown(true);
+    }
+
+    @Override
+    public int settleTicks() {
+      return 15;
+    }
+
+    /**
+     * Problems with the use of the held item: not using it with the animation, or no use ticks left. The use states and the use state models only
+     * apply while {@code getUseItemRemainingTicks() > 0}; the use duration of an interaction tool comes from the active modifier, which the client
+     * writes into the tool data.
+     */
+    protected List<String> useProblems(UiTestContext ctx, Item item, ItemUseAnimation animation) {
+      LocalPlayer player = ctx.player();
+      List<String> problems = new ArrayList<>();
+      if (!player.isUsingItem() || !player.getUseItem().is(item)) {
+        problems.add("expected the player using " + BuiltInRegistries.ITEM.getKey(item) + ", using " + player.getUseItem() + " (" + player.isUsingItem() + ")");
+        return problems;
+      }
+      ItemUseAnimation actual = player.getUseItem().getUseAnimation();
+      if (actual != animation) {
+        problems.add("use animation " + actual + ", expected " + animation);
+      }
+      if (player.getUseItemRemainingTicks() <= 0) {
+        problems.add("the client uses the item with " + player.getUseItemRemainingTicks() + " ticks left (use duration " + player.getUseItem().getUseDuration(player)
+                     + "), so no use state applies");
+      }
+      return problems;
+    }
+
+    /** Checks the frame the suite just captured and the use state, throwing on a problem */
+    protected abstract void check(UiTestContext ctx);
+
+    @Override
+    public final void close(UiTestContext ctx) {
+      try {
+        check(ctx);
+      } finally {
+        ctx.mc().options.keyUse.setDown(false);
+        if (ctx.player().isUsingItem()) {
+          ctx.player().stopUsingItem();
+        }
+        ctx.mc().options.setCameraType(CameraType.FIRST_PERSON);
+        // the server is resolved here, not in the task: after the last scenario of a run the suite leaves the world before the server runs the task
+        MinecraftServer server = Objects.requireNonNull(ctx.mc().getSingleplayerServer(), "uitest: no integrated server");
+        ctx.runOnServer(() -> server.getPlayerList().getPlayers().getFirst().getInventory().clearContent());
+      }
+    }
+  }
+
+  /**
+   * In front of a black wall the player charges a javelin throw (use key held): the throwing module uses {@code ItemUseAnimation.SPEAR}, this line's
+   * trident hold, and the {@code tconstruct:charging} item model property is 1.75, the throwing state, with use ticks left on the client. No pixels:
+   * the first person throw pose needs the item client extension.
+   */
+  private static class ThrowUsePoseScenario extends ToolUseScenario {
+    ThrowUsePoseScenario() {
+      super("throw_use_pose", SITE.offset(470, 0, 0));
+    }
+
+    @Override
+    protected ItemStack createStack() {
+      return tool(TinkerTools.javelin.get(), MaterialIds.iron, MaterialIds.wood, MaterialIds.wood, MaterialIds.wood);
+    }
+
+    @Override
+    protected void check(UiTestContext ctx) {
+      List<String> problems = useProblems(ctx, TinkerTools.javelin.get(), ItemUseAnimation.SPEAR);
+      LocalPlayer player = ctx.player();
+      float charging = new TinkerItemProperties.Charging().get(player.getUseItem(), ctx.mc().level, player, 0);
+      if (charging != 1.75f) {
+        problems.add("tconstruct:charging is " + charging + ", expected 1.75 (throwing)");
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(name + ": " + String.join("; ", problems));
+      }
+    }
+  }
+
+  /** Use state of a {@link UseStateModelScenario} */
+  private enum UseState {
+    /** Longbow drawn (use key held): the pulling models change the limb and bowstring textures, so the hotbar icon differs */
+    BOW_PULLING("use_model_bow_pulling", 620, ItemDisplayContext.GUI, CameraType.FIRST_PERSON, ItemUseAnimation.BOW),
+    /** Javelin charging a throw (use key held): the throwing model only changes the third person display transform */
+    JAVELIN_THROWING("use_model_javelin_throwing", 660, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, CameraType.THIRD_PERSON_BACK, ItemUseAnimation.SPEAR);
+
+    final String id;
+    final int offset;
+    /** Display context in which the state model differs from the idle one */
+    final ItemDisplayContext context;
+    final CameraType camera;
+    final ItemUseAnimation animation;
+
+    UseState(String id, int offset, ItemDisplayContext context, CameraType camera, ItemUseAnimation animation) {
+      this.id = id;
+      this.offset = offset;
+      this.context = context;
+      this.camera = camera;
+      this.animation = animation;
+    }
+  }
+
+  /**
+   * Tool item models dispatch on use states (from 1.21.4 until the use state fix the generated item definitions only dispatched on {@code tconstruct:broken},
+   * so the pulling and throwing models never showed). In front of a black wall the player holds the tool in hotbar slot 0 and uses it; slots 1 and 2
+   * hold idle copies.
+   * <ul>
+   *   <li>Model: the render state the game's item model resolver builds for the used stack, in the state's display context, must differ from the one
+   *   of the idle copy. This line has no model identity on the render state (1.21.6+), so the layers are compared: each layer's display transform and
+   *   the sprite and vertices of each of its quads; for the javelin's display transform state also the transformed extents. Control: the two idle
+   *   copies resolve alike, and the idle layers have quads.</li>
+   *   <li>Pixels, bow: the hotbar draws each stack with the player as its owner, so the icon of slot 0 must differ from slot 1's, read from the
+   *   frame the suite captured. Control: slots 1 and 2 are equal and slot 1 shows an icon (differs from the empty slot 8).</li>
+   * </ul>
+   */
+  private static class UseStateModelScenario extends ToolUseScenario {
+    /** Channel difference above which two pixels differ */
+    private static final int PIXEL_DIFFERENCE = 40;
+    /** Least differing pixels between the used icon and the idle one; least icon pixels of the idle slot against the empty slot (the control) */
+    private static final int MIN_ICON_DIFFERENCE = 20, MIN_ICON_PIXELS = 60;
+    private final UseState state;
+
+    UseStateModelScenario(UseState state) {
+      super(state.id, SITE.offset(state.offset, 0, 0));
+      this.state = state;
+    }
+
+    @Override
+    protected ItemStack createStack() {
+      return switch (state) {
+        case BOW_PULLING -> tool(TinkerTools.longbow.get(), MaterialIds.wood, MaterialIds.wood, MaterialIds.wood, MaterialIds.string);
+        case JAVELIN_THROWING -> tool(TinkerTools.javelin.get(), MaterialIds.iron, MaterialIds.wood, MaterialIds.wood, MaterialIds.wood);
+      };
+    }
+
+    @Override
+    protected void addItems(Inventory inventory) {
+      ItemStack tool = inventory.getItem(0);
+      inventory.setItem(1, tool.copy());
+      inventory.setItem(2, tool.copy());
+      if (state == UseState.BOW_PULLING) {
+        inventory.setItem(3, new ItemStack(Items.ARROW, 64));
+      }
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      // clears the particles (clearParticles is private on this line), keeping the current level
+      ctx.mc().particleEngine.setLevel(ctx.mc().level);
+      ctx.mc().options.setCameraType(state.camera);
+      // a standing player never turns its body, it only clamps it to 50 degrees of the head: face the body forward so the frame does not depend on
+      // what ran before
+      LocalPlayer player = ctx.player();
+      player.yBodyRot = player.yBodyRotO = player.yHeadRot = player.yHeadRotO = player.getYRot();
+      super.open(ctx);
+    }
+
+    @Override
+    public int settleTicks() {
+      // the longbow reaches its second pulling stage
+      return 20;
+    }
+
+    /** Render state the game's item model resolver builds for the stack held by the player */
+    private ItemStackRenderState resolve(UiTestContext ctx, LocalPlayer player, ItemStack stack) {
+      ItemStackRenderState renderState = new ItemStackRenderState();
+      ctx.mc().getItemModelResolver().updateForLiving(renderState, stack, state.context, player);
+      return renderState;
+    }
+
+    /** Region of the icon of a hotbar slot in image pixels (x0, y0, x1, y1), one GUI pixel inside the 16 x 16 icon */
+    private static int[] slotRegion(UiTestContext ctx, NativeImage image, int slot) {
+      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+      float scale = image.getWidth() / (float) guiWidth;
+      // Gui#renderItemHotbar: x = screen center - 90 + slot * 20 + 2, y = GUI height - 19
+      int x = guiWidth / 2 - 90 + slot * 20 + 2, y = guiHeight - 19;
+      return new int[] {Math.round((x + 1) * scale), Math.round((y + 1) * scale), Math.round((x + 15) * scale), Math.round((y + 15) * scale)};
+    }
+
+    /** Pixels differing between the icons of two hotbar slots */
+    private static int iconDifference(UiTestContext ctx, NativeImage image, int slotA, int slotB) {
+      int[] a = slotRegion(ctx, image, slotA), b = slotRegion(ctx, image, slotB);
+      int count = 0;
+      for (int dy = 0; dy < a[3] - a[1]; dy++) {
+        for (int dx = 0; dx < a[2] - a[0]; dx++) {
+          int colorA = image.getPixel(a[0] + dx, a[1] + dy), colorB = image.getPixel(b[0] + dx, b[1] + dy);
+          int difference = Math.max(Math.abs(ARGB.red(colorA) - ARGB.red(colorB)), Math.max(Math.abs(ARGB.green(colorA) - ARGB.green(colorB)), Math.abs(ARGB.blue(colorA) - ARGB.blue(colorB))));
+          if (difference > PIXEL_DIFFERENCE) {
+            count++;
+          }
+        }
+      }
+      return count;
+    }
+
+    @Override
+    protected void check(UiTestContext ctx) {
+      LocalPlayer player = ctx.player();
+      List<String> problems = useProblems(ctx, player.getInventory().getItem(0).getItem(), state.animation);
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(name + ": " + String.join("; ", problems));
+      }
+      Inventory inventory = player.getInventory();
+      ItemStack used = inventory.getItem(0), idle = inventory.getItem(1), idleCopy = inventory.getItem(2);
+      // model: the used stack resolves to other layers than the idle copy, the two idle copies alike
+      ItemStackRenderState usedState = resolve(ctx, player, used), idleState = resolve(ctx, player, idle), copyState = resolve(ctx, player, idleCopy);
+      List<String> usedLayers = RenderStateLayers.describe(usedState), idleLayers = RenderStateLayers.describe(idleState), copyLayers = RenderStateLayers.describe(copyState);
+      TConstruct.LOG.info("{}: {} used layer(s) with {} quad(s), {} idle layer(s) with {} quad(s), extents used {} idle {}", name, usedLayers.size(), RenderStateLayers.quads(usedState),
+                          idleLayers.size(), RenderStateLayers.quads(idleState), RenderStateLayers.extents(usedState), RenderStateLayers.extents(idleState));
+      if (RenderStateLayers.quads(idleState) == 0 || !idleLayers.equals(copyLayers)) {
+        problems.add("control, the two idle copies must resolve to the same layers with quads in " + state.context + " (" + RenderStateLayers.quads(idleState) + " quads)");
+      } else if (usedLayers.equals(idleLayers)) {
+        problems.add("the " + state.name().toLowerCase(Locale.ROOT) + " stack resolves to the idle item model in " + state.context
+                     + ": the item definition does not dispatch on the use state");
+      }
+      if (state.context != ItemDisplayContext.GUI && RenderStateLayers.extents(usedState).equals(RenderStateLayers.extents(idleState))) {
+        problems.add("the " + state.name().toLowerCase(Locale.ROOT) + " model has the idle display transform in " + state.context + " (extents "
+                     + RenderStateLayers.extents(usedState) + ")");
+      }
+      if (state.context == ItemDisplayContext.GUI) {
+        // the frame the suite captured just before close() (RenderTargetCapture, no frame rendered in between)
+        try (NativeImage image = RenderTargetCapture.capture(ctx.mc().getMainRenderTarget(), false)) {
+          int used0 = iconDifference(ctx, image, 0, 1), idle12 = iconDifference(ctx, image, 1, 2), icon = iconDifference(ctx, image, 1, 8);
+          TConstruct.LOG.info("{}: hotbar icon differences: used vs idle {}, idle vs idle {}, idle vs empty {}", name, used0, idle12, icon);
+          if (icon < MIN_ICON_PIXELS || idle12 > 2) {
+            problems.add("control, hotbar slots 1 and 2 must show the same icon (" + idle12 + " pixels differ, at most 2) and slot 1 an icon (" + icon
+                         + " pixels against the empty slot 8, at least " + MIN_ICON_PIXELS + ")");
+          } else if (used0 < MIN_ICON_DIFFERENCE) {
+            problems.add("the hotbar icon of the " + state.name().toLowerCase(Locale.ROOT) + " stack is the idle icon (" + used0 + " pixels differ from slot 1, at least "
+                         + MIN_ICON_DIFFERENCE + " expected)");
+          }
+        }
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(name + ": " + String.join("; ", problems));
+      }
+    }
+  }
+
+  /**
+   * Reads what an {@link ItemStackRenderState} resolved to. This line has no model identity on the render state (added with the 1.21.6 GUI
+   * render state), so the active layers and their display transforms are read through reflection (both are private or package-private on
+   * 1.21.5; NeoForge runs with Mojang names, in development and in production); the quads come from {@code LayerRenderState#prepareQuadList}.
+   */
+  private static final class RenderStateLayers {
+    private static final Field LAYERS = field(ItemStackRenderState.class, "layers");
+    private static final Field ACTIVE_LAYERS = field(ItemStackRenderState.class, "activeLayerCount");
+    private static final Field TRANSFORM = field(ItemStackRenderState.LayerRenderState.class, "transform");
+
+    private RenderStateLayers() {}
+
+    private static Field field(Class<?> owner, String name) {
+      try {
+        Field field = owner.getDeclaredField(name);
+        field.setAccessible(true);
+        return field;
+      } catch (ReflectiveOperationException e) {
+        throw new IllegalStateException("uitest: " + owner.getSimpleName() + " has no field " + name, e);
+      }
+    }
+
+    /** Active layers of the render state */
+    private static List<ItemStackRenderState.LayerRenderState> layers(ItemStackRenderState renderState) {
+      try {
+        Object[] layers = (Object[]) LAYERS.get(renderState);
+        int count = ACTIVE_LAYERS.getInt(renderState);
+        List<ItemStackRenderState.LayerRenderState> result = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+          result.add((ItemStackRenderState.LayerRenderState) layers[i]);
+        }
+        return result;
+      } catch (IllegalAccessException e) {
+        throw new IllegalStateException("uitest: cannot read the render state layers", e);
+      }
+    }
+
+    /** One entry per active layer: its display transform, then the sprite and a hash of the vertex data of each quad */
+    static List<String> describe(ItemStackRenderState renderState) {
+      List<String> result = new ArrayList<>();
+      for (ItemStackRenderState.LayerRenderState layer : layers(renderState)) {
+        StringBuilder builder = new StringBuilder();
+        try {
+          builder.append(TRANSFORM.get(layer));
+        } catch (IllegalAccessException e) {
+          throw new IllegalStateException("uitest: cannot read the layer transform", e);
+        }
+        for (BakedQuad quad : layer.prepareQuadList()) {
+          builder.append('|').append(quad.sprite().contents().name()).append('#').append(Arrays.hashCode(quad.vertices()));
+        }
+        result.add(builder.toString());
+      }
+      return result;
+    }
+
+    /** Quads of all active layers */
+    static int quads(ItemStackRenderState renderState) {
+      return layers(renderState).stream().mapToInt(layer -> layer.prepareQuadList().size()).sum();
+    }
+
+    /** Bounds of the transformed extents of the render state, as min x, y, z then max x, y, z rounded to 1/1000 */
+    static String extents(ItemStackRenderState renderState) {
+      float[] bounds = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+      renderState.visitExtents(point -> {
+        bounds[0] = Math.min(bounds[0], point.x());
+        bounds[1] = Math.min(bounds[1], point.y());
+        bounds[2] = Math.min(bounds[2], point.z());
+        bounds[3] = Math.max(bounds[3], point.x());
+        bounds[4] = Math.max(bounds[4], point.y());
+        bounds[5] = Math.max(bounds[5], point.z());
+      });
+      return String.format(Locale.ROOT, "[%.3f, %.3f, %.3f .. %.3f, %.3f, %.3f]", bounds[0], bounds[1], bounds[2], bounds[3], bounds[4], bounds[5]);
+    }
   }
 }
