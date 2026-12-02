@@ -569,11 +569,11 @@ public class TinkerUiTestScenarios {
   /**
    * No menu: boosts the player past 20 HP and captures the in-world HUD to verify Mantle's custom extra-heart renderer. In survival, as the
    * health row only draws there; asserts the orange extra hearts in the health row, the positive control for {@code extra_hearts_creative}.
+   * {@link #close} puts the player back in creative, the suite world's mode: reading the mode to restore in {@code prepare} saw the client
+   * mode of the tick in which the previous scenario's {@code close} sent its command, so {@code extra_hearts_creative} restored survival.
    */
   private static class ExtraHeartsScenario implements UiTestScenario {
     private final BlockPos pos = SITE.offset(60, 0, 0);
-    /** Game mode before the scenario, restored in close */
-    private GameType previousMode = GameType.CREATIVE;
 
     @Override
     public ResourceLocation id() {
@@ -588,7 +588,6 @@ public class TinkerUiTestScenarios {
 
     /** Black wall, fixed camera and 40 max health at full health */
     protected void prepareRig(UiTestContext ctx) {
-      previousMode = Objects.requireNonNull(ctx.mc().gameMode).getPlayerMode();
       // a fixed camera facing a black concrete wall the scenario builds itself, so nothing behind the HUD (clouds, light terrain) passes for hearts
       ctx.runOnServer(() -> {
         ServerLevel level = ctx.serverLevel();
@@ -626,7 +625,7 @@ public class TinkerUiTestScenarios {
       try {
         check(ctx);
       } finally {
-        ctx.sendCommand("gamemode " + previousMode.getName());
+        ctx.sendCommand("gamemode creative");
       }
     }
 
@@ -774,8 +773,9 @@ public class TinkerUiTestScenarios {
 
   /**
    * Base of the tool use scenarios: in front of a black wall the player holds a Tinkers tool built on the server in the first hotbar slot and keeps
-   * the use key down, so the game uses it for the whole capture. This line's uitest API has no cleanup hook: {@link #close} runs the
-   * scenario's {@link #check} and then releases the use key, stops using the item and clears the inventory, also when the check fails.
+   * the use key down, so the game uses it for the whole capture. The rig puts the player in creative (no health row or hunger in the frame, no
+   * damage from a stray mob) and {@link #close} fails if the client is in another mode. This line's uitest API has no cleanup hook: {@link #close}
+   * runs the scenario's {@link #check} and then releases the use key, stops using the item and clears the inventory, also when the check fails.
    */
   private abstract static class ToolUseScenario implements UiTestScenario {
     protected final String name;
@@ -809,6 +809,7 @@ public class TinkerUiTestScenarios {
           level.setBlockAndUpdate(block, block.getZ() - pos.getZ() == -3 || block.getY() < pos.getY() ? black : air);
         }
         ServerPlayer player = level.getServer().getPlayerList().getPlayers().getFirst();
+        player.setGameMode(GameType.CREATIVE);
         player.removeAllEffects();
         Inventory inventory = player.getInventory();
         inventory.clearContent();
@@ -868,6 +869,10 @@ public class TinkerUiTestScenarios {
     @Override
     public final void close(UiTestContext ctx) {
       try {
+        GameType mode = Objects.requireNonNull(ctx.mc().gameMode).getPlayerMode();
+        if (mode != GameType.CREATIVE) {
+          throw new IllegalStateException(name + ": the player is in " + mode.getName() + " mode, expected creative (a previous scenario left its mode behind)");
+        }
         check(ctx);
       } finally {
         ctx.mc().options.keyUse.setDown(false);
