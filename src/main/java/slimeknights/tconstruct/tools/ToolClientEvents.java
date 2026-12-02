@@ -14,6 +14,7 @@ import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
@@ -227,8 +228,12 @@ public class ToolClientEvents extends ClientEventBase {
         }
       }
     }
-    // MobEffect#initializeClient was removed too: the helmet charging icon with its charge bar, hidden in the inventory
-    TinkerModifiers.helmetCharging.get().initializeClient(extensions -> event.registerMobEffect(extensions, TinkerModifiers.helmetCharging.get()));
+    // MobEffect#initializeClient was removed too: the helmet charging icon with its charge bar, hidden in the inventory. Skipped if registered, like
+    // the items above
+    MobEffect helmetCharging = TinkerModifiers.helmetCharging.get();
+    if (!event.isMobEffectRegistered(helmetCharging)) {
+      TinkerModifiers.helmetCharging.get().initializeClient(extensions -> event.registerMobEffect(extensions, helmetCharging));
+    }
   }
 
   @SubscribeEvent
