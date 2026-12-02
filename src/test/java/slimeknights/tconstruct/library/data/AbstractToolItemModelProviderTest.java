@@ -4,7 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.data.CachedOutput;
 import net.minecraft.data.PackOutput;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
 
 /** Item definitions {@link AbstractToolItemModelProvider#toolItem} builds for an addon tool model */
 class AbstractToolItemModelProviderTest extends BaseMcTest {
-  private static final Identifier TOOL = Identifier.fromNamespaceAndPath("testmod", "charge_tool");
+  private static final ResourceLocation TOOL = ResourceLocation.fromNamespaceAndPath("testmod", "charge_tool");
   private static final String BASE = """
     { "loader": "tconstruct:tool", "parent": "neoforge:item/default-tool",
       "textures": { "head": "testmod:item/tool/charge_tool/head" },
@@ -45,8 +45,8 @@ class AbstractToolItemModelProviderTest extends BaseMcTest {
     ResourceManager manager = mock(ResourceManager.class);
     byte[] json = BASE.formatted(overrides).getBytes(StandardCharsets.UTF_8);
     when(manager.getResource(any())).thenAnswer(invocation -> {
-      Identifier path = invocation.getArgument(0);
-      return path.equals(Identifier.fromNamespaceAndPath("testmod", "tool_models/charge_tool.json"))
+      ResourceLocation path = invocation.getArgument(0);
+      return path.equals(ResourceLocation.fromNamespaceAndPath("testmod", "tool_models/charge_tool.json"))
              ? Optional.of(new Resource(mock(PackResources.class), () -> new ByteArrayInputStream(json)))
              : Optional.empty();
     });
@@ -77,7 +77,7 @@ class AbstractToolItemModelProviderTest extends BaseMcTest {
 
   @Test
   void useStateOverridesWithoutBrokenOverride_brokenModelStillDispatched() {
-    // an addon tool model whose overrides do not cover broken: up to 3.17.1 the broken condition was emitted, it must not vanish
+    // an addon tool model whose overrides do not cover broken: before the use state fix the broken condition was emitted, it must not vanish
     JsonObject model = itemModel(CHARGING);
     assertThat(model.get("type").getAsString()).isEqualTo("minecraft:condition");
     assertThat(model.get("property").getAsString()).isEqualTo("tconstruct:broken");
