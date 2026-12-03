@@ -1,10 +1,12 @@
 package slimeknights.tconstruct.library.tools.item.armor;
 
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.equipment.ArmorType;
+import net.minecraft.world.item.equipment.EquipmentAsset;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import slimeknights.tconstruct.library.client.armor.ArmorModelManager.ArmorModelDispatcher;
 import slimeknights.tconstruct.library.tools.definition.ModifiableArmorMaterial;
@@ -22,7 +24,7 @@ public class MultilayerArmorItem extends ModifiableArmorItem {
   }
 
   public MultilayerArmorItem(ModifiableArmorMaterial material, ArmorType slot, Properties properties, ResourceLocation name) {
-    super(material, slot, properties);
+    super(material, slot, properties, EQUIPMENT_ASSET);
     this.name = name;
   }
 
@@ -31,7 +33,15 @@ public class MultilayerArmorItem extends ModifiableArmorItem {
   }
 
   public MultilayerArmorItem(DummyArmorMaterial material, ArmorType slot, Properties properties, ToolDefinition toolDefinition, ResourceLocation name) {
-    super(material, slot, properties, toolDefinition);
+    this(material, slot, properties, toolDefinition, name, EQUIPMENT_ASSET);
+  }
+
+  /**
+   * Creates armor drawn from an armor model.
+   * @param equipmentAsset  {@link #EQUIPMENT_ASSET}, or {@link #WINGS_EQUIPMENT_ASSET} for a chestplate that always has wings
+   */
+  public MultilayerArmorItem(DummyArmorMaterial material, ArmorType slot, Properties properties, ToolDefinition toolDefinition, ResourceLocation name, ResourceKey<EquipmentAsset> equipmentAsset) {
+    super(material, slot, properties, toolDefinition, equipmentAsset);
     this.name = name;
   }
 
@@ -43,8 +53,10 @@ public class MultilayerArmorItem extends ModifiableArmorItem {
     return ArmorUtil.getDummyArmorTexture(slot);
   }
 
-  // PORT 1.21.4: IItemExtension#initializeClient was removed (client extensions now register via
-  // RegisterClientExtensionsEvent). Kept as a plain helper until the client phase rewires it.
+  /**
+   * Creates the client extensions drawing this armor when worn, see {@link slimeknights.tconstruct.library.client.armor.TinkerArmorLayer}.
+   * 1.21.4: {@code IItemExtension#initializeClient} was removed, called from {@code ToolClientEvents} on {@code RegisterClientExtensionsEvent}.
+   */
   public void initializeClient(Consumer<IClientItemExtensions> consumer) {
     consumer.accept(new ArmorModelDispatcher() {
       @Override

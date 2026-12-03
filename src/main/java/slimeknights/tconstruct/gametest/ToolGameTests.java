@@ -1,17 +1,23 @@
 package slimeknights.tconstruct.gametest;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.equipment.ArmorMaterials;
+import net.minecraft.world.item.equipment.EquipmentAsset;
+import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -20,6 +26,7 @@ import slimeknights.tconstruct.gadgets.TinkerGadgets;
 import slimeknights.tconstruct.gadgets.item.PiggyBackPackItem;
 import slimeknights.tconstruct.library.materials.definition.MaterialId;
 import slimeknights.tconstruct.library.recipe.partbuilder.Pattern;
+import slimeknights.tconstruct.library.tools.item.armor.ModifiableArmorItem;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 import slimeknights.tconstruct.library.tools.part.IMaterialItem;
 import slimeknights.tconstruct.library.tools.part.IToolPart;
@@ -31,10 +38,31 @@ import slimeknights.tconstruct.tools.TinkerToolParts;
 import slimeknights.tconstruct.tools.TinkerTools;
 import slimeknights.tconstruct.tools.data.material.MaterialIds;
 
+import java.util.Optional;
+import java.util.function.Consumer;
+
 /** Gametests for the tool crafting subsystem: assembling parts into a working tool at a tinker station. */
 @PrefixGameTestTemplate(false)
 @GameTestHolder(TConstruct.MOD_ID)
 public class ToolGameTests {
+  /** Fails unless the armor item's equippable uses the given equipment asset, keeping iron's equip sound */
+  static void assertEquipmentAsset(GameTestHelper helper, Item item, ResourceKey<EquipmentAsset> expected) {
+    Equippable equippable = new ItemStack(item).get(DataComponents.EQUIPPABLE);
+    helper.assertTrue(equippable != null && equippable.assetId().equals(Optional.of(expected)),
+      BuiltInRegistries.ITEM.getKey(item) + " has equipment asset " + (equippable == null ? null : equippable.assetId()) + ", expected " + expected.location());
+    helper.assertTrue(equippable.equipSound().equals(ArmorMaterials.IRON.equipSound()), BuiltInRegistries.ITEM.getKey(item) + " lost iron's equip sound: " + equippable.equipSound());
+  }
+
+  /** Armor drawn from armor models uses the Tinkers equipment asset (vanilla draws nothing), the slime wings the one with a wings layer (hides the cape) */
+  @GameTest(template = "gametest/empty_5x5x5", timeoutTicks = 20)
+  public static void armor_equipment_assets(GameTestHelper helper) {
+    Consumer<ModifiableArmorItem> modelArmor = item -> assertEquipmentAsset(helper, item, ModifiableArmorItem.EQUIPMENT_ASSET);
+    TinkerTools.plateArmor.forEach(modelArmor);
+    TinkerTools.travelersGear.forEach(modelArmor);
+    TinkerTools.slimesuit.forEach(modelArmor);
+    assertEquipmentAsset(helper, TinkerTools.slimeWings.get(), ModifiableArmorItem.WINGS_EQUIPMENT_ASSET);
+    helper.succeed();
+  }
 
   /**
    * A stone pick head, wood tool handle, and wood tool binding are placed in a tinker station's input

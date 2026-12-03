@@ -13,7 +13,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.resources.ResourceLocation;
-import slimeknights.tconstruct.library.client.armor.AbstractArmorModel;
+import net.minecraft.util.ARGB;
 import slimeknights.tconstruct.library.client.armor.texture.ArmorTextureSupplier.ArmorTexture;
 
 /** Armor texture which tints the texture */
@@ -24,6 +24,7 @@ import slimeknights.tconstruct.library.client.armor.texture.ArmorTextureSupplier
 public class TintedArmorTexture implements ArmorTexture {
   private static final int MAX_LIGHT = LightTexture.pack(15, 15);
 
+  @Getter
   private final ResourceLocation texture;
   @Getter
   private int color = -1;
@@ -51,6 +52,12 @@ public class TintedArmorTexture implements ArmorTexture {
     if (luminosity > 0) {
       packedLight = applyLuminosity(packedLight, luminosity);
     }
-    AbstractArmorModel.renderColored(model, matrices, buffer, packedLight, packedOverlay, color, red, green, blue, alpha);
+    if (color != -1) {
+      alpha *= ARGB.alpha(color) / 255f;
+      red *= ARGB.red(color) / 255f;
+      green *= ARGB.green(color) / 255f;
+      blue *= ARGB.blue(color) / 255f;
+    }
+    model.renderToBuffer(matrices, buffer, packedLight, packedOverlay, ARGB.colorFromFloat(alpha, red, green, blue));
   }
 }

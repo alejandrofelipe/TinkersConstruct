@@ -6,6 +6,7 @@ import lombok.Getter;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -22,8 +23,11 @@ import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.equipment.ArmorMaterial;
 import net.minecraft.world.item.equipment.ArmorMaterials;
 import net.minecraft.world.item.equipment.ArmorType;
+import net.minecraft.world.item.equipment.EquipmentAsset;
+import net.minecraft.world.item.equipment.EquipmentAssets;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
@@ -74,6 +78,18 @@ public class ModifiableArmorItem extends ArmorItem implements IModifiableDisplay
   /** Volatile flag for an item to act as an enderman mask, stopping them from getting angry. */
   public static final ResourceLocation ENDERMASK = TConstruct.getResource("endermask");
 
+  /**
+   * Equipment asset of armor drawn from an armor model ({@link MultilayerArmorItem}, slimeskull) by
+   * {@link slimeknights.tconstruct.library.client.armor.TinkerArmorLayer}. Its humanoid layer is a transparent texture that the armor model
+   * dispatcher also skips, so vanilla's equipment layer draws nothing for it, while vanilla still copies the worn stack into the render state
+   * and the cape layer sees a chestplate.
+   */
+  public static final ResourceKey<EquipmentAsset> EQUIPMENT_ASSET = ResourceKey.create(EquipmentAssets.ROOT_ID, TConstruct.getResource("tinker_armor"));
+  /** Same as {@link #EQUIPMENT_ASSET} with a transparent wings layer as well, for chestplates that always have wings so the cape layer hides the cape */
+  public static final ResourceKey<EquipmentAsset> WINGS_EQUIPMENT_ASSET = ResourceKey.create(EquipmentAssets.ROOT_ID, TConstruct.getResource("tinker_wings"));
+  /** Equipment asset of armor without an armor model, which vanilla draws as iron armor */
+  public static final ResourceKey<EquipmentAsset> PLAIN_EQUIPMENT_ASSET = ArmorMaterials.IRON.assetId();
+
   @Getter
   private final ToolDefinition toolDefinition;
   /** Armor slot this item occupies. PORT 1.21.4: vanilla ArmorItem no longer exposes a {@code type} field, so we store it. */
@@ -81,18 +97,40 @@ public class ModifiableArmorItem extends ArmorItem implements IModifiableDisplay
   /** Cache of the tool built for rendering */
   private ItemStack toolForRendering = null;
   // PORT M3 (armor materials): vanilla ArmorMaterial is now a record behind Holder<ArmorMaterial> and Tinkers'
-  // ModifiableArmorMaterial no longer extends it (see DummyArmorMaterial). The real Holder<ArmorMaterial> (defense
-  // values + layers) is deferred to the armor-layer port; we pass a vanilla placeholder holder to the super ctor so
-  // construction compiles, while Tinkers drives armor stats through ToolStats/attributes instead.
+  // ModifiableArmorMaterial no longer extends it (see DummyArmorMaterial). We pass a placeholder material to the super ctor
+  // so construction compiles, while Tinkers drives armor stats through ToolStats/attributes instead.
   // PORT 1.21.4: ArmorType became net.minecraft.world.item.equipment.ArmorType.
-  public ModifiableArmorItem(DummyArmorMaterial materialIn, ArmorType type, Properties builderIn, ToolDefinition toolDefinition) {
-    super(ArmorMaterials.IRON, type, builderIn);
+  /**
+   * Creates an armor item.
+   * @param equipmentAsset  Equipment asset vanilla draws when worn, {@link #EQUIPMENT_ASSET} for armor drawn from an armor model
+   */
+  public ModifiableArmorItem(DummyArmorMaterial materialIn, ArmorType type, Properties builderIn, ToolDefinition toolDefinition, ResourceKey<EquipmentAsset> equipmentAsset) {
+    super(placeholderMaterial(equipmentAsset), type, builderIn);
     this.type = type;
     this.toolDefinition = toolDefinition;
   }
 
+  /** Creates armor without an armor model, drawn as iron armor ({@link #PLAIN_EQUIPMENT_ASSET}) */
+  public ModifiableArmorItem(DummyArmorMaterial materialIn, ArmorType type, Properties builderIn, ToolDefinition toolDefinition) {
+    this(materialIn, type, builderIn, toolDefinition, PLAIN_EQUIPMENT_ASSET);
+  }
+
+  public ModifiableArmorItem(ModifiableArmorMaterial material, ArmorType type, Properties properties, ResourceKey<EquipmentAsset> equipmentAsset) {
+    this(material, type, properties, Objects.requireNonNull(material.getArmorDefinition(type), "Missing tool definition for " + type.getName()), equipmentAsset);
+  }
+
+  /** Creates armor without an armor model, drawn as iron armor ({@link #PLAIN_EQUIPMENT_ASSET}) */
   public ModifiableArmorItem(ModifiableArmorMaterial material, ArmorType type, Properties properties) {
-    this(material, type, properties, Objects.requireNonNull(material.getArmorDefinition(type), "Missing tool definition for " + type.getName()));
+    this(material, type, properties, PLAIN_EQUIPMENT_ASSET);
+  }
+
+  /** Iron's stats (durability, defense, toughness, equip sound, repair tag) on the given asset; Tinkers drives the real armor stats through tool stats */
+  private static ArmorMaterial placeholderMaterial(ResourceKey<EquipmentAsset> equipmentAsset) {
+    ArmorMaterial iron = ArmorMaterials.IRON;
+    if (iron.assetId().equals(equipmentAsset)) {
+      return iron;
+    }
+    return new ArmorMaterial(iron.durability(), iron.defense(), iron.enchantmentValue(), iron.equipSound(), iron.toughness(), iron.knockbackResistance(), iron.repairIngredient(), equipmentAsset);
   }
 
   /** Gets the equipment slot for this armor item. PORT 1.21.4: replaces the removed {@code ArmorItem#getEquipmentSlot()}. */
