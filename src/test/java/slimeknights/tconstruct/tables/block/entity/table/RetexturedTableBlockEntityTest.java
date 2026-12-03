@@ -39,7 +39,7 @@ class RetexturedTableBlockEntityTest extends BaseMcTest {
     BlockEntityType<?> type = mock(BlockEntityType.class);
     when(type.isValid(any())).thenReturn(true);
     level = mock(Level.class);
-    // Level#isClientSide is a final field on 1.21.1, which a mock leaves false
+    // Level#isClientSide is a final field on this line, which a mock leaves false
     Field clientSide = Level.class.getDeclaredField("isClientSide");
     clientSide.setAccessible(true);
     clientSide.setBoolean(level, true);
