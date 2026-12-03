@@ -70,6 +70,7 @@ import net.minecraft.world.item.equipment.ArmorType;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.item.equipment.trim.TrimMaterial;
 import net.minecraft.world.item.equipment.trim.TrimPattern;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -77,6 +78,7 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -1829,6 +1831,19 @@ public class TinkerUiTestScenarios {
       ctx.sendCommand("tp @s " + (origin.getX() - 4) + " " + origin.getY() + " " + origin.getZ());
       ctx.runOnServer(() -> {
         ServerLevel level = ctx.serverLevel();
+        // clears the view: on this line the crafting station and chest of jei_crafting_station_slot (SITE + 98, an earlier scenario) stand
+        // between the player and the stands, and the tinker station of station_translucency stands behind them
+        BlockState air = Blocks.AIR.defaultBlockState();
+        for (BlockPos block : BlockPos.betweenClosed(origin.offset(-3, 0, -6), origin.offset(5, 3, 4))) {
+          if (!level.getBlockState(block).isAir()) {
+            level.setBlockAndUpdate(block, air);
+          }
+        }
+        // what clearMobs does, but in this server task before the spawns: its commands travel through the connection and could run after
+        // this task, killing the entities it spawns. Superflat slimes walking into a sampled region would fail the scenario; also removes
+        // the contents the cleared containers dropped.
+        level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, level.getServer());
+        level.getEntities((Entity) null, new AABB(origin).inflate(24), entity -> !(entity instanceof Player)).forEach(Entity::discard);
         EnumObject<ArmorType, ModifiableArmorItem> slime = TinkerTools.slimesuit;
         spawn(level, new ArmorStand(level, 0, 0, 0), -2,
               armor(slime.get(ArmorType.HELMET), MaterialIds.bone, MaterialIds.skyslime), armor(slime.get(ArmorType.CHESTPLATE), MaterialIds.bone, MaterialIds.skyslime),
