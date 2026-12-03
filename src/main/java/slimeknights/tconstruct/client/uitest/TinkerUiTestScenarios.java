@@ -8,6 +8,7 @@ import mezz.jei.api.runtime.IClickableIngredient;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -153,9 +154,10 @@ public class TinkerUiTestScenarios {
     UiTestScenarios.register(new JeiSmelterySlotScenario());
     UiTestScenarios.register(new JeiCraftingStationSlotScenario());
     UiTestScenarios.register(new BookEscapeLayerScenario());
-    // tinker station cover and slot background translucency, on the default (pattern icon) and an item icon layout
+    // tinker station cover and slot background translucency, on the default (pattern icon) and an item icon layout; Tinkers spawn egg textures
     UiTestScenarios.register(new StationTranslucencyScenario(false));
     UiTestScenarios.register(new StationTranslucencyScenario(true));
+    UiTestScenarios.register(new SpawnEggTintScenario());
   }
 
   /** Places a single block and opens its GUI. */
@@ -972,6 +974,97 @@ public class TinkerUiTestScenarios {
           throw new IllegalStateException(name + ": " + dark + " of " + counted + " icon box pixels are darker than the cover lets through"
                                           + " (max channel under " + MIN_COVERED + "): the cover must paint over the icon");
         }
+      }
+    }
+  }
+
+  /**
+   * Tinkers spawn eggs draw the look of the vanilla two layer template, tinted with the colors the eggs register with. 1.21.5 removed the
+   * template (vanilla eggs have their own textures since), so the egg models parenting it failed to load; each egg now has its own texture with
+   * the tinted layers baked in. Draws the three eggs at 4x over black squares on a plain screen and checks each shows its primary color.
+   */
+  private static class SpawnEggTintScenario implements UiTestScenario {
+    private static final String NAME = "spawn_egg_tints";
+    /** GUI size of each drawn egg */
+    private static final int SIZE = 64;
+    /** Egg left edges, GUI coordinates, top at {@link #SIZE} / 2 */
+    private static final int[] LEFT = { 20, 100, 180 };
+
+    @Override
+    public ResourceLocation id() {
+      return TConstruct.getResource(NAME);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {}
+
+    private static List<ItemStack> eggs() {
+      // EntityObject#asItem is the spawn egg
+      return List.of(new ItemStack(TinkerWorld.skySlimeEntity), new ItemStack(TinkerWorld.enderSlimeEntity), new ItemStack(TinkerWorld.terracubeEntity));
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      List<ItemStack> eggs = eggs();
+      ctx.mc().setScreen(new Screen(Component.literal("uitest spawn eggs")) {
+        @Override
+        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+          super.render(graphics, mouseX, mouseY, partialTick);
+          for (int i = 0; i < eggs.size(); i++) {
+            int x = LEFT[i], y = SIZE / 2;
+            graphics.fill(x, y, x + SIZE, y + SIZE, 0xFF000000);
+            graphics.pose().pushPose();
+            graphics.pose().translate(x, y, 0);
+            graphics.pose().scale(SIZE / 16f, SIZE / 16f, 1);
+            graphics.renderItem(eggs.get(i), 0, 0);
+            graphics.pose().popPose();
+          }
+        }
+
+        @Override
+        public boolean isPauseScreen() {
+          return false;
+        }
+      });
+    }
+
+    @Override
+    public int settleTicks() {
+      return 10;
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      try {
+        int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+        String[] names = { "sky slime (cyan)", "ender slime (purple)", "terracube (blue grey)" };
+        List<IntPredicate> primary = List.of(
+          hued(170, 200, 0.4f, 100),
+          // the egg is hue 274-280; below the 300 of the magenta missing texture
+          hued(260, 290, 0.4f, 40),
+          // low saturation: blue clearly above red, which a grey (untinted) pixel never is
+          color -> ARGB.blue(color) >= 80 && ARGB.blue(color) - ARGB.red(color) >= 15);
+        // the frame the suite captured just before close() (RenderTargetCapture, no frame rendered in between)
+        try (NativeImage image = RenderTargetCapture.capture(ctx.mc().getMainRenderTarget(), false)) {
+          List<String> failures = new ArrayList<>();
+          for (int i = 0; i < LEFT.length; i++) {
+            int x = LEFT[i], y = SIZE / 2;
+            String description = NAME + ": " + names[i] + " egg";
+            int bright = countGuiRegion(image, x, y, x + SIZE, y + SIZE, guiWidth, guiHeight, description + ", drawn pixels",
+                                        color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) >= 40);
+            int tinted = countGuiRegion(image, x, y, x + SIZE, y + SIZE, guiWidth, guiHeight, description + ", primary color pixels", primary.get(i));
+            if (bright < 1000) {
+              failures.add(description + " is not drawn (" + bright + " pixels over black)");
+            } else if (tinted * 4 < bright) {
+              failures.add(description + " is not tinted (" + tinted + " of " + bright + " drawn pixels in its primary color)");
+            }
+          }
+          if (!failures.isEmpty()) {
+            throw new IllegalStateException(String.join("; ", failures));
+          }
+        }
+      } finally {
+        ctx.mc().setScreen(null);
       }
     }
   }
