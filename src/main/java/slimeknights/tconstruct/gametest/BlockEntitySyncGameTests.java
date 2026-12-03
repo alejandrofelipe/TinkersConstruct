@@ -159,7 +159,8 @@ public class BlockEntitySyncGameTests {
    * Applies the empty block entity's update data to client copies that already received the filled data, through both client paths,
    * and requires each copy to end up as a fresh client copy given the empty data would (same update tag). Catches a load that only reads
    * a key if present while the save leaves the key out when empty, which keeps the old name, texture or contents on the client.
-   * The block update path is skipped when the empty packet tag is empty: NeoForge's {@code onDataPacket} ignores an empty tag.
+   * The block update path also runs for an empty packet tag: this line's client hands every packet to {@code onDataPacket}, which loads
+   * the tag unconditionally.
    */
   private static void checkEmptyAfterFilled(ServerLevel level, String name, BlockEntity be, CompoundTag emptyUpdate,
                                             @Nullable Packet<ClientGamePacketListener> emptyPacket, List<String> failures) {
@@ -180,8 +181,11 @@ public class BlockEntitySyncGameTests {
     if (!expected.equals(actual)) {
       failures.add(name + ": handleUpdateTag of the empty data over the filled data kept old state\n  expected: " + expected + "\n  actual:   " + actual);
     }
-    // block update: onDataPacket on the existing client block entity
-    if (emptyPacket instanceof ClientboundBlockEntityDataPacket packet && !packet.getTag().isEmpty()) {
+    // block update: onDataPacket on the existing client block entity (an empty tag included)
+    if (emptyPacket instanceof ClientboundBlockEntityDataPacket packet) {
+      if (packet.getTag().isEmpty()) {
+        TConstruct.LOG.info("Block entity sync: {} sends an empty block update tag when empty, applied over the filled data", name);
+      }
       client = fresh.get();
       client.handleUpdateTag(filledUpdate.copy(), registries);
       client.onDataPacket(null, packet, registries);
