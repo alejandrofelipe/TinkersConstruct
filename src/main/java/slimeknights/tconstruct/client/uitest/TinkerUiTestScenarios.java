@@ -91,7 +91,7 @@ import slimeknights.tconstruct.library.client.armor.texture.ArmorTextureSupplier
 import slimeknights.tconstruct.library.client.armor.texture.ArmorTextureSupplier.TextureType;
 import slimeknights.tconstruct.library.client.armor.texture.TintedArmorTexture;
 import slimeknights.tconstruct.library.client.armor.texture.TrimArmorTextureSupplier.TrimArmorTexture;
-import slimeknights.tconstruct.library.client.item.ToolBlockPoseClientExtension;
+import slimeknights.tconstruct.library.client.item.ModifiableItemClientExtension;
 import slimeknights.tconstruct.library.client.materials.MaterialRenderInfo;
 import slimeknights.tconstruct.library.client.materials.MaterialRenderInfoLoader;
 import slimeknights.tconstruct.library.client.model.TinkerItemProperties;
@@ -2183,7 +2183,7 @@ public class TinkerUiTestScenarios {
 
   /**
    * Item a {@link BlockPoseScenario} blocks with, and where its blocking model shows in a 1280 x 720 frame. Measured: plate shield 0.222 of the frame
-   * from y = 0.43, sword 0.037 from y = 0.60 with the block pose extension; without it (vanilla's non-shield block pose) 0.024 from y = 0.80 and 0.0002
+   * from y = 0.43, sword 0.037 from y = 0.60 with the plain arm transform for the block; without it (vanilla's non-shield block pose) 0.024 from y = 0.80 and 0.0002
    * from y = 0.98.
    */
   private enum BlockingItem {
@@ -2211,10 +2211,10 @@ public class TinkerUiTestScenarios {
    * First person block pose. In front of a black wall the player blocks (use key held, {@code BLOCK}) with a Tinkers item in the main hand, the off hand
    * empty, so the frame only shows the item and the HUD. The blocking item models ({@code tconstruct:charging} 2) only set first person display
    * transforms, made for the plain arm transform (upstream's block pose). Vanilla turns any blocking item that is not a {@code ShieldItem} sideways,
-   * which pushed both items mostly out of the view, so Tinkers registers a client extension with the plain arm transform for its tools.
+   * which pushed both items mostly out of the view, so the Tinkers item client extension keeps the plain arm transform for the block.
    * <ul>
-   *   <li>Extension: the used item has the block pose extension, which applies the plain arm transform for the blocking hand and leaves the other
-   *   hand to vanilla.</li>
+   *   <li>Extension: the used item has the Tinkers item client extension, which applies the plain arm transform for the blocking hand and leaves the
+   *   other (idle) hand to vanilla.</li>
    *   <li>Pixels: the item covers enough of the frame (outside the hotbar and the crosshair) and reaches high enough, read from the frame the suite
    *   captured.</li>
    * </ul>
@@ -2262,8 +2262,8 @@ public class TinkerUiTestScenarios {
         problems.add("tconstruct:charging is " + charging + ", expected 2 (blocking)");
       }
       IClientItemExtensions extensions = IClientItemExtensions.of(stack);
-      if (extensions != ToolBlockPoseClientExtension.INSTANCE) {
-        problems.add("the item has no Tinkers block pose client extension (" + extensions + "), vanilla turns a non-ShieldItem sideways");
+      if (!(extensions instanceof ModifiableItemClientExtension)) {
+        problems.add("the item has no Tinkers item client extension (" + extensions + "), vanilla turns a non-ShieldItem sideways");
       } else {
         PoseStack pose = new PoseStack();
         boolean handled = extensions.applyForgeHandTransform(pose, player, player.getMainArm(), stack, 0, 0, 0);

@@ -17,8 +17,9 @@ public class ModifiableCrossbowClientExtension extends ModifiableItemClientExten
   protected ModifiableCrossbowClientExtension() {}
 
   /**
-   * {@code CROSSBOW_HOLD} when loaded, else null. NeoForge 21.2+ ({@code AvatarRenderer#getArmPose}) asks the extension before vanilla's use animation
-   * poses and stops at any non-null pose, so null is what keeps vanilla's {@code CROSSBOW_CHARGE} while charging, {@code BLOCK} while blocking and
+   * {@code CROSSBOW_HOLD} when loaded, else null. NeoForge's {@code PlayerRenderer#getArmPose(AbstractClientPlayer, HumanoidArm)} hands the
+   * extension's pose to {@code PlayerRenderer#getArmPose(Player, ItemStack, InteractionHand, ArmPose)}, which returns any non-null pose before
+   * vanilla's use animation poses, so null is what keeps vanilla's {@code CROSSBOW_CHARGE} while charging, {@code BLOCK} while blocking and
    * {@code ITEM} otherwise. Upstream (Forge 1.20.1) returned {@code ITEM} here, which was harmless there: Forge asked the extension last.
    */
   @Nullable
