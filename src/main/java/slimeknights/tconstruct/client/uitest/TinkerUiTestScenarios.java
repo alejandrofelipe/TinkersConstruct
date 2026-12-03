@@ -1,6 +1,7 @@
 package slimeknights.tconstruct.client.uitest;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.vertex.PoseStack;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.neoforge.NeoForgeTypes;
@@ -8,16 +9,26 @@ import mezz.jei.api.runtime.IClickableIngredient;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.MouseHandler;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -26,7 +37,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
@@ -34,12 +51,18 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.equipment.ArmorType;
+import net.minecraft.world.item.equipment.Equippable;
+import net.minecraft.world.item.equipment.trim.TrimMaterial;
+import net.minecraft.world.item.equipment.trim.TrimPattern;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -59,14 +82,25 @@ import slimeknights.mantle.client.screen.book.BookScreen;
 import slimeknights.mantle.client.uitest.UiTestContext;
 import slimeknights.mantle.client.uitest.UiTestScenario;
 import slimeknights.mantle.client.uitest.UiTestScenarios;
+import slimeknights.mantle.registration.object.EnumObject;
 import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.fluids.TinkerFluids;
+import slimeknights.tconstruct.library.client.armor.ArmorModelManager.ArmorModelDispatcher;
+import slimeknights.tconstruct.library.client.armor.TinkerArmorLayer;
+import slimeknights.tconstruct.library.client.armor.texture.ArmorTextureSupplier.ArmorTexture;
+import slimeknights.tconstruct.library.client.armor.texture.ArmorTextureSupplier.TextureType;
+import slimeknights.tconstruct.library.client.armor.texture.TintedArmorTexture;
+import slimeknights.tconstruct.library.client.armor.texture.TrimArmorTextureSupplier.TrimArmorTexture;
 import slimeknights.tconstruct.library.client.item.ToolBlockPoseClientExtension;
+import slimeknights.tconstruct.library.client.materials.MaterialRenderInfo;
+import slimeknights.tconstruct.library.client.materials.MaterialRenderInfoLoader;
 import slimeknights.tconstruct.library.client.model.TinkerItemProperties;
 import slimeknights.tconstruct.library.materials.definition.MaterialId;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariant;
+import slimeknights.tconstruct.library.modifiers.ModifierId;
 import slimeknights.tconstruct.library.recipe.FluidValues;
 import slimeknights.tconstruct.library.tools.item.IModifiable;
+import slimeknights.tconstruct.library.tools.item.armor.ModifiableArmorItem;
 import slimeknights.tconstruct.library.tools.layout.StationSlotLayout;
 import slimeknights.tconstruct.library.tools.layout.StationSlotLayoutLoader;
 import slimeknights.tconstruct.library.tools.nbt.MaterialNBT;
@@ -93,9 +127,12 @@ import slimeknights.tconstruct.tools.TinkerModifiers;
 import slimeknights.tconstruct.tools.TinkerTools;
 import slimeknights.tconstruct.tools.data.ModifierIds;
 import slimeknights.tconstruct.tools.data.material.MaterialIds;
+import slimeknights.tconstruct.tools.modules.cosmetic.TrimModule;
 import slimeknights.tconstruct.world.TinkerHeadType;
 import slimeknights.tconstruct.world.TinkerWorld;
 
+import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import javax.annotation.Nullable;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -158,6 +195,8 @@ public class TinkerUiTestScenarios {
     UiTestScenarios.register(new StationTranslucencyScenario(false));
     UiTestScenarios.register(new StationTranslucencyScenario(true));
     UiTestScenarios.register(new SpawnEggTintScenario());
+    UiTestScenarios.register(new TrimmedArmorScenario());
+    UiTestScenarios.register(new WornArmorScenario());
   }
 
   /** Places a single block and opens its GUI. */
@@ -1565,6 +1604,401 @@ public class TinkerUiTestScenarios {
     @Override
     protected Predicate<IClickableIngredient<?>> expected() {
       return isItem(Items.OAK_PLANKS);
+    }
+  }
+
+/* Worn Tinkers armor and trims */
+
+  /**
+   * Opens a survival inventory with trimmed plate armor, worn (player preview) and as items: vanilla trim materials (iron, gold, resin) and a
+   * Tinkers one (cobalt). Asserts the trim data is on the client stacks and every sprite the item and worn models look up exists (item icons on the
+   * blocks atlas, including an armor specific {@code iron_darker} palette; worn textures on the armor trims atlas under
+   * {@code trims/entity/humanoid(_leggings)/}, where vanilla moved them in 1.21.4).
+   * <p>
+   * Worn armor: Tinkers armor draws through {@code TinkerArmorLayer}, not vanilla's equipment layer, which drew it as iron armor since 1.21.4.
+   * Asserts each worn piece has Tinkers' equipment asset (a transparent layer vanilla skips) and an armor renderer whose layers give a material
+   * texture and a trim, then after the capture samples the player preview: the copper helmet must be orange and the gold leggings yellow, not grey.
+   */
+  private static class TrimmedArmorScenario implements UiTestScenario {
+    /** One trimmed armor piece: slot, plating/maille material, trim pattern and trim material */
+    private record Trim(ArmorType type, MaterialId material, String pattern, String trimMaterial) {
+      ItemStack build() {
+        ModifiableArmorItem item = TinkerTools.plateArmor.get(type);
+        ToolStack tool = ToolStack.createTool(item, item.getToolDefinition(), MaterialNBT.of(MaterialVariant.of(material, ""), MaterialVariant.of(material, "")));
+        if (trimMaterial != null) {
+          ModifierId trim = TinkerModifiers.trim.getId();
+          tool.getPersistentData().putString(TrimModule.materialKey(trim), trimMaterial);
+          tool.getPersistentData().putString(TrimModule.patternKey(trim), pattern);
+          tool.addModifier(trim, 1);
+        }
+        return tool.createStack();
+      }
+    }
+
+    /** Worn: one material per slot */
+    private static final List<Trim> WORN = List.of(
+      new Trim(ArmorType.HELMET, MaterialIds.copper, "minecraft:sentry", "minecraft:iron"),
+      new Trim(ArmorType.CHESTPLATE, MaterialIds.iron, "minecraft:coast", "minecraft:gold"),
+      new Trim(ArmorType.LEGGINGS, MaterialIds.gold, "minecraft:dune", "minecraft:resin"),
+      new Trim(ArmorType.BOOTS, MaterialIds.iron, "minecraft:wild", "tconstruct:cobalt"));
+    /** In the inventory: the worn set rotated through the other slots, iron on iron (vanilla would pick iron_darker), and an untrimmed reference */
+    private static final List<Trim> CARRIED = List.of(
+      new Trim(ArmorType.HELMET, MaterialIds.iron, "minecraft:sentry", "minecraft:iron"),
+      new Trim(ArmorType.HELMET, MaterialIds.iron, "minecraft:sentry", null),
+      new Trim(ArmorType.CHESTPLATE, MaterialIds.copper, "minecraft:coast", "minecraft:resin"),
+      new Trim(ArmorType.CHESTPLATE, MaterialIds.iron, "minecraft:coast", "tconstruct:cobalt"),
+      new Trim(ArmorType.LEGGINGS, MaterialIds.iron, "minecraft:dune", "minecraft:iron"),
+      new Trim(ArmorType.LEGGINGS, MaterialIds.copper, "minecraft:dune", "minecraft:gold"),
+      new Trim(ArmorType.BOOTS, MaterialIds.gold, "minecraft:wild", "minecraft:resin"),
+      new Trim(ArmorType.BOOTS, MaterialIds.copper, "minecraft:wild", "minecraft:iron"));
+    /** Vanilla palettes beyond the base ones, which vanilla stitches on the blocks atlas */
+    private static final List<String> EXTRA_PALETTES = List.of("iron_darker", "gold_darker");
+    /** Worn helmet region of the player preview in GUI pixels, relative to the inventory corner: front left of the head above the eyes, left of the sentry trim */
+    private static final Rect2i HELMET_REGION = new Rect2i(42, 15, 5, 4);
+    /** Iron sentry trim on the worn helmet in GUI pixels, relative to the inventory corner: the stripe down the middle of the front */
+    private static final Rect2i HELMET_TRIM_REGION = new Rect2i(49, 15, 2, 5);
+    /** Worn leggings region of the player preview in GUI pixels, relative to the inventory corner: front of the legs below the dune trim */
+    private static final Rect2i LEGGINGS_REGION = new Rect2i(44, 58, 12, 3);
+    /** Copper plating: hue 12-16 and saturation 0.48-0.71 as captured; skin tones are mostly above that hue or below that saturation */
+    private static final IntPredicate COPPER = hued(5, 18, 0.45f, 110);
+    /** Gold plating: hue 45-52 and saturation 0.67-0.84 as captured */
+    private static final IntPredicate GOLD = hued(40, 60, 0.5f, 110);
+
+    @Override
+    public ResourceLocation id() {
+      return TConstruct.getResource("trimmed_armor");
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      // survival: in creative the inventory screen is replaced by the creative tabs, without main inventory or player preview
+      ctx.sendCommand("gamemode survival");
+      ctx.runOnServer(() -> {
+        ServerPlayer player = ctx.serverLevel().getServer().getPlayerList().getPlayers().getFirst();
+        // a block menu an earlier scenario left open on the server would keep the armor slots from syncing (only the inventory menu has them)
+        player.closeContainer();
+        player.getInventory().clearContent();
+        for (Trim trim : WORN) {
+          player.setItemSlot(trim.type.getSlot(), trim.build());
+        }
+        for (int i = 0; i < CARRIED.size(); i++) {
+          player.getInventory().setItem(9 + i, CARRIED.get(i).build());
+        }
+      });
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      return 20;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      try {
+        assertAndOpen(ctx);
+      } catch (RuntimeException e) {
+        // this line's suite skips close() after a failed open(), so restore here rather than leave the rest of the suite in survival
+        restore(ctx);
+        throw e;
+      }
+    }
+
+    /** Asserts the worn and carried armor, then opens the inventory */
+    private static void assertAndOpen(UiTestContext ctx) {
+      LocalPlayer player = ctx.player();
+      Registry<TrimMaterial> materials = player.registryAccess().lookupOrThrow(Registries.TRIM_MATERIAL);
+      Registry<TrimPattern> patterns = player.registryAccess().lookupOrThrow(Registries.TRIM_PATTERN);
+      TextureAtlas blocks = ctx.mc().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
+      TextureAtlas armorTrims = ctx.mc().getModelManager().getAtlas(Sheets.ARMOR_TRIMS_SHEET);
+      ModifierId trimModifier = TinkerModifiers.trim.getId();
+      for (Trim trim : WORN) {
+        // the data synced to the client
+        ItemStack worn = player.getItemBySlot(trim.type.getSlot());
+        ToolStack tool = ToolStack.from(worn);
+        String material = tool.getPersistentData().getString(TrimModule.materialKey(trimModifier));
+        if (!worn.is(TinkerTools.plateArmor.get(trim.type)) || tool.getModifierLevel(trimModifier) != 1 || !trim.trimMaterial.equals(material)) {
+          throw new IllegalStateException("trimmed_armor: worn " + trim.type + " lacks its trim, found " + worn + " with material '" + material + "'");
+        }
+        TrimMaterial trimMaterial = materials.getValue(ResourceLocation.parse(trim.trimMaterial));
+        TrimPattern pattern = patterns.getValue(ResourceLocation.parse(trim.pattern));
+        if (trimMaterial == null || pattern == null) {
+          throw new IllegalStateException("trimmed_armor: client registries lack trim material " + trim.trimMaterial + " or pattern " + trim.pattern);
+        }
+        String suffix = trimMaterial.assets().base().suffix();
+        // item icon, as TrimModifierModel looks it up: vanilla and Tinkers materials on the blocks atlas
+        ResourceLocation icon = ResourceLocation.withDefaultNamespace("trims/items/" + trim.type.getName() + "_trim_" + suffix);
+        assertSprite(blocks, icon);
+        // the worn texture, as TrimArmorTextureSupplier looks it up
+        ResourceLocation patternAsset = pattern.assetId();
+        String armorPath = "trims/entity/" + (trim.type == ArmorType.LEGGINGS ? "humanoid_leggings/" : "humanoid/") + patternAsset.getPath();
+        assertSprite(armorTrims, patternAsset.withPath(armorPath + "_" + suffix));
+        assertWornRenderer(worn, trim, player.registryAccess());
+      }
+      for (String palette : EXTRA_PALETTES) {
+        assertSprite(blocks, ResourceLocation.withDefaultNamespace("trims/items/helmet_trim_" + palette));
+      }
+      InventoryScreen screen = new InventoryScreen(player);
+      ctx.mc().setScreen(screen);
+      // mouse on the center of the player preview, so the player faces the camera
+      moveGuiMouse(ctx, screen.leftPos + 50.5, screen.topPos + 43);
+    }
+
+    /** Fails unless the worn stack draws through the Tinkers armor layer with a material texture and a trim, instead of a vanilla equipment asset */
+    private static void assertWornRenderer(ItemStack worn, Trim trim, RegistryAccess access) {
+      Equippable equippable = worn.get(DataComponents.EQUIPPABLE);
+      if (equippable == null || !equippable.assetId().equals(Optional.of(ModifiableArmorItem.EQUIPMENT_ASSET))) {
+        throw new IllegalStateException("trimmed_armor: worn " + trim.type + " has equipment asset " + (equippable == null ? null : equippable.assetId()) + ", vanilla would draw it instead of the armor model");
+      }
+      if (!(IClientItemExtensions.of(worn) instanceof ArmorModelDispatcher dispatcher)) {
+        throw new IllegalStateException("trimmed_armor: worn " + trim.type + " has no armor model client extensions, nothing draws it");
+      }
+      TextureType textureType = TextureType.fromSlot(trim.type.getSlot());
+      List<ArmorTexture> textures = dispatcher.getModel(worn).layers().stream()
+        .map(layer -> layer.getArmorTexture(worn, textureType, access))
+        .filter(texture -> texture != ArmorTexture.EMPTY)
+        .toList();
+      // the plating layer is the material's untinted texture, or a greyscale one tinted by the material's color
+      MaterialRenderInfo info = MaterialRenderInfoLoader.INSTANCE.getRenderInfo(trim.material).orElseThrow(() -> new IllegalStateException("trimmed_armor: no render info for " + trim.material));
+      ResourceLocation untinted = info.texture();
+      if (textures.isEmpty() || !(textures.getFirst() instanceof TintedArmorTexture plating)
+          || !(plating.color() == info.vertexColor() || plating.color() == -1 && untinted != null && plating.texture().getPath().endsWith('_' + untinted.getNamespace() + '_' + untinted.getPath() + ".png"))) {
+        String found = textures.isEmpty() ? "nothing" : textures.getFirst() instanceof TintedArmorTexture tinted ? tinted.texture() + " #" + Integer.toHexString(tinted.color()) : textures.getFirst().toString();
+        throw new IllegalStateException("trimmed_armor: worn " + trim.type + " plating is not the " + trim.material + " texture (color #" + Integer.toHexString(info.vertexColor()) + "), found " + found);
+      }
+      if (textures.stream().noneMatch(texture -> texture instanceof TrimArmorTexture)) {
+        throw new IllegalStateException("trimmed_armor: worn " + trim.type + " lacks a trim texture, layers give " + textures);
+      }
+    }
+
+    /** Fails if the atlas has no sprite with that name */
+    private static void assertSprite(TextureAtlas atlas, ResourceLocation name) {
+      if (MissingTextureAtlasSprite.getLocation().equals(atlas.getSprite(name).contents().name())) {
+        throw new IllegalStateException("trimmed_armor: atlas " + atlas.location() + " has no sprite " + name);
+      }
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      try {
+        // the frame the suite captured just before close() (RenderTargetCapture, no frame rendered in between)
+        if (ctx.mc().screen instanceof InventoryScreen screen) {
+          try (NativeImage image = RenderTargetCapture.capture(ctx.mc().getMainRenderTarget(), false)) {
+            double scale = (double) image.getWidth() / ctx.mc().getWindow().getGuiScaledWidth();
+            // the copper plating beside a neutral stripe: grey (vanilla iron) armor fails the first, skin or hair fails at least one of them
+            assertGuiRegion(image, scale, screen, HELMET_REGION, "trimmed_armor: worn copper helmet", COPPER);
+            assertGuiRegion(image, scale, screen, HELMET_TRIM_REGION, "trimmed_armor: iron trim on the worn helmet", NEUTRAL);
+            assertGuiRegion(image, scale, screen, LEGGINGS_REGION, "trimmed_armor: worn gold leggings", GOLD);
+          }
+        } else {
+          throw new IllegalStateException("trimmed_armor: the inventory closed before the capture, found " + ctx.mc().screen);
+        }
+      } finally {
+        restore(ctx);
+      }
+    }
+
+    /** Asserts a region of the screen given in GUI pixels relative to the inventory corner, see {@link #assertRegion} */
+    private static void assertGuiRegion(NativeImage image, double scale, AbstractContainerScreen<?> screen, Rect2i region, String description, IntPredicate test) {
+      assertRegion(image,
+        (int) Math.round((screen.leftPos + region.getX()) * scale), (int) Math.round((screen.topPos + region.getY()) * scale),
+        (int) Math.round((screen.leftPos + region.getX() + region.getWidth()) * scale), (int) Math.round((screen.topPos + region.getY() + region.getHeight()) * scale),
+        description, test);
+    }
+
+    /** Closes the inventory, clears the player and goes back to creative; this line's scenarios have no cleanup step, so from close() and a failed open() */
+    private static void restore(UiTestContext ctx) {
+      ctx.mc().setScreen(null);
+      // the server is resolved here, not in the task: after the last scenario of a run the suite leaves the world before the server runs the task;
+      // through runOnServer rather than a clear command, which can land after the next scenario equipped its own items
+      MinecraftServer server = Objects.requireNonNull(ctx.mc().getSingleplayerServer(), "uitest: no integrated server");
+      ctx.runOnServer(() -> server.getPlayerList().getPlayers().getFirst().getInventory().clearContent());
+      ctx.sendCommand("gamemode creative");
+    }
+  }
+
+  /**
+   * Moves the game's mouse to the given GUI coordinates, so a screen draws as if hovered there. The handler's position is set directly, like
+   * Mantle's {@code UiTestContext#parkMouse}: OS input is isolated during the suite.
+   */
+  private static void moveGuiMouse(UiTestContext ctx, double guiX, double guiY) {
+    Window window = ctx.mc().getWindow();
+    try {
+      Field x = MouseHandler.class.getDeclaredField("xpos");
+      Field y = MouseHandler.class.getDeclaredField("ypos");
+      x.setAccessible(true);
+      y.setAccessible(true);
+      x.setDouble(ctx.mc().mouseHandler, guiX * window.getScreenWidth() / window.getGuiScaledWidth());
+      y.setDouble(ctx.mc().mouseHandler, guiY * window.getScreenHeight() / window.getGuiScaledHeight());
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException("uitest: failed to move the mouse", e);
+    }
+  }
+
+  /**
+   * No menu: Tinkers armor worn by entities other than the player, drawn by {@code TinkerArmorLayer} on their renderers: an armor
+   * stand with the slimeskull (bone skull on skyslime) and slime suit, an armor stand with travelers gear and a zombie with plate armor. Asserts
+   * the renderer of each spawned entity has the Tinkers armor layer, then samples the frame: the slime suit must be teal, the travelers cuirass
+   * leather brown and the zombie's plate gold, which the bare stands and zombie are not.
+   */
+  private static class WornArmorScenario implements UiTestScenario {
+    private final BlockPos origin = SITE.offset(100, 0, 0);
+    /** Entities spawned by this scenario (on the server thread), removed on close */
+    private final List<LivingEntity> spawned = new CopyOnWriteArrayList<>();
+
+    @Override
+    public ResourceLocation id() {
+      return TConstruct.getResource("worn_armor");
+    }
+
+    /** Builds an armor piece from the given materials */
+    private static ItemStack armor(ModifiableArmorItem item, MaterialId... materials) {
+      return ToolStack.createTool(item, item.getToolDefinition(), MaterialNBT.of(Arrays.stream(materials).map(material -> MaterialVariant.of(material, "")).toArray(MaterialVariant[]::new))).createStack();
+    }
+
+    /** Equips the four pieces and adds the entity facing the player, west of it */
+    private void spawn(ServerLevel level, LivingEntity entity, int z, ItemStack head, ItemStack chest, ItemStack legs, ItemStack feet) {
+      entity.setPos(origin.getX() + 0.5, origin.getY(), origin.getZ() + z + 0.5);
+      entity.setYRot(90);
+      entity.setYHeadRot(90);
+      entity.setYBodyRot(90);
+      entity.setItemSlot(EquipmentSlot.HEAD, head);
+      entity.setItemSlot(EquipmentSlot.CHEST, chest);
+      entity.setItemSlot(EquipmentSlot.LEGS, legs);
+      entity.setItemSlot(EquipmentSlot.FEET, feet);
+      level.addFreshEntity(entity);
+      spawned.add(entity);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      ctx.sendCommand("tp @s " + (origin.getX() - 4) + " " + origin.getY() + " " + origin.getZ());
+      ctx.runOnServer(() -> {
+        ServerLevel level = ctx.serverLevel();
+        // this line's suite has no setup phase that stops mob spawning: superflat slimes walking into a sampled region would fail it
+        level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, level.getServer());
+        level.getEntitiesOfClass(Mob.class, new AABB(origin).inflate(24)).forEach(Entity::discard);
+        EnumObject<ArmorType, ModifiableArmorItem> slime = TinkerTools.slimesuit;
+        spawn(level, new ArmorStand(level, 0, 0, 0), -2,
+              armor(slime.get(ArmorType.HELMET), MaterialIds.bone, MaterialIds.skyslime), armor(slime.get(ArmorType.CHESTPLATE), MaterialIds.bone, MaterialIds.skyslime),
+              armor(slime.get(ArmorType.LEGGINGS), MaterialIds.bone, MaterialIds.skyslime), armor(slime.get(ArmorType.BOOTS), MaterialIds.bone, MaterialIds.skyslime));
+        EnumObject<ArmorType, ModifiableArmorItem> travelers = TinkerTools.travelersGear;
+        spawn(level, new ArmorStand(level, 0, 0, 0), 0,
+              armor(travelers.get(ArmorType.HELMET), MaterialIds.copper, MaterialIds.leather), armor(travelers.get(ArmorType.CHESTPLATE), MaterialIds.copper, MaterialIds.leather),
+              armor(travelers.get(ArmorType.LEGGINGS), MaterialIds.copper, MaterialIds.leather), armor(travelers.get(ArmorType.BOOTS), MaterialIds.copper, MaterialIds.leather));
+        Zombie zombie = new Zombie(level);
+        zombie.setNoAi(true);
+        zombie.setSilent(true);
+        EnumObject<ArmorType, ModifiableArmorItem> plate = TinkerTools.plateArmor;
+        spawn(level, zombie, 2,
+              armor(plate.get(ArmorType.HELMET), MaterialIds.gold, MaterialIds.gold), armor(plate.get(ArmorType.CHESTPLATE), MaterialIds.gold, MaterialIds.gold),
+              armor(plate.get(ArmorType.LEGGINGS), MaterialIds.gold, MaterialIds.gold), armor(plate.get(ArmorType.BOOTS), MaterialIds.gold, MaterialIds.gold));
+      });
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      return 20; // entity tracking sync
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      try {
+        assertAndLook(ctx);
+      } catch (RuntimeException e) {
+        // this line's suite skips close() after a failed open(), so remove the entities here
+        discardSpawned(ctx);
+        throw e;
+      }
+    }
+
+    /** Asserts the spawned entities draw the Tinkers armor layer, then looks at them */
+    private void assertAndLook(UiTestContext ctx) {
+      ClientLevel level = Objects.requireNonNull(ctx.mc().level);
+      if (spawned.size() != 3) {
+        throw new IllegalStateException("worn_armor: expected 3 spawned entities, found " + spawned);
+      }
+      // the client copies of the entities this scenario spawned (the integrated server and client share entity ids)
+      for (LivingEntity spawnedEntity : spawned) {
+        Entity entity = level.getEntity(spawnedEntity.getId());
+        if (entity == null) {
+          throw new IllegalStateException("worn_armor: " + spawnedEntity + " is not on the client");
+        }
+        if (!(ctx.mc().getEntityRenderDispatcher().getRenderer(entity) instanceof LivingEntityRenderer<?,?,?> renderer) || renderer.layers.stream().noneMatch(layer -> layer instanceof TinkerArmorLayer)) {
+          throw new IllegalStateException("worn_armor: the renderer of " + entity + " lacks the Tinkers armor layer");
+        }
+      }
+      ctx.lookAt(origin.offset(0, 1, 0));
+    }
+
+    /** Chest of the slime suit stand, as fractions of the frame: skyslime is dark teal in this light, hue 178-180 and saturation 0.39-0.46 as captured */
+    private static final float[] SLIME_REGION = {350 / 1280f, 390 / 720f, 400 / 1280f, 490 / 720f};
+    private static final IntPredicate SKYSLIME = hued(165, 195, 0.3f, 40);
+    /** Leather cuirass of the travelers stand: hue 10-25, saturation from 0.48; the bare stand's oak is about hue 38 */
+    private static final float[] TRAVELERS_REGION = {615 / 1280f, 440 / 720f, 645 / 1280f, 500 / 720f};
+    private static final IntPredicate LEATHER = hued(0, 25, 0.4f, 30);
+    /** Gold chestplate of the zombie: hue 44-58, saturation from 0.61; the bare zombie is green and blue */
+    private static final float[] ZOMBIE_REGION = {865 / 1280f, 420 / 720f, 925 / 1280f, 510 / 720f};
+    private static final IntPredicate GOLD = hued(40, 60, 0.5f, 60);
+
+    @Override
+    public void close(UiTestContext ctx) {
+      // the frame the suite captured just before close() (RenderTargetCapture, no frame rendered in between)
+      try (NativeImage image = RenderTargetCapture.capture(ctx.mc().getMainRenderTarget(), false)) {
+        assertFrameRegion(image, SLIME_REGION, "worn_armor: skyslime suit on the armor stand", SKYSLIME);
+        assertFrameRegion(image, TRAVELERS_REGION, "worn_armor: travelers cuirass on the armor stand", LEATHER);
+        assertFrameRegion(image, ZOMBIE_REGION, "worn_armor: gold plate on the zombie", GOLD);
+      } finally {
+        discardSpawned(ctx);
+      }
+    }
+
+    /** Asserts a region given in fractions of the frame, see {@link #assertRegion} */
+    private static void assertFrameRegion(NativeImage image, float[] region, String description, IntPredicate test) {
+      int width = image.getWidth(), height = image.getHeight();
+      assertRegion(image, Math.round(region[0] * width), Math.round(region[1] * height), Math.round(region[2] * width), Math.round(region[3] * height), description, test);
+    }
+
+    /** Removes the spawned entities; this line's scenarios have no cleanup step, so from close() and a failed open() */
+    private void discardSpawned(UiTestContext ctx) {
+      List<LivingEntity> entities = List.copyOf(spawned);
+      spawned.clear();
+      ctx.runOnServer(() -> entities.forEach(Entity::discard));
+    }
+  }
+
+  /** Bright neutral (grey to white) pixels, such as an iron trim */
+  private static final IntPredicate NEUTRAL = color -> {
+    int max = Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color)));
+    int min = Math.min(ARGB.red(color), Math.min(ARGB.green(color), ARGB.blue(color)));
+    return max >= 120 && max - min < 0.2f * max;
+  };
+
+  /**
+   * Fails unless 3/4 of the pixels in the image region pass the test. Logs the counts and average color, to recalibrate the regions.
+   * @param x0  First column in image pixels
+   * @param y0  First row in image pixels
+   * @param x1  Column after the last
+   * @param y1  Row after the last
+   */
+  private static void assertRegion(NativeImage image, int x0, int y0, int x1, int y1, String description, IntPredicate test) {
+    int matching = 0;
+    long red = 0, green = 0, blue = 0;
+    for (int y = y0; y < y1; y++) {
+      for (int x = x0; x < x1; x++) {
+        int color = image.getPixel(x, y);
+        red += ARGB.red(color);
+        green += ARGB.green(color);
+        blue += ARGB.blue(color);
+        if (test.test(color)) {
+          matching++;
+        }
+      }
+    }
+    int total = Math.max(1, (x1 - x0) * (y1 - y0));
+    String stats = String.format("%d of %d pixels match in [%d,%d..%d,%d], average #%02X%02X%02X", matching, total, x0, y0, x1, y1, red / total, green / total, blue / total);
+    TConstruct.LOG.info("{}: {}", description, stats);
+    if (matching * 4 < total * 3) {
+      throw new IllegalStateException(description + " has the wrong color: " + stats);
     }
   }
 
