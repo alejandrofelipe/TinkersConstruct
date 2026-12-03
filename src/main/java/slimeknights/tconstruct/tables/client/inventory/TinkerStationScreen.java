@@ -436,7 +436,6 @@ public class TinkerStationScreen extends ToolTableScreen<TinkerStationBlockEntit
     // GUI draws are batched and drawn after a shader color would be reset, so the 82% alpha is the blit color; the icon item drew itself
     // already, and the depth buffer is cleared so the cover paints over it (disabling the depth test does not reach a batched draw)
     GuiUtil.clearDepth(graphics);
-    RenderSystem.disableDepthTest();
     GuiUtil.drawElement(graphics, ITEM_COVER, this.cornerX + 7, this.cornerY + 18, ARGB.white(0.82f));
     }
 
