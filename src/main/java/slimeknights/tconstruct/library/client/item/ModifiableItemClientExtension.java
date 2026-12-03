@@ -34,10 +34,10 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
    *   like {@code NONE} (the 1.20.1 vanilla block pose: Tinkers shields are not {@code ShieldItem}s, and vanilla's current non-shield block pose would turn them sideways), the riptide spin
    *   at 105 degrees instead of vanilla's 65 (upstream's change, about the 45 degrees its throw pose adds for a diagonal tool), and {@code SPYGLASS}
    *   of the zoom modifier with no arm transform at all: upstream's switch had no case for it, so a zooming tool is drawn at the camera, mostly
-   *   outside the view (a sword or cleaver handle still shows); vanilla hides a scoping spyglass instead ({@code Player#isScoping}, which a Tinkers
-   *   tool is not).</li>
-   *   <li>Vanilla: the other use animations the copy had no case for ({@code TOOT_HORN}, {@code BUNDLE}), and the hand when not
-   *   using the item, where vanilla's swing is the same transform as the copy's.</li>
+   *   outside the view; vanilla's switch has no case for it either, and it hides a scoping spyglass instead ({@code Player#isScoping}, which a
+   *   Tinkers tool is not).</li>
+   *   <li>Vanilla: the other use animations the copy had no case for ({@code BUNDLE} swings like the idle hand, {@code TOOT_HORN} has no case in
+   *   vanilla's switch either), and the hand when not using the item, where vanilla's swing is the same transform as the copy's.</li>
    * </ul>
    */
   @Override
@@ -160,7 +160,7 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
         case SPYGLASS:
           break;
 
-        // change: no case in the copy, vanilla applies its arm transform (TOOT_HORN, BUNDLE)
+        // change: no case in the copy, left to vanilla (BUNDLE swings; TOOT_HORN has no case in vanilla's switch either)
         default:
           return false;
       }
