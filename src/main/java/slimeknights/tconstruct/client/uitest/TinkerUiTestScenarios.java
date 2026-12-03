@@ -2117,7 +2117,8 @@ public class TinkerUiTestScenarios {
   /**
    * In front of a black wall the player charges a javelin throw (use key held): the throwing module uses {@code ItemUseAnimation.SPEAR}, this line's
    * trident hold, and the {@code tconstruct:charging} item model property is 1.75, the throwing state, with use ticks left on the client. No pixels:
-   * the first person throw pose needs the item client extension.
+   * the first person throw pose is the item client extension's {@code SPEAR} transform, not checked here; {@code client_extensions_registered}
+   * guards that the extension is registered.
    */
   private static class ThrowUsePoseScenario extends ToolUseScenario {
     ThrowUsePoseScenario() {

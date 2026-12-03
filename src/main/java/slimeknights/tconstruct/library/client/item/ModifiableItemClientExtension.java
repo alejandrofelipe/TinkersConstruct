@@ -34,8 +34,8 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
    *   like {@code NONE} (the 1.20.1 vanilla block pose: Tinkers shields are not {@code ShieldItem}s, and vanilla's current non-shield block pose would turn them sideways), the riptide spin
    *   at 105 degrees instead of vanilla's 65 (upstream's change, about the 45 degrees its throw pose adds for a diagonal tool), and {@code SPYGLASS}
    *   of the zoom modifier with no arm transform at all: upstream's switch had no case for it, and vanilla's has none either, so this is the same
-   *   identity transform vanilla would apply: a zooming tool is drawn at the camera, mostly outside the view (a sword or cleaver handle may still
-   *   show); vanilla hides only a scoping spyglass ({@code Player#isScoping}, which a Tinkers tool is not).</li>
+   *   identity transform vanilla would apply, and a zooming tool draws the same with or without this case (what of it shows in the view is not
+   *   measured on this line); vanilla hides only a scoping spyglass ({@code Player#isScoping}, which a Tinkers tool is not).</li>
    *   <li>Vanilla: the other use animations the copy had no case for ({@code TOOT_HORN}, no arm transform in vanilla either; {@code BUNDLE}, the
    *   swing), and the hand when not
    *   using the item, where vanilla's swing is the same transform as the copy's.</li>
@@ -157,8 +157,8 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
           // end: applyBrushTransform
           break;
 
-        // upstream parity: no arm transform while zooming, the tool is drawn at the camera, mostly outside the view (upstream's switch had no case for
-        // it, and vanilla's has no SPYGLASS case either)
+        // upstream parity: no arm transform while zooming (upstream's switch had no case for it, and vanilla's has no SPYGLASS case either, so
+        // vanilla's transform would be the same identity)
         case SPYGLASS:
           break;
 
