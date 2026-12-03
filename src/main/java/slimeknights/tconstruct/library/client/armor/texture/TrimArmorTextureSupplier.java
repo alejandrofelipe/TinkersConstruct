@@ -73,7 +73,7 @@ public record TrimArmorTextureSupplier(ModifierId modifier, ResourceLocation pat
         if (pattern != null && material != null) {
           ResourceLocation patternAsset = pattern.assetId();
           // 1.21.4: vanilla moved the worn trim textures from trims/models/armor/<pattern>(_leggings) to trims/entity/humanoid(_leggings)/<pattern>
-          texture = TrimArmorTexture.create(patternAsset.withPath("trims/entity/" + (textureType == TextureType.LEGGINGS ? "humanoid_leggings/" : "humanoid/") + patternAsset.getPath()), material);
+          texture = TrimArmorTexture.create(patternAsset.withPath("trims/entity/" + (textureType == TextureType.LEGGINGS ? "humanoid_leggings/" : "humanoid/") + patternAsset.getPath()), material, pattern.decal());
         }
         cache.put(key, texture);
         return texture;
@@ -92,6 +92,8 @@ public record TrimArmorTextureSupplier(ModifierId modifier, ResourceLocation pat
   public static class TrimArmorTexture implements ArmorTexture {
     private static TextureAtlas armorTrimAtlas = null;
     private final TextureAtlasSprite trimSprite;
+    /** If true, the trim pattern is a decal, drawn with vanilla's decal trim render type */
+    private final boolean decal;
 
     /** Gets the texture atlas for trim */
     private static TextureAtlas getTrimAtlas() {
@@ -102,12 +104,12 @@ public record TrimArmorTextureSupplier(ModifierId modifier, ResourceLocation pat
     }
 
     /** Creates the trim texture for the given root texture and material */
-    private static ArmorTexture create(ResourceLocation root, TrimMaterial material) {
+    private static ArmorTexture create(ResourceLocation root, TrimMaterial material, boolean decal) {
       // start by trying and finding the material specific sprite
       ResourceLocation withMaterial = root.withSuffix('_' + material.assetName());
       TextureAtlasSprite sprite = getTrimAtlas().getSprite(withMaterial);
       if (!MissingTextureAtlasSprite.getLocation().equals(sprite.contents().name())) {
-        return new TrimArmorTexture(sprite);
+        return new TrimArmorTexture(sprite, decal);
       }
       // failed to find the unique sprite, go for tinting the base
       int color = -1;
@@ -122,7 +124,7 @@ public record TrimArmorTextureSupplier(ModifierId modifier, ResourceLocation pat
     @Override
     public void renderTexture(Model model, PoseStack matrices, MultiBufferSource bufferSource, int packedLight, int packedOverlay, float red, float green, float blue, float alpha, boolean hasGlint) {
       // ignoring glint as odds are very low trim texture is the first one
-      VertexConsumer buffer = trimSprite.wrap(bufferSource.getBuffer(Sheets.armorTrimsSheet(false)));
+      VertexConsumer buffer = trimSprite.wrap(bufferSource.getBuffer(Sheets.armorTrimsSheet(decal)));
       // 1.21 renderToBuffer takes a single packed ARGB int rather than four floats
       model.renderToBuffer(matrices, buffer, packedLight, packedOverlay, ARGB.colorFromFloat(alpha, red, green, blue));
     }
