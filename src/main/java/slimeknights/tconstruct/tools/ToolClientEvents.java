@@ -4,14 +4,17 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.renderer.entity.ItemEntityRenderer;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -43,8 +46,8 @@ import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.common.ClientEventBase;
 import slimeknights.tconstruct.common.TinkerTags;
 import slimeknights.tconstruct.common.network.TinkerNetwork;
-import slimeknights.tconstruct.library.client.armor.AbstractArmorModel;
 import slimeknights.tconstruct.library.client.armor.ArmorModelManager;
+import slimeknights.tconstruct.library.client.armor.TinkerArmorLayer;
 import slimeknights.tconstruct.library.client.armor.texture.TrimArmorTextureSupplier;
 import slimeknights.tconstruct.library.client.book.content.AbstractMaterialContent;
 import slimeknights.tconstruct.library.client.item.ToolBlockPoseClientExtension;
@@ -71,6 +74,7 @@ import slimeknights.tconstruct.library.modifiers.ModifierManager;
 import slimeknights.tconstruct.library.modifiers.modules.technical.ArmorStatModule;
 import slimeknights.tconstruct.library.tools.capability.TinkerDataKeys;
 import slimeknights.tconstruct.library.tools.item.ModifiableItem;
+import slimeknights.tconstruct.library.tools.item.armor.MultilayerArmorItem;
 import slimeknights.tconstruct.library.tools.item.ranged.ModifiableLauncherItem;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 import slimeknights.tconstruct.library.tools.stat.ToolStats;
@@ -88,6 +92,7 @@ import slimeknights.tconstruct.tools.client.material.CombatFishingHookRenderer;
 import slimeknights.tconstruct.tools.client.material.ThrownShurikenRenderer;
 import slimeknights.tconstruct.tools.client.material.ThrownToolRenderer;
 import slimeknights.tconstruct.tools.item.ModifierCrystalItem;
+import slimeknights.tconstruct.tools.item.SlimeskullItem;
 import slimeknights.tconstruct.tools.logic.DoubleJumpHandler;
 import slimeknights.tconstruct.tools.logic.InteractionHandler;
 import slimeknights.tconstruct.tools.modules.ranged.ammo.SmashingModule;
@@ -186,17 +191,36 @@ public class ToolClientEvents extends ClientEventBase {
     event.registerEntityRenderer(TinkerModifiers.fireball.get(), context -> new ThrownItemRenderer<>(context, 0.75f, true));
   }
 
+  /** Adds the layer drawing worn Tinkers armor to every renderer with a vanilla armor layer */
+  @SubscribeEvent
+  static void addEntityLayers(EntityRenderersEvent.AddLayers event) {
+    EntityModelSet models = event.getEntityModels();
+    for (EntityType<?> type : event.getEntityTypes()) {
+      TinkerArmorLayer.addTo(event.getRenderer(type), models);
+    }
+    for (PlayerSkin.Model skin : event.getSkins()) {
+      TinkerArmorLayer.addTo(event.getSkin(skin), models);
+    }
+  }
+
   /**
-   * First person block pose of tools, launchers and shields: the only client item extension registered for them on this line. Every Tinkers tool
-   * class item in the registry, whatever its namespace. Lowest priority, after every mod's normal listeners ({@code ModLoader#postEvent} runs each
-   * priority across all mods), so an addon registering its own extension for its item comes first and is skipped here instead of failing as a
-   * duplicate.
+   * 1.21.4: {@code IItemExtension#initializeClient} was removed, so register the client extensions of Tinkers items here: the worn armor renderers of
+   * armor items, and the first person block pose of tools, launchers and shields (the only client item extension registered for those on this line).
+   * Every Tinkers item class in the registry, whatever its namespace. Lowest priority, after every mod's normal listeners ({@code ModLoader#postEvent}
+   * runs each priority across all mods), so an addon registering its own extension for its item comes first and is skipped here instead of failing as
+   * a duplicate.
    */
   @SubscribeEvent(priority = EventPriority.LOWEST)
   static void registerClientExtensions(RegisterClientExtensionsEvent event) {
     for (Item item : BuiltInRegistries.ITEM) {
-      if ((item instanceof ModifiableItem || item instanceof ModifiableLauncherItem) && !event.isItemRegistered(item)) {
-        event.registerItem(ToolBlockPoseClientExtension.INSTANCE, item);
+      if (!event.isItemRegistered(item)) {
+        if (item instanceof MultilayerArmorItem armor) {
+          armor.initializeClient(extensions -> event.registerItem(extensions, item));
+        } else if (item instanceof SlimeskullItem slimeskull) {
+          slimeskull.initializeClient(extensions -> event.registerItem(extensions, item));
+        } else if (item instanceof ModifiableItem || item instanceof ModifiableLauncherItem) {
+          event.registerItem(ToolBlockPoseClientExtension.INSTANCE, item);
+        }
       }
     }
   }
@@ -216,7 +240,6 @@ public class ToolClientEvents extends ClientEventBase {
   static void clientSetupEvent(FMLClientSetupEvent event) {
     NeoForge.EVENT_BUS.addListener(ToolClientEvents::handleKeyBindings);
     NeoForge.EVENT_BUS.addListener(ToolClientEvents::handleInput);
-    AbstractArmorModel.init();
 
     // keybinds
     event.enqueueWork(() -> {

@@ -3,7 +3,8 @@ package slimeknights.tconstruct.library.client.armor;
 import com.google.common.collect.ImmutableMap;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonSyntaxException;
-import net.minecraft.client.model.Model;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.resources.model.EquipmentClientInfo;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.ResourceLocation;
@@ -11,6 +12,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
@@ -19,7 +21,6 @@ import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.library.client.armor.texture.ArmorTextureSupplier;
 import slimeknights.tconstruct.tools.client.material.CombatFishingHookRenderer;
 
-import javax.annotation.Nonnull;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -118,7 +119,7 @@ public class ArmorModelManager extends SimpleJsonResourceReloadListener<JsonElem
     protected abstract ResourceLocation getName();
 
     /** Fetches the model from the cache */
-    protected ArmorModel getModel(ItemStack stack) {
+    public ArmorModel getModel(ItemStack stack) {
       if (model == null) {
         model = ArmorModelManager.INSTANCE.getModel(getName());
         if (model == ArmorModel.EMPTY) {
@@ -128,17 +129,30 @@ public class ArmorModelManager extends SimpleJsonResourceReloadListener<JsonElem
       return model;
     }
 
-    // PORT 1.21.4: the custom-armor-model hook signature changed to (ItemStack, EquipmentClientInfo.LayerType, Model)
-    // and, more importantly, NeoForge 21.4 no longer invokes it - equipped armor renders through EquipmentLayerRenderer
-    // with static EquipmentClientInfo JSON layers. Returning the original model keeps vanilla rendering; Tinkers' dynamic
-    // multilayer compositing ({@link MultilayerArmorModel}) must be re-seated onto custom EquipmentClientInfo assets plus
-    // IClientItemExtensions#getArmorTexture/getArmorLayerTintColor in Phase-4. getModel(stack) is still exercised here to
-    // surface missing-model warnings and keep the cache warm for that re-seat.
-    @Nonnull
+    /**
+     * Skips every layer of the equipment asset in vanilla's equipment layer, as {@link TinkerArmorLayer} draws the armor. The asset layers
+     * are transparent, but a drawn layer would still get vanilla's glint over the armor model.
+     */
     @Override
-    public Model getHumanoidArmorModel(ItemStack stack, EquipmentClientInfo.LayerType layerType, Model original) {
-      getModel(stack);
-      return original;
+    public int getArmorLayerTintColor(ItemStack stack, EquipmentClientInfo.Layer layer, int layerIdx, int fallbackColor) {
+      return 0;
+    }
+
+    /** Gets the renderer drawing the armor model on the entity */
+    protected MultilayerArmorModel getRenderer() {
+      return MultilayerArmorModel.INSTANCE;
+    }
+
+    /**
+     * Renders the armor worn in the slot, called by {@link TinkerArmorLayer}.
+     * 1.21.4: replaces returning a custom model from {@code getHumanoidArmorModel}, see {@link TinkerArmorLayer}.
+     * @param stack       Worn stack
+     * @param slot        Slot the stack is worn in
+     * @param armorModel  Vanilla armor model for the slot, posed and showing the parts of the slot
+     * @param context     Entity being rendered
+     */
+    public <S extends HumanoidRenderState> void renderArmor(ItemStack stack, EquipmentSlot slot, HumanoidModel<S> armorModel, TinkerArmorLayer.Context<S> context) {
+      getRenderer().render(getModel(stack), stack, slot, armorModel, context);
     }
   }
 }
