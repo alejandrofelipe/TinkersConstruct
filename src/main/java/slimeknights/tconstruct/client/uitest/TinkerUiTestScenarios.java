@@ -2,15 +2,22 @@ package slimeknights.tconstruct.client.uitest;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
+import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.neoforge.NeoForgeTypes;
+import mezz.jei.api.runtime.IClickableIngredient;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -20,6 +27,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -27,7 +35,9 @@ import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -38,18 +48,23 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
 import org.joml.Matrix4f;
+import org.lwjgl.glfw.GLFW;
 import slimeknights.mantle.block.entity.IRetexturedBlockEntity;
 import slimeknights.mantle.client.render.RenderTargetCapture;
+import slimeknights.mantle.client.screen.MultiModuleScreen;
 import slimeknights.mantle.client.screen.book.BookScreen;
 import slimeknights.mantle.client.uitest.UiTestContext;
 import slimeknights.mantle.client.uitest.UiTestScenario;
 import slimeknights.mantle.client.uitest.UiTestScenarios;
 import slimeknights.tconstruct.TConstruct;
+import slimeknights.tconstruct.fluids.TinkerFluids;
 import slimeknights.tconstruct.library.client.item.ToolBlockPoseClientExtension;
 import slimeknights.tconstruct.library.client.model.TinkerItemProperties;
 import slimeknights.tconstruct.library.materials.definition.MaterialId;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariant;
+import slimeknights.tconstruct.library.recipe.FluidValues;
 import slimeknights.tconstruct.library.tools.item.IModifiable;
 import slimeknights.tconstruct.library.tools.nbt.MaterialNBT;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
@@ -60,9 +75,15 @@ import slimeknights.tconstruct.plugin.jei.TConstructJEIConstants;
 import slimeknights.tconstruct.smeltery.TinkerSmeltery;
 import slimeknights.tconstruct.smeltery.block.component.SearedTankBlock.TankType;
 import slimeknights.tconstruct.smeltery.block.entity.CastingBlockEntity;
+import slimeknights.tconstruct.smeltery.block.entity.controller.HeatingStructureBlockEntity;
+import slimeknights.tconstruct.smeltery.client.screen.HeatingStructureScreen;
+import slimeknights.tconstruct.smeltery.client.screen.IScreenWithFluidTank;
+import slimeknights.tconstruct.smeltery.client.screen.MelterScreen;
 import slimeknights.tconstruct.tables.TinkerTables;
+import slimeknights.tconstruct.tables.block.entity.table.CraftingStationBlockEntity;
 import slimeknights.tconstruct.tables.client.inventory.TinkerStationScreen;
 import slimeknights.tconstruct.tables.client.inventory.ToolTableScreen;
+import slimeknights.tconstruct.tables.menu.CraftingStationContainerMenu;
 import slimeknights.tconstruct.tools.TinkerModifiers;
 import slimeknights.tconstruct.tools.TinkerTools;
 import slimeknights.tconstruct.tools.data.ModifierIds;
@@ -70,6 +91,7 @@ import slimeknights.tconstruct.tools.data.material.MaterialIds;
 import slimeknights.tconstruct.world.TinkerHeadType;
 import slimeknights.tconstruct.world.TinkerWorld;
 
+import javax.annotation.Nullable;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -78,6 +100,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.IntPredicate;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /** Registers TConstruct's automated GUI screenshot scenarios (active only with -Dmantle.uitest=true). */
@@ -120,6 +143,12 @@ public class TinkerUiTestScenarios {
     for (BlockingItem item : BlockingItem.values()) {
       UiTestScenarios.register(new BlockPoseScenario(item));
     }
+    // JEI clickable areas in screen coordinates (tank handler, MultiModuleScreen side panels) and the book Escape layer; appended so the earlier scenarios keep their predecessors
+    UiTestScenarios.register(new JeiTankClickableScenario());
+    UiTestScenarios.register(new JeiSmelteryTankScenario());
+    UiTestScenarios.register(new JeiSmelterySlotScenario());
+    UiTestScenarios.register(new JeiCraftingStationSlotScenario());
+    UiTestScenarios.register(new BookEscapeLayerScenario());
   }
 
   /** Places a single block and opens its GUI. */
@@ -854,6 +883,438 @@ public class TinkerUiTestScenarios {
     }
     hue *= 60;
     return hue < 0 ? hue + 360 : hue;
+  }
+
+  /**
+   * Escape on a Mantle book pushed as a GUI layer over another screen closes only the book: {@code BookScreen#keyPressed} used to call
+   * {@code super.keyPressed} twice for keys it does not handle, so Escape ran {@code onClose} (a GUI layer pop) twice and also closed the
+   * screen below. The capture shows the screen below (a plain background).
+   */
+  private static class BookEscapeLayerScenario implements UiTestScenario {
+    private static final String NAME = "book_escape_layer";
+    @Nullable
+    private Screen parent = null;
+
+    @Override
+    public ResourceLocation id() {
+      return TConstruct.getResource(NAME);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      // same deterministic hotbar.0 placement as book_materials_and_you (see its comment)
+      ctx.sendCommand("item replace entity @s hotbar.0 with tconstruct:materials_and_you");
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      return 20;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      Minecraft mc = ctx.mc();
+      ctx.player().getInventory().setSelectedSlot(0);
+      InteractionResult result = ctx.player().getItemInHand(InteractionHand.MAIN_HAND).getItem().use(mc.level, ctx.player(), InteractionHand.MAIN_HAND);
+      if (result == InteractionResult.PASS || !(mc.screen instanceof BookScreen book)) {
+        throw new IllegalStateException(NAME + ": the book screen did not open, found " + mc.screen);
+      }
+      parent = new Screen(Component.literal("uitest book parent")) {};
+      mc.setScreen(parent);
+      mc.pushGuiLayer(book);
+      if (mc.screen != book) {
+        throw new IllegalStateException(NAME + ": pushing the book as a GUI layer left " + mc.screen + " open");
+      }
+      book.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      Screen open = ctx.mc().screen;
+      Screen expected = parent;
+      parent = null;
+      ctx.mc().setScreen(null);
+      if (open != expected) {
+        throw new IllegalStateException(NAME + ": one Escape on the book should leave the screen below open, found " + open);
+      }
+    }
+  }
+
+  /** First point of the screen (in screen coordinates) whose fluid under the mouse is the given fluid, or null */
+  @Nullable
+  private static int[] findFluid(AbstractContainerScreen<?> screen, IScreenWithFluidTank tanks, Fluid fluid) {
+    for (int y = screen.getGuiTop(); y < screen.getGuiTop() + screen.getYSize(); y++) {
+      for (int x = screen.getGuiLeft(); x < screen.getGuiLeft() + screen.getXSize(); x++) {
+        IScreenWithFluidTank.FluidLocation location = tanks.getFluidUnderMouse(x, y);
+        if (location != null && location.fluid().is(fluid)) {
+          return new int[] { x, y };
+        }
+      }
+    }
+    return null;
+  }
+
+  /** Sets the slot vanilla treats as hovered (updated from the mouse on each render), by reflection: the field is protected */
+  private static void setHoveredSlot(AbstractContainerScreen<?> screen, Slot slot) {
+    try {
+      Field field = AbstractContainerScreen.class.getDeclaredField("hoveredSlot");
+      field.setAccessible(true);
+      field.set(screen, slot);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException("could not set the hovered slot", e);
+    }
+  }
+
+  /**
+   * JEI clickable ingredients on our screens must have their area in screen coordinates, like the mouse position JEI checks them against.
+   * Once the screen shows the target, asks JEI's screen helper for the ingredient there in a client tick, passing the point directly (the
+   * suite isolates the game from OS mouse input, so the cursor is never moved) and checks the area contains the point. Slot targets set the
+   * screen's hovered slot first, which vanilla otherwise updates from the mouse on render and JEI reads for slots.
+   * The JEI helpers live in this class, not in {@link TinkerUiTestScenarios}: FML loads that {@code @EventBusSubscriber} class without JEI
+   * installed too, and a JEI type in its methods fails mod construction ({@code OptionalModReferenceTest}).
+   */
+  private abstract static class JeiClickableScenario implements UiTestScenario {
+    private final String name;
+    private final Consumer<ClientTickEvent.Post> poller = this::tick;
+    private boolean done = false;
+    private int ticks = 0;
+    @Nullable
+    private String failure = null;
+
+    /** Point to check in screen coordinates, and for slots the slot to hover */
+    protected record Target(int x, int y, @Nullable Slot slot) {}
+
+    protected JeiClickableScenario(String name) {
+      this.name = name;
+    }
+
+    @Override
+    public ResourceLocation id() {
+      return TConstruct.getResource(name);
+    }
+
+    /** Target on the open screen, or null if the screen does not show it (yet) */
+    @Nullable
+    protected abstract Target findTarget(Screen screen);
+
+    /** Checks if the clickable ingredient is the one expected at the target */
+    protected abstract Predicate<IClickableIngredient<?>> expected();
+
+    /** Extra check on the screen before the lookup, returns a failure message or null */
+    @Nullable
+    protected String checkScreen(Screen screen) {
+      return null;
+    }
+
+    /** Clickable ingredient JEI's screen helper (which calls our {@code GuiContainerTankHandler} and its own slot logic) finds at the point */
+    @Nullable
+    private static IClickableIngredient<?> jeiClickableAt(Screen screen, int x, int y, Predicate<IClickableIngredient<?>> expected, List<String> found) {
+      IJeiRuntime runtime = JEIPlugin.runtime;
+      if (runtime == null) {
+        throw new IllegalStateException("JEI runtime not captured - onRuntimeAvailable never fired");
+      }
+      List<IClickableIngredient<?>> clickables = runtime.getScreenHelper().getClickableIngredientUnderMouse(screen, x, y).toList();
+      for (IClickableIngredient<?> clickable : clickables) {
+        Rect2i area = clickable.getArea();
+        found.add(clickable.getTypedIngredient().getIngredient() + " @ " + area.getX() + "," + area.getY() + " " + area.getWidth() + "x" + area.getHeight());
+      }
+      return clickables.stream().filter(expected).findFirst().orElse(null);
+    }
+
+    /** Predicate for a clickable fluid ingredient */
+    protected static Predicate<IClickableIngredient<?>> isFluid(Fluid fluid) {
+      return clickable -> clickable.getTypedIngredient().getIngredient(NeoForgeTypes.FLUID_STACK).filter(stack -> stack.is(fluid)).isPresent();
+    }
+
+    /** Predicate for a clickable item ingredient */
+    protected static Predicate<IClickableIngredient<?>> isItem(Item item) {
+      return clickable -> clickable.getTypedIngredient().getIngredient(VanillaTypes.ITEM_STACK).filter(stack -> stack.is(item)).isPresent();
+    }
+
+    /** Resets the state and starts watching the screen, call from {@link #open} after opening it */
+    protected void startPolling() {
+      done = false;
+      ticks = 0;
+      failure = null;
+      NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, poller);
+    }
+
+    private void finish(@Nullable String message) {
+      failure = message;
+      done = true;
+      NeoForge.EVENT_BUS.unregister(poller);
+    }
+
+    private void tick(ClientTickEvent.Post event) {
+      Minecraft mc = Minecraft.getInstance();
+      if (done || mc.screen == null) {
+        return;
+      }
+      ticks++;
+      // let the screen render a few frames first, slot positions of the side panels follow their module on render
+      Target target = ticks < 5 ? null : findTarget(mc.screen);
+      if (target == null) {
+        return;
+      }
+      String screenFailure = checkScreen(mc.screen);
+      if (screenFailure != null) {
+        finish(screenFailure);
+        return;
+      }
+      if (target.slot() != null) {
+        if (!(mc.screen instanceof AbstractContainerScreen<?> container)) {
+          finish("a slot target on " + mc.screen + ", which is no container screen");
+          return;
+        }
+        setHoveredSlot(container, target.slot());
+      }
+      List<String> found = new ArrayList<>();
+      IClickableIngredient<?> clickable = jeiClickableAt(mc.screen, target.x(), target.y(), expected(), found);
+      if (clickable == null) {
+        finish("JEI found no expected ingredient at " + target.x() + "," + target.y() + ", found " + found);
+        return;
+      }
+      Rect2i area = clickable.getArea();
+      if (!area.contains(target.x(), target.y())) {
+        String gui = mc.screen instanceof AbstractContainerScreen<?> container ? " (gui left/top " + container.getGuiLeft() + "," + container.getGuiTop() + ")" : "";
+        finish("JEI's clickable area (" + area.getX() + "," + area.getY() + " " + area.getWidth() + "x" + area.getHeight() + ") does not contain the point "
+               + target.x() + "," + target.y() + gui + " - not in screen coordinates");
+        return;
+      }
+      finish(null);
+    }
+
+    @Override
+    public int settleTicks() {
+      return 40; // menu round trip + sync + a few frames
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      NeoForge.EVENT_BUS.unregister(poller);
+      Screen open = ctx.mc().screen;
+      ctx.mc().setScreen(null);
+      if (failure != null) {
+        throw new IllegalStateException(name + ": " + failure);
+      }
+      if (!done) {
+        throw new IllegalStateException(name + ": the screen never showed the target, found screen " + open);
+      }
+    }
+  }
+
+  /** The melter fuel gauge on a lava fuel tank: {@code GuiContainerTankHandler} over a plain container screen (GUI left/top offset) */
+  private static class JeiTankClickableScenario extends JeiClickableScenario {
+    private final BlockPos pos = SITE.offset(120, 1, 0);
+
+    JeiTankClickableScenario() {
+      super("jei_tank_clickable");
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      ctx.sendCommand("tp @s " + (pos.getX() - 2) + " " + (pos.getY() - 1) + " " + pos.getZ());
+      ctx.runOnServer(() -> {
+        ServerLevel level = ctx.serverLevel();
+        // same rig as the melter scenario: the tank placed after the melter forms it
+        level.setBlockAndUpdate(pos, TinkerSmeltery.searedMelter.get().defaultBlockState());
+        BlockPos fuel = pos.below();
+        level.setBlockAndUpdate(fuel, TinkerSmeltery.searedTank.get(TankType.FUEL_TANK).defaultBlockState());
+        SmelteryRigs.fillTank(level, fuel, new FluidStack(Fluids.LAVA, 4000));
+      });
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.useBlock(pos);
+      startPolling();
+    }
+
+    @Nullable
+    @Override
+    protected Target findTarget(Screen screen) {
+      if (screen instanceof MelterScreen melter) {
+        int[] point = findFluid(melter, melter, Fluids.LAVA);
+        return point == null ? null : new Target(point[0], point[1], null);
+      }
+      return null;
+    }
+
+    @Override
+    protected Predicate<IClickableIngredient<?>> expected() {
+      return isFluid(Fluids.LAVA);
+    }
+  }
+
+  /** Base for the smeltery screen scenarios: a formed smeltery, whose melting slots sit in a side panel left of the main window */
+  private abstract static class JeiSmelteryScenario extends JeiClickableScenario {
+    private final BlockPos origin;
+    /** volatile: written on the server thread in prepare, read on the client thread in open */
+    protected volatile BlockPos controller;
+
+    JeiSmelteryScenario(String name, BlockPos origin) {
+      super(name);
+      this.origin = origin;
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      ctx.sendCommand("tp @s " + (origin.getX() + 1) + " " + origin.getY() + " " + (origin.getZ() + 5));
+      ctx.runOnServer(() -> controller = SmelteryRigs.buildSmeltery(ctx.serverLevel(), origin));
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      return 100; // structure formation, see SmelteryScenario
+    }
+
+    @Nullable
+    @Override
+    protected String checkScreen(Screen screen) {
+      if (screen instanceof MultiModuleScreen<?> multi && multi.getModuleAreas().stream().noneMatch(area -> area.getX() < multi.cornerX)) {
+        return "the screen has no side panel left of its main window (corner " + multi.cornerX + ", modules " + multi.getModuleAreas().size() + ")";
+      }
+      return null;
+    }
+  }
+
+  /** The molten iron of a smeltery tank: the screen with the most offset coordinates, its main window corner right of the GUI left */
+  private static class JeiSmelteryTankScenario extends JeiSmelteryScenario {
+    JeiSmelteryTankScenario() {
+      super("jei_smeltery_tank_clickable", SITE.offset(126, 0, 0));
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      BlockPos pos = controller;
+      ctx.runOnServer(() -> {
+        if (!(ctx.serverLevel().getBlockEntity(pos) instanceof HeatingStructureBlockEntity smeltery)) {
+          throw new IllegalStateException("Expected smeltery controller at " + pos + ", found " + ctx.serverLevel().getBlockEntity(pos));
+        }
+        int amount = FluidValues.INGOT * 4;
+        int filled = smeltery.getFluidCapability().fill(new FluidStack(TinkerFluids.moltenIron.get(), amount), FluidAction.EXECUTE);
+        if (filled != amount) {
+          throw new IllegalStateException("Smeltery at " + pos + " accepted only " + filled + "/" + amount + "mb of molten iron (not formed yet?)");
+        }
+      });
+      ctx.useBlock(pos);
+      startPolling();
+    }
+
+    @Nullable
+    @Override
+    protected Target findTarget(Screen screen) {
+      if (screen instanceof HeatingStructureScreen smeltery) {
+        int[] point = findFluid(smeltery, smeltery, TinkerFluids.moltenIron.get());
+        return point == null ? null : new Target(point[0], point[1], null);
+      }
+      return null;
+    }
+
+    @Override
+    protected Predicate<IClickableIngredient<?>> expected() {
+      return isFluid(TinkerFluids.moltenIron.get());
+    }
+  }
+
+  /** An item in a smeltery melting slot, drawn in the side panel from the main window corner. A feather has no melting recipe, so it stays. */
+  private static class JeiSmelterySlotScenario extends JeiSmelteryScenario {
+    JeiSmelterySlotScenario() {
+      super("jei_smeltery_slot", SITE.offset(132, 0, 0));
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      BlockPos pos = controller;
+      ctx.runOnServer(() -> SmelteryRigs.insertMeltable(ctx.serverLevel(), pos, new ItemStack(Items.FEATHER)));
+      ctx.useBlock(pos);
+      startPolling();
+    }
+
+    @Nullable
+    @Override
+    protected Target findTarget(Screen screen) {
+      if (screen instanceof HeatingStructureScreen smeltery) {
+        for (Slot slot : smeltery.getMenu().slots) {
+          if (slot.getItem().is(Items.FEATHER)) {
+            return new Target(smeltery.cornerX + slot.x + 8, smeltery.cornerY + slot.y + 8, slot);
+          }
+        }
+      }
+      return null;
+    }
+
+    @Override
+    protected Predicate<IClickableIngredient<?>> expected() {
+      return isItem(Items.FEATHER);
+    }
+  }
+
+  /** An item in the main crafting grid of a crafting station whose side panel shows the chest next to it */
+  private static class JeiCraftingStationSlotScenario extends JeiClickableScenario {
+    private final BlockPos pos = SITE.offset(138, 0, 0);
+
+    JeiCraftingStationSlotScenario() {
+      super("jei_crafting_station_slot");
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      ctx.sendCommand("tp @s " + (pos.getX() - 2) + " " + pos.getY() + " " + pos.getZ());
+      ctx.runOnServer(() -> {
+        ServerLevel level = ctx.serverLevel();
+        level.setBlockAndUpdate(pos, TinkerTables.craftingStation.get().defaultBlockState());
+        if (!(level.getBlockEntity(pos) instanceof CraftingStationBlockEntity station)) {
+          throw new IllegalStateException("Expected crafting station at " + pos + ", found " + level.getBlockEntity(pos));
+        }
+        for (int i = 0; i < 9; i++) {
+          station.setItem(i, ItemStack.EMPTY);
+        }
+        station.setItem(0, new ItemStack(Items.OAK_PLANKS));
+        BlockPos chest = pos.south();
+        level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+        if (!(level.getBlockEntity(chest) instanceof ChestBlockEntity chestBE)) {
+          throw new IllegalStateException("Expected chest at " + chest + ", found " + level.getBlockEntity(chest));
+        }
+        chestBE.clearContent();
+        chestBE.setItem(0, new ItemStack(Items.STICK));
+      });
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      return 20;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.useBlock(pos);
+      startPolling();
+    }
+
+    @Nullable
+    @Override
+    protected String checkScreen(Screen screen) {
+      if (screen instanceof MultiModuleScreen<?> multi && multi.getModuleAreas().stream().noneMatch(area -> area.getX() < multi.cornerX)) {
+        return "the crafting station shows no side panel left of its main window (corner " + multi.cornerX + ", modules " + multi.getModuleAreas().size() + ")";
+      }
+      return null;
+    }
+
+    @Nullable
+    @Override
+    protected Target findTarget(Screen screen) {
+      if (screen instanceof MultiModuleScreen<?> multi && multi.getMenu() instanceof CraftingStationContainerMenu menu && menu.getSlot(0).getItem().is(Items.OAK_PLANKS)) {
+        Slot slot = menu.getSlot(0);
+        return new Target(multi.cornerX + slot.x + 8, multi.cornerY + slot.y + 8, slot);
+      }
+      return null;
+    }
+
+    @Override
+    protected Predicate<IClickableIngredient<?>> expected() {
+      return isItem(Items.OAK_PLANKS);
+    }
   }
 
   /* Tool use states and use state item models */
