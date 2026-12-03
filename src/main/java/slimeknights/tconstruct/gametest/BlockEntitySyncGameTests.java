@@ -9,6 +9,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -31,8 +33,13 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.network.connection.ConnectionType;
+import slimeknights.mantle.block.entity.IRetexturedBlockEntity;
+import slimeknights.mantle.block.entity.NameableBlockEntity;
 import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.fluids.TinkerFluids;
+import slimeknights.tconstruct.library.recipe.FluidValues;
+import slimeknights.tconstruct.library.tools.part.block.MaterialBlockEntity;
+import slimeknights.tconstruct.smeltery.TinkerSmeltery;
 import slimeknights.tconstruct.tools.TinkerToolParts;
 import slimeknights.tconstruct.tools.data.material.MaterialIds;
 
@@ -48,7 +55,8 @@ import java.util.function.Supplier;
  * through the paths that run outside singleplayer, where a failure drops the block entity data or disconnects the client
  * ("Network Protocol Error"): save then load into a fresh instance (chunk save/load) with an identical re-save, the chunk
  * sync update tag ({@code handleUpdateTag}) and the block entity data packet (network codec, then {@code onDataPacket}).
- * Done empty and again filled with a fluid and an item where the block entity exposes a fluid or item handler.
+ * Done empty and again filled with a custom name, a texture, a material, an item and a fluid where the block entity takes them;
+ * a client copy holding the filled data must also follow the empty data back (both client paths).
  * An empty tank saves no tank tag, which made {@code TankBlockEntity} throw on load (1.21.8 3.14.0).
  */
 public class BlockEntitySyncGameTests {
@@ -81,8 +89,12 @@ public class BlockEntitySyncGameTests {
         covered.add(be.getType());
         checked++;
         checkRoundTrip(level, id + " (empty)", be, failures);
+        // update data of the empty block entity, applied below to a client copy that already holds the filled data
+        CompoundTag emptyUpdate = be.getUpdateTag(level.registryAccess());
+        Packet<ClientGamePacketListener> emptyPacket = be.getUpdatePacket();
         if (fill(level, pos)) {
           checkRoundTrip(level, id + " (filled)", be, failures);
+          checkEmptyAfterFilled(level, id + " (filled, then emptied on the client)", be, emptyUpdate, emptyPacket, failures);
         }
       } catch (Throwable t) {
         TConstruct.LOG.error("Block entity of {} failed the save/sync round trip", id, t);
@@ -158,27 +170,71 @@ public class BlockEntitySyncGameTests {
     return output.buildResult();
   }
 
-  /** Fills the fluid and item handlers of the block entity at the position, if any; true if anything was inserted */
+  /**
+   * Applies the empty block entity's update data to client copies that already received the filled data, through both client paths,
+   * and requires each copy to end up as a fresh client copy given the empty data would (same update tag). Catches a load that only reads
+   * a key if present while the save leaves the key out when empty, which keeps the old name, texture or contents on the client.
+   */
+  private static void checkEmptyAfterFilled(ServerLevel level, String name, BlockEntity be, CompoundTag emptyUpdate,
+                                            @Nullable Packet<ClientGamePacketListener> emptyPacket, List<String> failures) {
+    RegistryAccess registries = level.registryAccess();
+    ProblemReporter.Collector problems = new ProblemReporter.Collector();
+    BlockPos pos = be.getBlockPos();
+    Supplier<BlockEntity> fresh = () -> be.getType().create(pos, be.getBlockState());
+    // what a client copy holds after receiving only the empty data
+    BlockEntity reference = fresh.get();
+    reference.handleUpdateTag(TagValueInput.create(problems, registries, emptyUpdate.copy()));
+    CompoundTag expected = reference.getUpdateTag(registries);
+
+    CompoundTag filledUpdate = be.getUpdateTag(registries);
+    // chunk resent: handleUpdateTag on the existing client block entity
+    BlockEntity client = fresh.get();
+    client.handleUpdateTag(TagValueInput.create(problems, registries, filledUpdate.copy()));
+    client.handleUpdateTag(TagValueInput.create(problems, registries, emptyUpdate.copy()));
+    CompoundTag actual = client.getUpdateTag(registries);
+    if (!expected.equals(actual)) {
+      failures.add(name + ": handleUpdateTag of the empty data over the filled data kept old state\n  expected: " + expected + "\n  actual:   " + actual);
+    }
+    // block update: onDataPacket on the existing client block entity (this line's client applies every packet, an empty tag included)
+    if (emptyPacket instanceof ClientboundBlockEntityDataPacket packet) {
+      client = fresh.get();
+      client.handleUpdateTag(TagValueInput.create(problems, registries, filledUpdate.copy()));
+      client.onDataPacket(null, TagValueInput.create(problems, registries, packet.getTag()));
+      actual = client.getUpdateTag(registries);
+      if (!expected.equals(actual)) {
+        failures.add(name + ": onDataPacket of the empty data over the filled data kept old state\n  expected: " + expected + "\n  actual:   " + actual);
+      }
+    }
+    if (!problems.isEmpty()) {
+      failures.add(name + ": serialization problems\n" + problems.getTreeReport());
+    }
+  }
+
+  /**
+   * Fills the block entity at the position with whatever it accepts: a custom name, a texture, a material, items and a fluid (items
+   * first, so a casting table holds a cast before the fluid arrives); true if anything changed
+   */
   private static boolean fill(ServerLevel level, BlockPos pos) {
     boolean filled = false;
-    IFluidHandler fluids = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, null);
-    if (fluids == null) {
-      fluids = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, Direction.UP);
+    BlockEntity be = level.getBlockEntity(pos);
+    if (be instanceof NameableBlockEntity nameable) {
+      nameable.setCustomName(Component.literal("Round Trip"));
+      filled = true;
     }
-    if (fluids != null) {
-      for (Fluid fluid : List.of(Fluids.LAVA, TinkerFluids.moltenIron.get(), Fluids.WATER)) {
-        if (fluids.fill(new FluidStack(fluid, 1000), FluidAction.EXECUTE) > 0) {
-          filled = true;
-          break;
-        }
-      }
+    if (be instanceof IRetexturedBlockEntity retextured) {
+      retextured.updateTexture("minecraft:stone_bricks");
+      filled = true;
+    }
+    if (be instanceof MaterialBlockEntity material) {
+      material.setMaterial(MaterialIds.iron);
+      filled = true;
     }
     IItemHandler items = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null);
     if (items == null) {
       items = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, Direction.UP);
     }
     if (items != null) {
-      List<ItemStack> candidates = List.of(new ItemStack(Items.IRON_INGOT), TinkerToolParts.pickHead.get().withMaterial(MaterialIds.iron), new ItemStack(Items.COBBLESTONE));
+      List<ItemStack> candidates = List.of(new ItemStack(TinkerSmeltery.ingotCast.get()), new ItemStack(Items.IRON_INGOT), TinkerToolParts.pickHead.get().withMaterial(MaterialIds.iron), new ItemStack(Items.COBBLESTONE));
       insert:
       for (ItemStack candidate : candidates) {
         for (int slot = 0; slot < items.getSlots(); slot++) {
@@ -186,6 +242,18 @@ public class BlockEntitySyncGameTests {
             filled = true;
             break insert;
           }
+        }
+      }
+    }
+    IFluidHandler fluids = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, null);
+    if (fluids == null) {
+      fluids = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, Direction.UP);
+    }
+    if (fluids != null) {
+      for (Fluid fluid : List.of(TinkerFluids.moltenIron.get(), Fluids.LAVA, Fluids.WATER)) {
+        if (fluids.fill(new FluidStack(fluid, FluidValues.INGOT), FluidAction.EXECUTE) > 0) {
+          filled = true;
+          break;
         }
       }
     }
