@@ -2,6 +2,7 @@ package slimeknights.tconstruct.tables;
 
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
@@ -14,6 +15,7 @@ import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.common.ClientEventBase;
 import slimeknights.tconstruct.shared.block.entity.TableBlockEntity;
 import slimeknights.tconstruct.tables.block.entity.chest.TinkersChestBlockEntity;
+import slimeknights.tconstruct.tables.block.entity.table.RetexturedTableBlockEntity;
 import slimeknights.tconstruct.tables.client.inventory.CraftingStationScreen;
 import slimeknights.tconstruct.tables.client.inventory.ModifierWorktableScreen;
 import slimeknights.tconstruct.tables.client.inventory.PartBuilderScreen;
@@ -25,11 +27,21 @@ import slimeknights.tconstruct.tables.client.inventory.TinkerStationScreen;
 public class TableClientEvents extends ClientEventBase {
   @SubscribeEvent
   static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-    BlockEntityRendererProvider<TableBlockEntity> tableRenderer = InventoryBlockEntityRenderer::new;
+    BlockEntityRendererProvider<TableBlockEntity> tableRenderer = TableClientEvents::tableRenderer;
     event.registerBlockEntityRenderer(TinkerTables.craftingStationTile.get(), tableRenderer);
     event.registerBlockEntityRenderer(TinkerTables.tinkerStationTile.get(), tableRenderer);
     event.registerBlockEntityRenderer(TinkerTables.modifierWorktableTile.get(), tableRenderer);
     event.registerBlockEntityRenderer(TinkerTables.partBuilderTile.get(), tableRenderer);
+  }
+
+  /** Renderer of the tables. The client culls against the renderer's box (default is the block), so return the taller box of retextured tables */
+  static InventoryBlockEntityRenderer<TableBlockEntity> tableRenderer(BlockEntityRendererProvider.Context context) {
+    return new InventoryBlockEntityRenderer<>(context) {
+      @Override
+      public AABB getRenderBoundingBox(TableBlockEntity be) {
+        return be instanceof RetexturedTableBlockEntity retextured ? retextured.getRenderBoundingBox() : super.getRenderBoundingBox(be);
+      }
+    };
   }
 
   @SubscribeEvent

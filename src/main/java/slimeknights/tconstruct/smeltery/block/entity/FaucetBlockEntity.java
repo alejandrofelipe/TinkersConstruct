@@ -280,7 +280,7 @@ public class FaucetBlockEntity extends MantleBlockEntity {
     }
   }
 
-  // PORT M3: getRenderBoundingBox moved to client BlockEntityRenderer in 1.21.1; renderer should delegate here
+  // Render bounds, returned by the client renderer's getRenderBoundingBox: the client culls against the renderer's box, not the block entity's
   public AABB getRenderBoundingBox() {
     return new AABB(worldPosition.getX(), worldPosition.getY() - 1, worldPosition.getZ(), worldPosition.getX() + 1, worldPosition.getY() + 1, worldPosition.getZ() + 1);
   }

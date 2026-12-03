@@ -509,7 +509,7 @@ public abstract class HeatingStructureBlockEntity extends NameableBlockEntity im
     this.setChangedFast();
   }
 
-  // PORT M3: getRenderBoundingBox moved to client BlockEntityRenderer in 1.21.1; renderer should delegate here
+  // Render bounds, returned by the client renderer's getRenderBoundingBox: the client culls against the renderer's box, not the block entity's
   public AABB getRenderBoundingBox() {
     if (structure != null) {
       return structure.getBounds();

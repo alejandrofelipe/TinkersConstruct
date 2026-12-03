@@ -11,6 +11,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Plane;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -115,4 +116,10 @@ public class ChannelBlockEntityRenderer implements BlockEntityRenderer<ChannelBl
 			RenderingHelper.renderFaucetFluids(world, pos, Direction.DOWN, matrices, builder, still, flowing, color, light);
 		}
 	}
+
+  /** The client culls against this box (default is the block), so use the block entity's, which includes the fluid drawn in the block below */
+  @Override
+  public AABB getRenderBoundingBox(ChannelBlockEntity be) {
+    return be.getRenderBoundingBox();
+  }
 }

@@ -19,6 +19,7 @@ import net.minecraft.util.ARGB;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
@@ -134,5 +135,11 @@ public class HeatingStructureBlockEntityRenderer implements BlockEntityRenderer<
   @Override
   public boolean shouldRenderOffScreen(HeatingStructureBlockEntity tile) {
     return tile.getBlockState().getValue(ControllerBlock.IN_STRUCTURE) && tile.getStructure() != null;
+  }
+
+  /** The client culls against this box (default is the block), so use the multiblock bounds to keep the fluid visible when the controller is off screen */
+  @Override
+  public AABB getRenderBoundingBox(HeatingStructureBlockEntity be) {
+    return be.getRenderBoundingBox();
   }
 }
