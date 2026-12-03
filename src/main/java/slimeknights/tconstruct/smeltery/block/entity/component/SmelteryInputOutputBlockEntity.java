@@ -4,7 +4,6 @@ import lombok.Getter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -164,8 +163,10 @@ public abstract class SmelteryInputOutputBlockEntity<T> extends SmelteryComponen
   @Override
   public void loadAdditional(CompoundTag tags, net.minecraft.core.HolderLookup.Provider registries) {
     super.loadAdditional(tags, registries);
-    if (TagUtil.contains(tags, TAG_TEXTURE, Tag.TAG_STRING)) {
-      texture = RetexturedHelper.getBlock(tags.getStringOr(TAG_TEXTURE, ""));
+    // saving skips air, so a missing tag means no texture (also clears a client copy that held one)
+    Block oldTexture = texture;
+    texture = RetexturedHelper.getBlock(tags.getStringOr(TAG_TEXTURE, ""));
+    if (oldTexture != texture) {
       RetexturedHelper.onTextureUpdated(this);
     }
   }

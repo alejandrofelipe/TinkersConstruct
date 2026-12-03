@@ -4,7 +4,6 @@ import lombok.Getter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -81,9 +80,8 @@ public abstract class RetexturedTableBlockEntity extends TableBlockEntity implem
   @Override
   public void loadAdditional(CompoundTag tags, HolderLookup.Provider registries) {
     super.loadAdditional(tags, registries);
-    if (TagUtil.contains(tags, TAG_TEXTURE, Tag.TAG_STRING)) {
-      texture = RetexturedHelper.getBlock(tags.getStringOr(TAG_TEXTURE, ""));
-      textureUpdated();
-    }
+    // saving skips air, so a missing tag means no texture (also clears a client copy that held one); textureUpdated only acts on a change
+    texture = RetexturedHelper.getBlock(tags.getStringOr(TAG_TEXTURE, ""));
+    textureUpdated();
   }
 }

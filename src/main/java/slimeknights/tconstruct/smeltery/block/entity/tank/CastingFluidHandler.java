@@ -16,7 +16,6 @@ import slimeknights.tconstruct.library.utils.TagUtil;
 import slimeknights.tconstruct.smeltery.block.entity.CastingBlockEntity;
 
 import javax.annotation.Nonnull;
-import java.util.Objects;
 
 @RequiredArgsConstructor
 public class CastingFluidHandler implements IFluidHandler {
@@ -176,15 +175,10 @@ public class CastingFluidHandler implements IFluidHandler {
   /** Reads the tank from Tag */
   public void readFromTag(HolderLookup.Provider registries, CompoundTag nbt) {
     capacity = nbt.getIntOr(TAG_CAPACITY, 0);
-    if (TagUtil.contains(nbt, TAG_FLUID, Tag.TAG_COMPOUND)) {
-      setFluid(FluidStack.parseOptional(registries, nbt.getCompoundOrEmpty(TAG_FLUID)));
-    }
-    if (TagUtil.contains(nbt, TAG_FILTER, Tag.TAG_STRING)) {
-      Fluid fluid = BuiltInRegistries.FLUID.getValue(Objects.requireNonNull(ResourceLocation.tryParse(nbt.getStringOr(TAG_FILTER, ""))));
-      if (fluid != null) {
-        filter = fluid;
-      }
-    }
+    // saving skips an empty fluid and filter, so a missing key means empty (a client copy may still hold the previous ones)
+    setFluid(TagUtil.contains(nbt, TAG_FLUID, Tag.TAG_COMPOUND) ? FluidStack.parseOptional(registries, nbt.getCompoundOrEmpty(TAG_FLUID)) : FluidStack.EMPTY);
+    ResourceLocation filterName = nbt.getString(TAG_FILTER).map(ResourceLocation::tryParse).orElse(null);
+    filter = filterName == null ? Fluids.EMPTY : BuiltInRegistries.FLUID.getValue(filterName);
   }
 
   /** Write the tank from NBT */
