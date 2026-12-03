@@ -1542,6 +1542,8 @@ public class TinkerUiTestScenarios {
       LocalPlayer player = Objects.requireNonNull(ctx.mc().player);
       player.getInventory().setSelectedSlot(0); // hotbar.0 -> the blaze head is held
       ctx.mc().setScreen(new InventoryScreen(player));
+      // the screen opens with the cursor centered, over an inventory slot: its tooltip would cover the capture
+      ctx.parkMouse();
     }
 
     @Override
