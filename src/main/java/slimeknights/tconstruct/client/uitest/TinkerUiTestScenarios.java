@@ -27,6 +27,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -81,6 +82,7 @@ import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.item.equipment.trim.TrimMaterial;
 import net.minecraft.world.item.equipment.trim.TrimPattern;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -243,6 +245,99 @@ public class TinkerUiTestScenarios {
     UiTestScenarios.register(new JeiSmelterySlotScenario());
     UiTestScenarios.register(new JeiCraftingStationSlotScenario());
     UiTestScenarios.register(new BookEscapeLayerScenario());
+    UiTestScenarios.register(new SpawnEggTintScenario());
+  }
+
+  /**
+   * Tinkers spawn eggs keep the pre 1.21.5 look: the vanilla two layer template tinted with the colors the eggs register with, baked by
+   * {@code SpawnEggTextureProvider} into one texture per egg. Before that the egg models still parented {@code item/template_spawn_egg},
+   * which 1.21.5 removed, so the eggs drew as the missing model. Draws the three eggs at 4x over black squares on a plain screen and checks
+   * each shows its primary color.
+   */
+  private static class SpawnEggTintScenario implements UiTestScenario {
+    private static final String NAME = "spawn_egg_tints";
+    /** GUI size of each drawn egg */
+    private static final int SIZE = 64;
+    /** Egg left edges, GUI coordinates, top at {@link #SIZE} / 2 */
+    private static final int[] LEFT = { 20, 100, 180 };
+
+    @Override
+    public ResourceLocation id() {
+      return TConstruct.getResource(NAME);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {}
+
+    private static List<ItemStack> eggs() {
+      // EntityObject#asItem is the spawn egg
+      return List.of(new ItemStack(TinkerWorld.skySlimeEntity), new ItemStack(TinkerWorld.enderSlimeEntity), new ItemStack(TinkerWorld.terracubeEntity));
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      List<ItemStack> eggs = eggs();
+      ctx.mc().setScreen(new Screen(Component.literal("uitest spawn eggs")) {
+        @Override
+        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+          super.render(graphics, mouseX, mouseY, partialTick);
+          for (int i = 0; i < eggs.size(); i++) {
+            int x = LEFT[i], y = SIZE / 2;
+            graphics.fill(x, y, x + SIZE, y + SIZE, 0xFF000000);
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(x, y);
+            graphics.pose().scale(SIZE / 16f, SIZE / 16f);
+            graphics.renderItem(eggs.get(i), 0, 0);
+            graphics.pose().popMatrix();
+          }
+        }
+
+        @Override
+        public boolean isPauseScreen() {
+          return false;
+        }
+      });
+    }
+
+    @Override
+    public int settleTicks() {
+      return 10;
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      try {
+        int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+        String[] names = { "sky slime (cyan)", "ender slime (purple)", "terracube (blue grey)" };
+        List<IntPredicate> primary = List.of(
+          hued(170, 200, 0.4f, 100),
+          // the egg's purples sit near 275 degrees; capped below 300, the magenta of the missing texture
+          hued(260, 290, 0.4f, 40),
+          // low saturation: blue clearly above red, which a grey (untinted) pixel never is
+          color -> ARGB.blue(color) >= 80 && ARGB.blue(color) - ARGB.red(color) >= 15);
+        // the suite captured this same frame just before close() (RenderTargetCapture, no frame rendered in between)
+        try (NativeImage image = RenderTargetCapture.capture(ctx.mc().getMainRenderTarget(), false)) {
+          List<String> failures = new ArrayList<>();
+          for (int i = 0; i < LEFT.length; i++) {
+            int x = LEFT[i], y = SIZE / 2;
+            String description = NAME + ": " + names[i] + " egg";
+            int bright = countGuiRegion(image, x, y, x + SIZE, y + SIZE, guiWidth, guiHeight, description + ", drawn pixels",
+                                        color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) >= 40);
+            int tinted = countGuiRegion(image, x, y, x + SIZE, y + SIZE, guiWidth, guiHeight, description + ", primary color pixels", primary.get(i));
+            if (bright < 1000) {
+              failures.add(description + " is not drawn (" + bright + " pixels over black)");
+            } else if (tinted * 4 < bright) {
+              failures.add(description + " is not tinted (" + tinted + " of " + bright + " drawn pixels in its primary color)");
+            }
+          }
+          if (!failures.isEmpty()) {
+            throw new IllegalStateException(String.join("; ", failures));
+          }
+        }
+      } finally {
+        ctx.mc().setScreen(null);
+      }
+    }
   }
 
   /**
@@ -1403,6 +1498,7 @@ public class TinkerUiTestScenarios {
   /**
    * Opens the player inventory with every Tinkers head item in the hotbar/inventory, one held (rendered by the player
    * preview) and one worn, to verify the {@code tconstruct:head} special item model draws the heads instead of nothing.
+   * The Tinkers spawn eggs follow the heads, to check their generated textures (missing since 1.21.5 removed the template).
    */
   private static class HeadItemsScenario implements UiTestScenario {
     @Override
@@ -1421,7 +1517,14 @@ public class TinkerUiTestScenarios {
         ctx.sendCommand("item replace entity @s " + slot + " with " + BuiltInRegistries.ITEM.getKey(TinkerWorld.headItems.get(types[i])));
       }
       ctx.sendCommand("item replace entity @s armor.head with " + BuiltInRegistries.ITEM.getKey(TinkerWorld.headItems.get(TinkerHeadType.PIGLIN_BRUTE)));
+      // spawn eggs after the heads: their generated textures reproduce the tinted pre 1.21.5 template
+      for (int i = 0; i < SPAWN_EGGS.size(); i++) {
+        ctx.sendCommand("item replace entity @s inventory." + (types.length - 9 + i) + " with " + BuiltInRegistries.ITEM.getKey(SPAWN_EGGS.get(i).asItem()));
+      }
     }
+
+    /** Tinkers spawn eggs shown after the heads */
+    private static final List<ItemLike> SPAWN_EGGS = List.of(TinkerWorld.skySlimeEntity, TinkerWorld.enderSlimeEntity, TinkerWorld.terracubeEntity);
 
     @Override
     public int prepareSettleTicks() {
@@ -1430,6 +1533,12 @@ public class TinkerUiTestScenarios {
 
     @Override
     public void open(UiTestContext ctx) {
+      for (ItemLike egg : SPAWN_EGGS) {
+        ResourceLocation texture = BuiltInRegistries.ITEM.getKey(egg.asItem()).withPath(path -> "textures/item/" + path + ".png");
+        if (ctx.mc().getResourceManager().getResource(texture).isEmpty()) {
+          throw new IllegalStateException("missing spawn egg texture " + texture);
+        }
+      }
       LocalPlayer player = Objects.requireNonNull(ctx.mc().player);
       player.getInventory().setSelectedSlot(0); // hotbar.0 -> the blaze head is held
       ctx.mc().setScreen(new InventoryScreen(player));

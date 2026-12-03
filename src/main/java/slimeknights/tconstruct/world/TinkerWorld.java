@@ -95,6 +95,7 @@ import slimeknights.tconstruct.world.block.SlimeTallGrassBlock;
 import slimeknights.tconstruct.world.block.SlimeVineBlock;
 import slimeknights.tconstruct.world.block.StickySlimeBlock;
 import slimeknights.tconstruct.world.data.MobEquipmentProvider;
+import slimeknights.tconstruct.world.data.SpawnEggTextureProvider;
 import slimeknights.tconstruct.common.data.BaseRecipeProvider;
 import slimeknights.tconstruct.world.data.WorldRecipeProvider;
 import slimeknights.tconstruct.world.entity.EnderSlimeEntity;
@@ -284,6 +285,7 @@ public final class TinkerWorld extends TinkerModule {
    */
   // our own copy of the slime to make spawning a bit easier
   // sized like the vanilla slime (scaled by the size, MC 1.20.5+): 2.04 was the 1.20.1 base that Slime#getDimensions scaled by 0.255 x size
+  // egg textures are generated from the colors in SpawnEggColors; Mantle's registerWithEgg on this line still takes colors and ignores them
   public static final EntityObject<SkySlimeEntity> skySlimeEntity = ENTITIES.registerWithEgg("sky_slime", () ->
     EntityType.Builder.of(SkySlimeEntity::new, MobCategory.MONSTER)
                       .setShouldReceiveVelocityUpdates(true)
@@ -409,6 +411,11 @@ public final class TinkerWorld extends TinkerModule {
       fireblock.setFlammable(skySlimeVine.get(), 15, 100);
       fireblock.setFlammable(enderSlimeVine.get(), 15, 100);
     });
+  }
+
+  @SubscribeEvent
+  void gatherDataClient(final GatherDataEvent.Client event) {
+    event.addProvider(new SpawnEggTextureProvider(event.getGenerator().getPackOutput()));
   }
 
   @SubscribeEvent
