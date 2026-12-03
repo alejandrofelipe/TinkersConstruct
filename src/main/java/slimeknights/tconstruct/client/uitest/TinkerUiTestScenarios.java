@@ -1,5 +1,6 @@
 package slimeknights.tconstruct.client.uitest;
 
+import com.google.common.collect.Ordering;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -10,6 +11,7 @@ import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
+import net.minecraft.client.model.HumanoidModel.ArmPose;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -20,23 +22,30 @@ import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
@@ -45,18 +54,22 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.equipment.ArmorType;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.item.equipment.trim.TrimMaterial;
 import net.minecraft.world.item.equipment.trim.TrimPattern;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -64,17 +77,29 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.EventBusSubscriber.Bus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.ClientHooks;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.extensions.common.IClientBlockExtensions;
+import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import net.neoforged.neoforgespi.language.ModFileScanData;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
+import org.objectweb.asm.Type;
 import slimeknights.mantle.block.entity.IRetexturedBlockEntity;
 import slimeknights.mantle.client.render.RenderTargetCapture;
 import slimeknights.mantle.client.screen.MultiModuleScreen;
@@ -85,6 +110,8 @@ import slimeknights.mantle.client.uitest.UiTestScenarios;
 import slimeknights.mantle.registration.object.EnumObject;
 import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.fluids.TinkerFluids;
+import slimeknights.tconstruct.fluids.fluids.PotionFluidType;
+import slimeknights.tconstruct.gadgets.TinkerGadgets;
 import slimeknights.tconstruct.library.client.armor.ArmorModelManager.ArmorModelDispatcher;
 import slimeknights.tconstruct.library.client.armor.TinkerArmorLayer;
 import slimeknights.tconstruct.library.client.armor.texture.ArmorTextureSupplier.ArmorTexture;
@@ -98,14 +125,18 @@ import slimeknights.tconstruct.library.client.model.TinkerItemProperties;
 import slimeknights.tconstruct.library.materials.definition.MaterialId;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariant;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
+import slimeknights.tconstruct.library.modifiers.hook.interaction.GeneralInteractionModifierHook;
 import slimeknights.tconstruct.library.recipe.FluidValues;
 import slimeknights.tconstruct.library.tools.item.IModifiable;
 import slimeknights.tconstruct.library.tools.item.armor.ModifiableArmorItem;
+import slimeknights.tconstruct.library.tools.item.ranged.ModifiableCrossbowItem;
 import slimeknights.tconstruct.library.tools.layout.StationSlotLayout;
 import slimeknights.tconstruct.library.tools.layout.StationSlotLayoutLoader;
 import slimeknights.tconstruct.library.tools.nbt.MaterialNBT;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
+import slimeknights.tconstruct.shared.CommonsClientEvents;
 import slimeknights.tconstruct.shared.TinkerCommons;
+import slimeknights.tconstruct.shared.TinkerEffects;
 import slimeknights.tconstruct.gametest.SmelteryRigs;
 import slimeknights.tconstruct.plugin.jei.JEIPlugin;
 import slimeknights.tconstruct.plugin.jei.TConstructJEIConstants;
@@ -125,21 +156,30 @@ import slimeknights.tconstruct.tables.menu.CraftingStationContainerMenu;
 import slimeknights.tconstruct.tables.menu.slot.TinkerStationSlot;
 import slimeknights.tconstruct.tools.TinkerModifiers;
 import slimeknights.tconstruct.tools.TinkerTools;
+import slimeknights.tconstruct.tools.ToolClientEvents;
 import slimeknights.tconstruct.tools.data.ModifierIds;
 import slimeknights.tconstruct.tools.data.material.MaterialIds;
 import slimeknights.tconstruct.tools.modules.cosmetic.TrimModule;
 import slimeknights.tconstruct.world.TinkerHeadType;
 import slimeknights.tconstruct.world.TinkerWorld;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import javax.annotation.Nullable;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.IntPredicate;
 import java.util.function.Predicate;
@@ -197,6 +237,14 @@ public class TinkerUiTestScenarios {
     UiTestScenarios.register(new SpawnEggTintScenario());
     UiTestScenarios.register(new TrimmedArmorScenario());
     UiTestScenarios.register(new WornArmorScenario());
+    // the client extensions (dead from 1.21.4 until the client extension fix): registration, effect visibility, fluid tint, arm poses, effect icons
+    UiTestScenarios.register(new ClientExtensionsRegisteredScenario());
+    UiTestScenarios.register(new HiddenEffectsHudScenario());
+    UiTestScenarios.register(new PotionFluidTintScenario());
+    UiTestScenarios.register(new CrossbowChargePoseScenario());
+    UiTestScenarios.register(new ZoomUsePoseScenario());
+    UiTestScenarios.register(new EffectIconsHudScenario());
+    UiTestScenarios.register(new EffectIconsInventoryScenario());
   }
 
   /** Places a single block and opens its GUI. */
@@ -2365,6 +2413,8 @@ public class TinkerUiTestScenarios {
    * <ul>
    *   <li>Extension: the used item has the Tinkers item client extension, which applies the plain arm transform for the blocking hand and leaves the
    *   other (idle) hand to vanilla.</li>
+   *   <li>Third person: the extension gives no arm pose, so vanilla's {@code BLOCK} applies (NeoForge's
+   *   {@code PlayerRenderer#getArmPose(Player, ItemStack, InteractionHand)} keeps any non-null pose of the extension).</li>
    *   <li>Pixels: the item covers enough of the frame (outside the hotbar and the crosshair) and reaches high enough, read from the frame the suite
    *   captured.</li>
    * </ul>
@@ -2427,6 +2477,14 @@ public class TinkerUiTestScenarios {
         if (extensions.applyForgeHandTransform(new PoseStack(), player, player.getMainArm().getOpposite(), stack, 0, 0, 0)) {
           problems.add("the extension handles the hand that is not blocking, vanilla's transform must apply there");
         }
+        ArmPose extensionPose = extensions.getArmPose(player, InteractionHand.MAIN_HAND, stack);
+        if (extensionPose != null) {
+          problems.add("the extension gives the third person arm pose " + extensionPose + ", expected none (vanilla's)");
+        }
+      }
+      ArmPose thirdPerson = thirdPersonPose(player, stack, InteractionHand.MAIN_HAND);
+      if (thirdPerson != ArmPose.BLOCK) {
+        problems.add("third person pose while blocking " + thirdPerson + ", expected BLOCK");
       }
       int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
       // the frame the suite captured just before close() (RenderTargetCapture, no frame rendered in between)
@@ -2470,6 +2528,734 @@ public class TinkerUiTestScenarios {
       }
     }
   }
+
+  /* Client extensions (dead from 1.21.4 until the client extension fix: NeoForge removed initializeClient) */
+
+  /**
+   * Stands in for an addon's own extension of a Tinkers tool class item: same behaviour as Tinkers' ({@code ModifiableItemClientExtension}), another
+   * instance. The dagger is held in no scenario.
+   */
+  private static final IClientItemExtensions ITEM_SENTINEL = new ModifiableItemClientExtension() {};
+  /** Stands in for an addon's own extension of a Tinkers effect class: Venom is shown, so the default (visible) extension draws the same as Tinkers' */
+  private static final IClientMobEffectExtensions EFFECT_SENTINEL = new IClientMobEffectExtensions() {};
+  /** Whether {@link #registerSentinels} ran */
+  private static boolean sentinelsRegistered = false;
+
+  /**
+   * uitest only, normal priority: registers extensions for the dagger and Venom the way an addon would for its own Tinkers class objects, before
+   * Tinkers' lowest priority listeners. Those must skip them; registering again throws NeoForge's {@code Duplicate client extensions registration}, a
+   * mod loading error. Each sentinel draws the same as Tinkers' own extension. {@link ClientExtensionsRegisteredScenario} checks they stayed
+   * registered. No sentinel for helmet charging: one would satisfy the sweep in place of {@code ToolClientEvents}' own registration.
+   */
+  @SubscribeEvent
+  static void registerSentinels(RegisterClientExtensionsEvent event) {
+    if (!UiTestScenarios.isActive()) {
+      return;
+    }
+    event.registerItem(ITEM_SENTINEL, TinkerTools.dagger.get());
+    event.registerMobEffect(EFFECT_SENTINEL, TinkerEffects.venom.get());
+    sentinelsRegistered = true;
+  }
+
+  /**
+   * No menu: every class of the Tinkers mod file implementing a NeoForge client extension interface (directly or through a superclass, Mantle's
+   * included), other than abstract ones, is the class of an extension registered for some block, item, mob effect or fluid type; and every Tinkers
+   * block, item, mob effect and fluid type whose class (or a superclass) declares an {@code initializeClient(Consumer)} method, of any visibility, has
+   * a registered extension. A class written for an extension that nothing registers is how the 1.21.4 removal of {@code initializeClient} went
+   * unnoticed. Also checks that the two listeners registering every Tinkers item and effect class run at the lowest priority, after an addon's own
+   * registrations, and that they skip what is registered already: the sentinels of {@link #registerSentinels} are still the registered ones.
+   */
+  private static class ClientExtensionsRegisteredScenario implements UiTestScenario {
+    private static final String NAME = "client_extensions_registered";
+    private static final List<Class<?>> EXTENSIONS = List.of(IClientItemExtensions.class, IClientMobEffectExtensions.class, IClientFluidTypeExtensions.class, IClientBlockExtensions.class);
+
+    @Override
+    public ResourceLocation id() {
+      return TConstruct.getResource(NAME);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {}
+
+    @Override
+    public int prepareSettleTicks() {
+      return 1;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.mc().setScreen(null);
+    }
+
+    @Override
+    public int settleTicks() {
+      return 2;
+    }
+
+    /** Checks if the object's class or a superclass declares an {@code initializeClient(Consumer)} method, of any visibility */
+    private static boolean hasInitializeClient(Object object) {
+      for (Class<?> type = object.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+        for (Method method : type.getDeclaredMethods()) {
+          if (method.getName().equals("initializeClient") && method.getParameterCount() == 1 && method.getParameterTypes()[0] == Consumer.class) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    /** Problem if the listener registering the extensions of every Tinkers item or effect class is not at the lowest priority */
+    @Nullable
+    private static String priorityProblem(Class<?> listener) {
+      try {
+        SubscribeEvent subscribe = listener.getDeclaredMethod("registerClientExtensions", RegisterClientExtensionsEvent.class).getAnnotation(SubscribeEvent.class);
+        if (subscribe == null || subscribe.priority() != EventPriority.LOWEST) {
+          return listener.getSimpleName() + "#registerClientExtensions is not a lowest priority listener (" + subscribe + "), an addon's own registration would be a duplicate";
+        }
+        return null;
+      } catch (NoSuchMethodException e) {
+        return listener.getSimpleName() + "#registerClientExtensions not found";
+      }
+    }
+
+    /** Checks if the type implements a client extension interface, resolving Tinkers classes from the scan data and loading only outside ones */
+    private static boolean isExtension(Type type, Map<String, ModFileScanData.ClassData> classes, Map<String, Boolean> memo) {
+      String name = type.getClassName();
+      Boolean known = memo.get(name);
+      if (known != null) {
+        return known;
+      }
+      memo.put(name, false);
+      boolean result;
+      ModFileScanData.ClassData data = classes.get(name);
+      if (data == null) {
+        result = false;
+        if (!name.startsWith("java.")) {
+          try {
+            Class<?> outside = Class.forName(name, false, TinkerUiTestScenarios.class.getClassLoader());
+            result = EXTENSIONS.stream().anyMatch(extension -> extension.isAssignableFrom(outside));
+          } catch (Throwable e) {
+            // optional dependency missing: cannot be an extension we register
+          }
+        }
+      } else {
+        result = (data.parent() != null && isExtension(data.parent(), classes, memo)) || data.interfaces().stream().anyMatch(i -> isExtension(i, classes, memo));
+      }
+      memo.put(name, result);
+      return result;
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      List<String> problems = new ArrayList<>();
+      Set<Class<?>> registered = new HashSet<>();
+      for (Block block : BuiltInRegistries.BLOCK) {
+        IClientBlockExtensions extensions = IClientBlockExtensions.of(block);
+        registered.add(extensions.getClass());
+        if (TConstruct.MOD_ID.equals(BuiltInRegistries.BLOCK.getKey(block).getNamespace()) && hasInitializeClient(block) && extensions == IClientBlockExtensions.DEFAULT) {
+          problems.add("block " + BuiltInRegistries.BLOCK.getKey(block) + " (" + block.getClass().getSimpleName() + ") has initializeClient but no registered extension");
+        }
+      }
+      for (Item item : BuiltInRegistries.ITEM) {
+        IClientItemExtensions extensions = IClientItemExtensions.of(item);
+        registered.add(extensions.getClass());
+        if (TConstruct.MOD_ID.equals(BuiltInRegistries.ITEM.getKey(item).getNamespace()) && hasInitializeClient(item) && extensions == IClientItemExtensions.DEFAULT) {
+          problems.add("item " + BuiltInRegistries.ITEM.getKey(item) + " (" + item.getClass().getSimpleName() + ") has initializeClient but no registered extension");
+        }
+      }
+      for (MobEffect effect : BuiltInRegistries.MOB_EFFECT) {
+        IClientMobEffectExtensions extensions = IClientMobEffectExtensions.of(effect);
+        registered.add(extensions.getClass());
+        if (TConstruct.MOD_ID.equals(BuiltInRegistries.MOB_EFFECT.getKey(effect).getNamespace()) && hasInitializeClient(effect) && extensions == IClientMobEffectExtensions.DEFAULT) {
+          problems.add("mob effect " + BuiltInRegistries.MOB_EFFECT.getKey(effect) + " (" + effect.getClass().getSimpleName() + ") has initializeClient but no registered extension");
+        }
+      }
+      for (FluidType type : NeoForgeRegistries.FLUID_TYPES) {
+        IClientFluidTypeExtensions extensions = IClientFluidTypeExtensions.of(type);
+        registered.add(extensions.getClass());
+        if (TConstruct.MOD_ID.equals(NeoForgeRegistries.FLUID_TYPES.getKey(type).getNamespace()) && hasInitializeClient(type) && extensions == IClientFluidTypeExtensions.DEFAULT) {
+          problems.add("fluid type " + NeoForgeRegistries.FLUID_TYPES.getKey(type) + " (" + type.getClass().getSimpleName() + ") has initializeClient but no registered extension");
+        }
+      }
+      ModFileScanData scan = ModList.get().getModFileById(TConstruct.MOD_ID).getFile().getScanResult();
+      Map<String, ModFileScanData.ClassData> classes = new HashMap<>();
+      for (ModFileScanData.ClassData data : scan.getClasses()) {
+        classes.put(data.clazz().getClassName(), data);
+      }
+      Map<String, Boolean> memo = new HashMap<>();
+      List<String> found = new ArrayList<>();
+      for (ModFileScanData.ClassData data : classes.values()) {
+        if (isExtension(data.clazz(), classes, memo)) {
+          String name = data.clazz().getClassName();
+          Class<?> extension;
+          try {
+            extension = Class.forName(name, false, TinkerUiTestScenarios.class.getClassLoader());
+          } catch (ClassNotFoundException e) {
+            problems.add("cannot load " + name);
+            continue;
+          }
+          if (extension.isInterface() || java.lang.reflect.Modifier.isAbstract(extension.getModifiers()) || extension == ITEM_SENTINEL.getClass()) {
+            continue;
+          }
+          found.add(name);
+          if (!registered.contains(extension)) {
+            problems.add(name + " implements a client extension but is registered for nothing");
+          }
+        }
+      }
+      found.sort(null);
+      TConstruct.LOG.info("{}: {} client extension classes in the Tinkers mod file, all checked: {}", NAME, found.size(), found);
+      if (found.isEmpty()) {
+        problems.add("no client extension class found in the Tinkers mod file, the scan proves nothing");
+      }
+      for (Class<?> listener : List.of(ToolClientEvents.class, CommonsClientEvents.class)) {
+        String problem = priorityProblem(listener);
+        if (problem != null) {
+          problems.add(problem);
+        }
+      }
+      if (!sentinelsRegistered) {
+        problems.add("the uitest sentinel listener did not run, the addon registration check proves nothing");
+      } else {
+        if (IClientItemExtensions.of(TinkerTools.dagger.get()) != ITEM_SENTINEL) {
+          problems.add("the dagger lost the extension registered before ToolClientEvents (" + IClientItemExtensions.of(TinkerTools.dagger.get()) + ")");
+        }
+        if (IClientMobEffectExtensions.of(TinkerEffects.venom.get()) != EFFECT_SENTINEL) {
+          problems.add("Venom lost the extension registered before CommonsClientEvents (" + IClientMobEffectExtensions.of(TinkerEffects.venom.get()) + ")");
+        }
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(NAME + ": " + String.join("; ", problems));
+      }
+    }
+  }
+
+  /**
+   * Removes every effect of the player and, when given, the worn helmet, then sets the game mode. The server is resolved here, not in the task: after
+   * the last scenario of a run the suite leaves the world before the server runs the task, and {@code Minecraft#getSingleplayerServer} is null by then.
+   * This line's scenarios have no cleanup step, so the effect scenarios call this from close() and after a failed open().
+   */
+  private static void removeEffects(UiTestContext ctx, boolean helmet, @Nullable GameType mode) {
+    ctx.mc().setScreen(null);
+    MinecraftServer server = Objects.requireNonNull(ctx.mc().getSingleplayerServer(), "uitest: no integrated server");
+    ctx.runOnServer(() -> {
+      for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+        player.removeAllEffects();
+        if (helmet) {
+          player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        }
+      }
+    });
+    if (mode != null) {
+      ctx.sendCommand("gamemode " + mode.getName());
+    }
+  }
+
+  /**
+   * No menu, in front of a black wall: Repulsive ({@code show = false}) and Speed are active; the HUD effect row shows one icon (Speed) in the first
+   * beneficial slot and nothing in the second. {@code TinkerEffect#initializeClient} returns its show flag from {@code isVisibleInGui}; unregistered,
+   * the HUD shows both. Read from the frame the suite captured, in {@code close}.
+   */
+  private static class HiddenEffectsHudScenario implements UiTestScenario {
+    private static final String NAME = "hidden_effects_hud";
+    private static final IntPredicate BRIGHT = color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) >= 80;
+    private final BlockPos pos = SITE.offset(420, 0, 0);
+    private final List<Holder<MobEffect>> effects = List.of(TinkerModifiers.repulsiveEffect, MobEffects.SPEED);
+
+    @Override
+    public ResourceLocation id() {
+      return TConstruct.getResource(NAME);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      ctx.mc().setScreen(null);
+      ctx.runOnServer(() -> {
+        ServerLevel level = ctx.serverLevel();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState black = Blocks.BLACK_CONCRETE.defaultBlockState();
+        for (BlockPos block : BlockPos.betweenClosed(pos.offset(-3, -1, -2), pos.offset(3, 4, 1))) {
+          level.setBlockAndUpdate(block, block.getZ() - pos.getZ() == -2 || block.getY() < pos.getY() ? black : air);
+        }
+        ServerPlayer player = level.getServer().getPlayerList().getPlayers().getFirst();
+        player.connection.teleport(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 180, 0);
+        player.removeAllEffects();
+        // without particles: an effect particle drifting in front of the camera could cover the checked HUD slots
+        for (Holder<MobEffect> effect : effects) {
+          player.addEffect(new MobEffectInstance(effect, 6000, 0, false, false, true));
+        }
+      });
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      return 20;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.mc().setScreen(null);
+    }
+
+    @Override
+    public int settleTicks() {
+      return 10;
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      try {
+        LocalPlayer player = ctx.player();
+        if (player.getActiveEffects().size() != effects.size() || !effects.stream().allMatch(player::hasEffect)) {
+          throw new IllegalStateException(NAME + ": expected the effects " + effects.stream().map(Holder::getRegisteredName).toList() + " on the client, found " + player.getActiveEffects());
+        }
+        int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+        // the frame the suite captured just before close() (RenderTargetCapture, no frame rendered in between)
+        try (NativeImage image = RenderTargetCapture.capture(ctx.mc().getMainRenderTarget(), false)) {
+          // Gui#renderEffects: beneficial icons right to left on the top row, 24x24 backgrounds every 25 pixels from x = width - 25, y = 1
+          int first = countGuiRegion(image, guiWidth - 25, 1, guiWidth - 1, 25, guiWidth, guiHeight, NAME + ": first beneficial effect slot (Speed)", BRIGHT);
+          int second = countGuiRegion(image, guiWidth - 50, 1, guiWidth - 26, 25, guiWidth, guiHeight, NAME + ": second beneficial effect slot (Repulsive, hidden)", BRIGHT);
+          if (first < 100) {
+            throw new IllegalStateException(NAME + ": control, the HUD shows no effect in the first slot (" + first + " bright pixels), the check proves nothing");
+          }
+          if (second >= 30) {
+            throw new IllegalStateException(NAME + ": the HUD shows a second effect (" + second + " bright pixels): Repulsive must be hidden (TinkerEffect show/hide extension not registered?)");
+          }
+        }
+      } finally {
+        removeEffects(ctx, false, null);
+      }
+    }
+  }
+
+  /**
+   * No menu: the potion fluid type has a registered client extension (Tinkers' potion tinted {@code ClientTextureFluidType}, not NeoForge's default),
+   * with the fluid textures, and it tints a potion fluid stack by its {@code PotionContents}: a Swiftness stack gets the potion color, a water stack and
+   * one with a custom color keep the texture tint or get the custom color. Unregistered (1.21.4 until the client extension fix) the type had the
+   * default extension: no texture, no tint.
+   */
+  private static class PotionFluidTintScenario implements UiTestScenario {
+    private static final String NAME = "potion_fluid_tint";
+
+    @Override
+    public ResourceLocation id() {
+      return TConstruct.getResource(NAME);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {}
+
+    @Override
+    public int prepareSettleTicks() {
+      return 1;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.mc().setScreen(null);
+    }
+
+    @Override
+    public int settleTicks() {
+      return 2;
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      List<String> problems = new ArrayList<>();
+      IClientFluidTypeExtensions extensions = IClientFluidTypeExtensions.of(TinkerFluids.potion.getType());
+      if (extensions == IClientFluidTypeExtensions.DEFAULT) {
+        throw new IllegalStateException(NAME + ": the potion fluid type has NeoForge's default client extension (no texture, no tint): PotionFluidType#initializeClient is not registered");
+      }
+      if (extensions.getStillTexture() == null || extensions.getFlowingTexture() == null) {
+        problems.add("no still or flowing texture (" + extensions.getStillTexture() + ", " + extensions.getFlowingTexture() + ")");
+      }
+      int texture = extensions.getTintColor();
+      FluidStack swiftness = PotionFluidType.potionFluid(Potions.SWIFTNESS, 1000);
+      int expected = new PotionContents(Potions.SWIFTNESS).getColor() | 0xFF000000;
+      int swiftnessTint = extensions.getTintColor(swiftness);
+      if (swiftnessTint != expected) {
+        problems.add(String.format(Locale.ROOT, "a Swiftness stack is tinted #%08X, expected the potion color #%08X", swiftnessTint, expected));
+      }
+      int waterTint = extensions.getTintColor(PotionFluidType.potionFluid(Potions.WATER, 1000));
+      if (waterTint != texture) {
+        problems.add(String.format(Locale.ROOT, "a water stack is tinted #%08X, expected the texture tint #%08X", waterTint, texture));
+      }
+      FluidStack custom = new FluidStack(TinkerFluids.potion.get(), 1000);
+      custom.set(DataComponents.POTION_CONTENTS, new PotionContents(Optional.empty(), Optional.of(0x123456), List.of(), Optional.empty()));
+      int customTint = extensions.getTintColor(custom);
+      if (customTint != 0xFF123456) {
+        problems.add(String.format(Locale.ROOT, "a custom colored stack is tinted #%08X, expected #FF123456", customTint));
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(NAME + ": " + String.join("; ", problems));
+      }
+    }
+  }
+
+  /** Vanilla's third person arm pose for the stack in the hand ({@code PlayerRenderer#getArmPose(Player, ItemStack, InteractionHand)}, private) */
+  private static ArmPose thirdPersonPose(Player player, ItemStack stack, InteractionHand hand) {
+    try {
+      Method method = PlayerRenderer.class.getDeclaredMethod("getArmPose", Player.class, ItemStack.class, InteractionHand.class);
+      method.setAccessible(true);
+      return (ArmPose) method.invoke(null, player, stack, hand);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException("cannot call PlayerRenderer#getArmPose(Player, ItemStack, InteractionHand)", e);
+    }
+  }
+
+  /**
+   * Third person: NeoForge's {@code PlayerRenderer#getArmPose(Player, ItemStack, InteractionHand)} asks the item extension before vanilla's use
+   * animation poses and keeps any non-null pose, so the crossbow extension must return null unless loaded. In front of a black wall the player charges a
+   * Tinkers crossbow (use key held); checks the arm poses vanilla resolves: {@code CROSSBOW_CHARGE} while charging, {@code CROSSBOW_HOLD} for a loaded
+   * crossbow (only the extension gives it, a Tinkers crossbow is not vanilla's) and {@code ITEM} for an unloaded one in the hand not in use.
+   */
+  private static class CrossbowChargePoseScenario extends ToolUseScenario {
+    CrossbowChargePoseScenario() {
+      super("crossbow_charge_pose", SITE.offset(440, 0, 0));
+    }
+
+    @Override
+    protected ItemStack createStack() {
+      return tool(TinkerTools.crossbow.get(), MaterialIds.wood, MaterialIds.wood, MaterialIds.string);
+    }
+
+    @Override
+    protected void addItems(Inventory inventory) {
+      inventory.setItem(3, new ItemStack(Items.ARROW, 64));
+    }
+
+    @Override
+    protected void check(UiTestContext ctx) {
+      List<String> problems = useProblems(ctx, TinkerTools.crossbow.get(), ItemUseAnimation.CROSSBOW);
+      LocalPlayer player = ctx.player();
+      ItemStack crossbow = player.getMainHandItem();
+      ArmPose charging = thirdPersonPose(player, crossbow, InteractionHand.MAIN_HAND);
+      if (charging != ArmPose.CROSSBOW_CHARGE) {
+        problems.add("third person pose while charging " + charging + ", expected CROSSBOW_CHARGE");
+      }
+      // a loaded copy and an unloaded copy, not in use (the off hand is not the used hand)
+      ToolStack loadedTool = ToolStack.copyFrom(crossbow);
+      CompoundTag ammo = new CompoundTag();
+      ammo.putString("id", "minecraft:arrow");
+      ammo.putInt("count", 1);
+      loadedTool.getPersistentData().put(ModifiableCrossbowItem.KEY_CROSSBOW_AMMO, ammo);
+      ArmPose loaded = thirdPersonPose(player, loadedTool.createStack(), InteractionHand.OFF_HAND);
+      if (loaded != ArmPose.CROSSBOW_HOLD) {
+        problems.add("third person pose of a loaded crossbow " + loaded + ", expected CROSSBOW_HOLD (crossbow client extension not registered?)");
+      }
+      ArmPose unloaded = thirdPersonPose(player, crossbow.copy(), InteractionHand.OFF_HAND);
+      if (unloaded != ArmPose.ITEM) {
+        problems.add("third person pose of an unloaded crossbow not in use " + unloaded + ", expected ITEM");
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(name + ": " + String.join("; ", problems));
+      }
+    }
+  }
+
+  /**
+   * In front of a black wall the player zooms with a pickaxe with the zoom modifier (use key held: {@code SPYGLASS}). Tinkers' item client extension
+   * handles the zoom with no arm transform at all, as upstream did (the tool is drawn at the camera, mostly outside the view): its
+   * {@code applyForgeHandTransform} returns true and leaves the pose untouched. Vanilla's first person switch has no {@code SPYGLASS} case either (no
+   * arm transform), so the frame is the same either way; the check is on the extension, which the pickaxe lacks while unregistered.
+   */
+  private static class ZoomUsePoseScenario extends ToolUseScenario {
+    ZoomUsePoseScenario() {
+      super("zoom_use_pose", SITE.offset(460, 0, 0));
+    }
+
+    @Override
+    protected ItemStack createStack() {
+      ToolStack pickaxe = ToolStack.createTool(TinkerTools.pickaxe.get(), TinkerTools.pickaxe.get().getToolDefinition(),
+                                               MaterialNBT.of(MaterialVariant.of(MaterialIds.iron, ""), MaterialVariant.of(MaterialIds.wood, ""), MaterialVariant.of(MaterialIds.wood, "")));
+      pickaxe.addModifier(ModifierIds.zoom, 1);
+      return pickaxe.createStack();
+    }
+
+    @Override
+    protected void check(UiTestContext ctx) {
+      List<String> problems = useProblems(ctx, TinkerTools.pickaxe.get(), ItemUseAnimation.SPYGLASS);
+      LocalPlayer player = ctx.player();
+      ItemStack stack = player.getMainHandItem();
+      IClientItemExtensions extensions = IClientItemExtensions.of(stack);
+      if (!(extensions instanceof ModifiableItemClientExtension)) {
+        problems.add("the pickaxe has no Tinkers item client extension (" + extensions + ")");
+      } else {
+        PoseStack pose = new PoseStack();
+        boolean handled = extensions.applyForgeHandTransform(pose, player, player.getMainArm(), stack, 0, 0, 0);
+        if (!handled) {
+          problems.add("the extension leaves the zoom to vanilla (applyForgeHandTransform returned false), upstream's extension handled it with no arm transform");
+        } else if (!pose.last().pose().equals(new Matrix4f())) {
+          problems.add("the extension applied an arm transform while zooming: " + pose.last().pose());
+        }
+      }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(name + ": " + String.join("; ", problems));
+      }
+    }
+  }
+
+
+  /* Effect icons */
+
+  /** Tinkers mob effect icon textures (this line draws them from the mob effect atlas, sprites {@code tconstruct:<name>}) */
+  private static final ResourceLocation CARRY_2 = TConstruct.getResource("textures/mob_effect/carry_2.png");
+  private static final ResourceLocation HELMET_CHARGING = TConstruct.getResource("textures/mob_effect/helmet_charging.png");
+  private static final ResourceLocation HELMET_CHARGING_BAR = TConstruct.getResource("textures/mob_effect/helmet_charging_bar.png");
+  /** Draw time stored on the helmet, and the charging effect duration: the bar covers (220 - duration) * 18 / 200 rows, 5 to 11 while this runs */
+  private static final int DRAWTIME = 200, CHARGING_DURATION = 160;
+  /** Allowed difference per channel between a sprite texel and the frame */
+  private static final int TEXEL_TOLERANCE = 12;
+
+  /**
+   * Gives the player the carry effect at level 2 (amplifier 1, the {@code carry_2} icon) and the helmet charging effect, with a plate helmet whose draw
+   * time makes the charging effect draw its bar. No particles: one drifting in front of the camera could cover a checked pixel.
+   */
+  private static void applyEffectIcons(UiTestContext ctx) {
+    ctx.runOnServer(() -> {
+      ServerPlayer player = ctx.serverLevel().getServer().getPlayerList().getPlayers().getFirst();
+      player.removeAllEffects();
+      player.addEffect(new MobEffectInstance(TinkerGadgets.carryEffect, 6000, 1, false, false, true));
+      ModifiableArmorItem item = TinkerTools.plateArmor.get(ArmorType.HELMET);
+      ToolStack helmet = ToolStack.createTool(item, item.getToolDefinition(), MaterialNBT.of(MaterialVariant.of(MaterialIds.iron, ""), MaterialVariant.of(MaterialIds.iron, "")));
+      helmet.getPersistentData().putInt(GeneralInteractionModifierHook.KEY_DRAWTIME, DRAWTIME);
+      player.setItemSlot(EquipmentSlot.HEAD, helmet.createStack());
+      // as HelmetChargingEffect#startUsingHelmet adds it
+      player.addEffect(new MobEffectInstance(TinkerModifiers.helmetCharging, CHARGING_DURATION, 0, true, false, true));
+    });
+  }
+
+  /** Checks the client has exactly the carry and helmet charging effects */
+  private static MobEffectInstance assertEffectIcons(UiTestContext ctx, String name) {
+    LocalPlayer player = ctx.player();
+    MobEffectInstance carry = player.getEffect(TinkerGadgets.carryEffect), charging = player.getEffect(TinkerModifiers.helmetCharging);
+    if (player.getActiveEffects().size() != 2 || carry == null || carry.getAmplifier() != 1 || charging == null) {
+      throw new IllegalStateException(name + ": expected carry (amplifier 1) and helmet charging on the client, found " + player.getActiveEffects());
+    }
+    return charging;
+  }
+
+  /** Reads a sprite texture from the resource manager */
+  private static NativeImage readSprite(UiTestContext ctx, ResourceLocation texture) {
+    Resource resource = ctx.mc().getResourceManager().getResource(texture).orElseThrow(() -> new IllegalStateException("uitest: missing texture " + texture));
+    try (InputStream stream = resource.open()) {
+      return NativeImage.read(stream);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  /**
+   * Compares the opaque texels of the sprite rows [{@code fromRow}, {@code toRow}) with the frame where an 18x18 icon at the GUI position draws them,
+   * adding a problem when fewer than 90 % match. The icons draw untinted (white), so an opaque texel shows as itself.
+   */
+  private static void checkIcon(UiTestContext ctx, NativeImage frame, NativeImage sprite, int guiX, int guiY, int fromRow, int toRow, String description, List<String> problems) {
+    double scale = (double) frame.getWidth() / ctx.mc().getWindow().getGuiScaledWidth();
+    int texelSize = 18 / sprite.getWidth();
+    int compared = 0, matching = 0;
+    List<String> mismatches = new ArrayList<>();
+    for (int y = fromRow; y < toRow; y++) {
+      for (int x = 0; x < sprite.getWidth(); x++) {
+        int texel = sprite.getPixel(x, y);
+        if (ARGB.alpha(texel) != 255) {
+          continue;
+        }
+        int pixel = frame.getPixel((int) ((guiX + (x + 0.5) * texelSize) * scale), (int) ((guiY + (y + 0.5) * texelSize) * scale));
+        compared++;
+        if (Math.abs(ARGB.red(pixel) - ARGB.red(texel)) <= TEXEL_TOLERANCE && Math.abs(ARGB.green(pixel) - ARGB.green(texel)) <= TEXEL_TOLERANCE
+            && Math.abs(ARGB.blue(pixel) - ARGB.blue(texel)) <= TEXEL_TOLERANCE) {
+          matching++;
+        } else if (mismatches.size() < 4) {
+          mismatches.add(String.format(Locale.ROOT, "(%d,%d) #%06X vs #%06X", x, y, texel & 0xFFFFFF, pixel & 0xFFFFFF));
+        }
+      }
+    }
+    String stats = String.format(Locale.ROOT, "%d of %d opaque texels of rows %d-%d match at GUI %d,%d (scale %.2f)%s", matching, compared, fromRow, toRow - 1, guiX, guiY, scale,
+                                 mismatches.isEmpty() ? "" : ", e.g. texel vs frame " + mismatches);
+    TConstruct.LOG.info("{}: {}", description, stats);
+    if (compared == 0 || matching * 10 < compared * 9) {
+      problems.add(description + " is not drawn: " + stats);
+    }
+  }
+
+  /**
+   * No menu: the HUD effect icons, drawn by Tinkers' {@code IClientMobEffectExtensions#renderGuiIcon} (the HUD passes the slot position, the icon
+   * goes 3 pixels in, as vanilla's own icon): the carry effect picks its icon by level ({@code carry_2}, vanilla's fallback would draw
+   * {@code carry}), the helmet charging effect draws its icon and, while the helmet charges, the bar over its lower rows. Each icon is compared texel
+   * by texel with its sprite where the HUD lays it out (same order and positions as {@code Gui#renderEffects}), in the frame the suite captured.
+   */
+  private static class EffectIconsHudScenario implements UiTestScenario {
+    private static final String NAME = "effect_icons_hud";
+
+    @Override
+    public ResourceLocation id() {
+      return TConstruct.getResource(NAME);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      ctx.mc().setScreen(null);
+      applyEffectIcons(ctx);
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      return 10;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.mc().setScreen(null);
+    }
+
+    @Override
+    public int settleTicks() {
+      return 10;
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      try {
+        MobEffectInstance charging = assertEffectIcons(ctx, NAME);
+        // Gui#renderEffects: right to left in reverse natural order, beneficial effects on the top row, the others (both of these are neutral) below
+        int guiWidth = ctx.mc().getWindow().getGuiScaledWidth();
+        int beneficial = 0, other = 0;
+        int[] carryPos = null, chargingPos = null;
+        for (MobEffectInstance instance : Ordering.natural().reverse().sortedCopy(ctx.player().getActiveEffects())) {
+          Holder<MobEffect> effect = instance.getEffect();
+          int x = guiWidth, y = 1;
+          if (effect.value().isBeneficial()) {
+            x -= 25 * ++beneficial;
+          } else {
+            x -= 25 * ++other;
+            y += 26;
+          }
+          if (effect.is(TinkerGadgets.carryEffect.getKey())) {
+            carryPos = new int[] {x + 3, y + 3};
+          } else if (effect.is(TinkerModifiers.helmetCharging.getKey())) {
+            chargingPos = new int[] {x + 3, y + 3};
+          }
+        }
+        // the frame the suite captured just before close() (RenderTargetCapture, no frame rendered in between)
+        try (NativeImage frame = RenderTargetCapture.capture(ctx.mc().getMainRenderTarget(), false);
+             NativeImage carry = readSprite(ctx, CARRY_2);
+             NativeImage chargingIcon = readSprite(ctx, HELMET_CHARGING);
+             NativeImage bar = readSprite(ctx, HELMET_CHARGING_BAR)) {
+          List<String> problems = new ArrayList<>();
+          checkIcon(ctx, frame, carry, carryPos[0], carryPos[1], 0, 18, NAME + ": carry level 2 icon", problems);
+          // the bar covers 5 to 11 of the 18 rows from the bottom while the effect runs down: top rows show the icon, bottom rows the bar
+          checkIcon(ctx, frame, chargingIcon, chargingPos[0], chargingPos[1], 0, 6, NAME + ": helmet charging icon above the bar", problems);
+          checkIcon(ctx, frame, bar, chargingPos[0], chargingPos[1], 14, 18, NAME + ": helmet charging bar (duration " + charging.getDuration() + ")", problems);
+          if (!problems.isEmpty()) {
+            throw new IllegalStateException(String.join("; ", problems));
+          }
+        }
+      } finally {
+        removeEffects(ctx, true, null);
+      }
+    }
+  }
+
+  /**
+   * The survival inventory in front of a black wall, with the carry (amplifier 1) and helmet charging effects: NeoForge filters the effect list with
+   * {@code isVisibleInInventory}, false for helmet charging, so the list has one entry, carry, whose icon Tinkers'
+   * {@code IClientMobEffectExtensions#renderInventoryIcon} draws ({@code carry_2}, compared texel by texel at {@code EffectsInInventory}'s first
+   * entry), and no second entry (its left edge stays dark).
+   */
+  private static class EffectIconsInventoryScenario implements UiTestScenario {
+    private static final String NAME = "effect_icons_inventory";
+    private static final IntPredicate BRIGHT = color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) >= 80;
+    private final BlockPos pos = SITE.offset(430, 0, 0);
+    /** Game mode before the scenario, restored in close() */
+    @Nullable
+    private GameType previousMode;
+
+    @Override
+    public ResourceLocation id() {
+      return TConstruct.getResource(NAME);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      ctx.mc().setScreen(null);
+      previousMode = Objects.requireNonNull(ctx.mc().gameMode, "uitest: no game mode").getPlayerMode();
+      // survival: in creative the inventory screen is replaced by the creative tabs
+      ctx.sendCommand("gamemode survival");
+      ctx.runOnServer(() -> {
+        ServerLevel level = ctx.serverLevel();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState black = Blocks.BLACK_CONCRETE.defaultBlockState();
+        for (BlockPos block : BlockPos.betweenClosed(pos.offset(-3, -1, -2), pos.offset(3, 4, 1))) {
+          level.setBlockAndUpdate(block, block.getZ() - pos.getZ() == -2 || block.getY() < pos.getY() ? black : air);
+        }
+        level.getServer().getPlayerList().getPlayers().getFirst().connection.teleport(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 180, 0);
+      });
+      applyEffectIcons(ctx);
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      return 20;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      try {
+        ctx.mc().setScreen(new InventoryScreen(ctx.player()));
+        // the top left corner: a mouse over the effect column would draw the compact entries' tooltip
+        moveGuiMouse(ctx, 0, 0);
+      } catch (RuntimeException e) {
+        // this line's suite skips close() after a failed open(), so restore here
+        removeEffects(ctx, true, previousMode);
+        throw e;
+      }
+    }
+
+    @Override
+    public int settleTicks() {
+      return 10;
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      try {
+        if (!(ctx.mc().screen instanceof InventoryScreen screen)) {
+          throw new IllegalStateException(NAME + ": the inventory closed before the capture, found " + ctx.mc().screen);
+        }
+        assertEffectIcons(ctx, NAME);
+        int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+        // EffectsInInventory: entries 32 pixels high every 33 pixels from the top of the inventory, starting right of it; large entries (with the
+        // effect name) when 120 pixels fit right of the inventory, else small ones, then NeoForge's RenderInventoryMobEffects lets mods change the
+        // size and the position, so the same event is asked here; the icon 6 (large) or 7 (small) pixels into the entry, and the carry extension
+        // draws it 7 pixels down
+        int right = screen.leftPos + screen.imageWidth + 2, space = screen.width - right;
+        ScreenEvent.RenderInventoryMobEffects layout = ClientHooks.onScreenPotionSize(screen, space, space < 120, right);
+        boolean large = !layout.isCompact();
+        int x0 = layout.getHorizontalOffset();
+        TConstruct.LOG.info("{}: effect entries {} from GUI x = {} (right of the inventory: {})", NAME, large ? "large" : "small", x0, right);
+        // the frame the suite captured just before close() (RenderTargetCapture, no frame rendered in between)
+        try (NativeImage frame = RenderTargetCapture.capture(ctx.mc().getMainRenderTarget(), false); NativeImage carry = readSprite(ctx, CARRY_2)) {
+          List<String> problems = new ArrayList<>();
+          checkIcon(ctx, frame, carry, x0 + (large ? 6 : 7), screen.topPos + 7, 0, 18, NAME + ": carry level 2 icon in the first inventory entry (" + (large ? "large" : "small") + ")", problems);
+          // the left 5 pixels of an entry: its rim and background, left of the icon
+          int first = countGuiRegion(frame, x0, screen.topPos, x0 + 5, screen.topPos + 32, guiWidth, guiHeight, NAME + ": left of the first effect entry (carry)", BRIGHT);
+          int second = countGuiRegion(frame, x0, screen.topPos + 33, x0 + 5, screen.topPos + 65, guiWidth, guiHeight, NAME + ": left of the second effect entry (helmet charging, hidden)", BRIGHT);
+          if (first < 100) {
+            problems.add(NAME + ": control, the inventory lists no effect (" + first + " bright pixels left of the first entry)");
+          } else if (second >= 30) {
+            problems.add(NAME + ": the inventory lists a second effect (" + second + " bright pixels): helmet charging must be hidden (isVisibleInInventory of its extension, not registered?)");
+          }
+          if (!problems.isEmpty()) {
+            throw new IllegalStateException(String.join("; ", problems));
+          }
+        }
+      } finally {
+        removeEffects(ctx, true, previousMode == null ? GameType.CREATIVE : previousMode);
+      }
+    }
+  }
+
   /**
    * Reads what an {@link ItemStackRenderState} resolved to. This line has no model identity on the render state (added with the 1.21.6 GUI
    * render state), so the active layers and their display transforms are read through reflection (both are private or package-private on
