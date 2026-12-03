@@ -1,12 +1,14 @@
 package slimeknights.tconstruct.tables.block;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -25,6 +27,7 @@ import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import slimeknights.tconstruct.library.utils.TagUtil;
 import slimeknights.tconstruct.tables.block.entity.chest.AbstractChestBlockEntity;
+import slimeknights.tconstruct.tables.block.entity.chest.CastChestBlockEntity;
 
 import javax.annotation.Nullable;
 
@@ -58,18 +61,40 @@ public class ChestBlock extends TabbedTableBlock {
   @Override
   public void setPlacedBy(Level worldIn, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
     super.setPlacedBy(worldIn, pos, state, placer, stack);
-    // check if we also have an inventory
-    CustomData blockEntityData = stack.get(DataComponents.BLOCK_ENTITY_DATA);
-    if (blockEntityData != null) {
-      CompoundTag tag = blockEntityData.copyTag();
-      if (TagUtil.contains(tag, "TinkerData", Tag.TAG_COMPOUND)) {
-        CompoundTag tinkerData = tag.getCompoundOrEmpty("TinkerData");
-        BlockEntity te = worldIn.getBlockEntity(pos);
-        if (te instanceof AbstractChestBlockEntity chest) {
-          chest.readInventory(tinkerData, worldIn.registryAccess());
+    // the cast chest inventory is the minecraft:container component, which BlockItem already applied (CastChestBlockEntity#applyImplicitComponents)
+    // items dropped before the container component hold it in custom data instead (1.20 root tag moved by the data fixer, and the old loot table)
+    // the block entity keeps this custom data, CastChestBlockEntity#collectImplicitComponents leaves the legacy inventory out of copies
+    CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
+    if (customData != null) {
+      CompoundTag tag = customData.copyTag();
+      if (TagUtil.contains(tag, CastChestBlockEntity.LEGACY_DATA, Tag.TAG_COMPOUND) && worldIn.getBlockEntity(pos) instanceof AbstractChestBlockEntity chest) {
+        CompoundTag legacy = tag.getCompoundOrEmpty(CastChestBlockEntity.LEGACY_DATA);
+        // custom data is opaque to the data fixer, so stacks from 1.20 keep the byte "Count" the 1.21 item codec does not read
+        for (Tag item : legacy.getListOrEmpty("Items")) {
+          if (item instanceof CompoundTag itemTag && !itemTag.contains("count") && TagUtil.contains(itemTag, "Count", TagUtil.TAG_ANY_NUMERIC)) {
+            itemTag.putInt("count", itemTag.getIntOr("Count", 1));
+          }
         }
+        chest.readInventory(legacy, worldIn.registryAccess());
       }
     }
+  }
+
+  @Override
+  public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+    // chests that keep their contents in the dropped item (cast chest) drop no loot when broken in creative, so drop the item with the
+    // contents like ShulkerBoxBlock does; the component is only there when the chest has contents
+    if (!dropsItems && !level.isClientSide && player.preventsBlockDrops() && level.getBlockEntity(pos) instanceof AbstractChestBlockEntity chest) {
+      DataComponentMap components = chest.collectComponents();
+      if (components.has(DataComponents.CONTAINER)) {
+        ItemStack stack = new ItemStack(this);
+        stack.applyComponents(components);
+        ItemEntity entity = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, stack);
+        entity.setDefaultPickUpDelay();
+        level.addFreshEntity(entity);
+      }
+    }
+    return super.playerWillDestroy(level, pos, state, player);
   }
 
   @SuppressWarnings("deprecation")
