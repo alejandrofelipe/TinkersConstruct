@@ -14,7 +14,6 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import slimeknights.tconstruct.smeltery.block.entity.CastingBlockEntity;
 
 import javax.annotation.Nonnull;
-import java.util.Objects;
 
 @RequiredArgsConstructor
 public class CastingFluidHandler implements IFluidHandler {
