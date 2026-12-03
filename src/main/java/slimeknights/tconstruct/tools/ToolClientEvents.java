@@ -51,7 +51,6 @@ import slimeknights.tconstruct.library.client.armor.ArmorModelManager;
 import slimeknights.tconstruct.library.client.armor.TinkerArmorLayer;
 import slimeknights.tconstruct.library.client.armor.texture.TrimArmorTextureSupplier;
 import slimeknights.tconstruct.library.client.book.content.AbstractMaterialContent;
-import slimeknights.tconstruct.library.client.item.ToolBlockPoseClientExtension;
 import slimeknights.tconstruct.library.client.materials.MaterialTooltipCache;
 import slimeknights.tconstruct.library.client.model.DynamicTextureLoader;
 import slimeknights.tconstruct.library.client.model.FluidContainerModel;
@@ -206,8 +205,8 @@ public class ToolClientEvents extends ClientEventBase {
 
   /**
    * 1.21.4: {@code IItemExtension#initializeClient} was removed, so register the client extensions of Tinkers items here: the worn armor renderers of
-   * armor items, and the first person arm transforms of tools, launchers and the crossbow (its loaded arm pose too). The tool ones were never
-   * registered from 1.21.4 until the client extension fix. Every Tinkers item class in the registry, whatever its namespace: JSON Things tools and armor
+   * armor items, and the first person arm transforms of tools, launchers and the crossbow (its loaded arm pose too). From 1.21.4 until the
+   * client extension fix the tools had none, then only a block pose extension, which their own extension replaces (same block transform). Every Tinkers item class in the registry, whatever its namespace: JSON Things tools and armor
    * ({@code FlexItemTypes}) live in their pack's namespace and nothing else registers theirs. Lowest priority, after every mod's normal listeners
    * ({@code ModLoader#postEvent} runs each priority across all mods), so an addon registering its own extension for its item comes first and is
    * skipped here instead of failing as a duplicate.
