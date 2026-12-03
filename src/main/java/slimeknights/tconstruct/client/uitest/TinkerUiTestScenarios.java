@@ -82,9 +82,11 @@ import slimeknights.tconstruct.smeltery.client.screen.IScreenWithFluidTank;
 import slimeknights.tconstruct.smeltery.client.screen.MelterScreen;
 import slimeknights.tconstruct.tables.TinkerTables;
 import slimeknights.tconstruct.tables.block.entity.table.CraftingStationBlockEntity;
+import slimeknights.tconstruct.tables.block.entity.table.TinkerStationBlockEntity;
 import slimeknights.tconstruct.tables.client.inventory.TinkerStationScreen;
 import slimeknights.tconstruct.tables.client.inventory.ToolTableScreen;
 import slimeknights.tconstruct.tables.menu.CraftingStationContainerMenu;
+import slimeknights.tconstruct.tables.menu.slot.TinkerStationSlot;
 import slimeknights.tconstruct.tools.TinkerModifiers;
 import slimeknights.tconstruct.tools.TinkerTools;
 import slimeknights.tconstruct.tools.data.ModifierIds;
@@ -149,6 +151,7 @@ public class TinkerUiTestScenarios {
     UiTestScenarios.register(new JeiSmelterySlotScenario());
     UiTestScenarios.register(new JeiCraftingStationSlotScenario());
     UiTestScenarios.register(new BookEscapeLayerScenario());
+    UiTestScenarios.register(new StationTranslucencyScenario());
   }
 
   /** Places a single block and opens its GUI. */
@@ -793,6 +796,102 @@ public class TinkerUiTestScenarios {
     return hue < 0 ? hue + 360 : hue;
   }
 
+  /**
+   * The Tinker Station draws its layout icon under a cover at 82% alpha and its slot backgrounds at 28% alpha. GUI draws are batched on this
+   * line and drawn after a {@code RenderSystem#setShaderColor} around them was reset, so the slot backgrounds came out black and the cover hid
+   * the icon. Opens a lone station on its default (repair) layout and checks the frame: the interiors of the tool and first input slot
+   * backgrounds are mid grey, not black, and part of the icon shows through the cover (pixels off the plain panel grey around the slots).
+   */
+  private static class StationTranslucencyScenario implements UiTestScenario {
+    private static final String NAME = "station_translucency";
+    /** Plain panel grey (#C6C6C6) of the station window, where nothing is drawn over it */
+    private static final int PANEL_GREY = 198;
+    private final BlockPos pos = SITE.offset(104, 0, 0);
+
+    @Override
+    public ResourceLocation id() {
+      return TConstruct.getResource(NAME);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      ctx.sendCommand("tp @s " + (pos.getX() - 2) + " " + pos.getY() + " " + pos.getZ());
+      ctx.runOnServer(() -> ctx.serverLevel().setBlockAndUpdate(pos, TinkerTables.tinkerStation.get().defaultBlockState()));
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      return 20;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.useBlock(pos);
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      try {
+        if (!(ctx.mc().screen instanceof TinkerStationScreen station)) {
+          throw new IllegalStateException(NAME + ": expected TinkerStationScreen at capture, found " + ctx.mc().screen);
+        }
+        check(ctx, station);
+      } finally {
+        ctx.mc().setScreen(null);
+      }
+    }
+
+    private static void check(UiTestContext ctx, TinkerStationScreen station) {
+      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+      List<Slot> slots = station.getMenu().slots;
+      // the frame the suite captured just before close() (Screenshot#takeScreenshot reads it synchronously, no frame rendered in between)
+      try (NativeImage image = Screenshot.takeScreenshot(ctx.mc().getMainRenderTarget())) {
+        for (int index : new int[] { TinkerStationBlockEntity.TINKER_SLOT, TinkerStationBlockEntity.INPUT_SLOT }) {
+          Slot slot = slots.get(index);
+          int x = station.cornerX + slot.x, y = station.cornerY + slot.y;
+          String description = NAME + ": slot " + index + " background";
+          int total = 16 * 16 * (image.getWidth() / guiWidth) * (image.getHeight() / guiHeight);
+          int black = countGuiRegion(image, x, y, x + 16, y + 16, guiWidth, guiHeight, description + ", black pixels",
+                                     color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) < 40);
+          int grey = countGuiRegion(image, x, y, x + 16, y + 16, guiWidth, guiHeight, description + ", mid grey pixels", color -> {
+            int max = Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color)));
+            return max >= 100 && max <= 180;
+          });
+          if (black * 4 > total || grey * 2 < total) {
+            throw new IllegalStateException(description + " is not translucent (" + black + " black, " + grey + " mid grey of about " + total
+                                            + " pixels): the 28% alpha must be the blit color");
+          }
+        }
+        // the icon box (16 px item scaled 3.7 at corner + 12.5, 22), without the slot boxes drawn over it
+        int x0 = station.cornerX + 13, y0 = station.cornerY + 23, x1 = station.cornerX + 71, y1 = station.cornerY + 81;
+        int counted = 0, offPanel = 0;
+        for (int py = Math.round(y0 * image.getHeight() / (float) guiHeight); py < Math.round(y1 * image.getHeight() / (float) guiHeight); py++) {
+          for (int px = Math.round(x0 * image.getWidth() / (float) guiWidth); px < Math.round(x1 * image.getWidth() / (float) guiWidth); px++) {
+            float gx = px * guiWidth / (float) image.getWidth(), gy = py * guiHeight / (float) image.getHeight();
+            boolean inSlot = false;
+            for (Slot slot : slots) {
+              if (slot instanceof TinkerStationSlot tinkerSlot && (!tinkerSlot.isDormant() || slot.hasItem())
+                  && gx >= station.cornerX + slot.x - 2 && gx < station.cornerX + slot.x + 18 && gy >= station.cornerY + slot.y - 2 && gy < station.cornerY + slot.y + 18) {
+                inSlot = true;
+                break;
+              }
+            }
+            if (!inSlot) {
+              counted++;
+              if (Math.abs(ARGB.red(image.getPixel(px, py)) - PANEL_GREY) > 6) {
+                offPanel++;
+              }
+            }
+          }
+        }
+        TConstruct.LOG.info("{}: {} of {} icon box pixels outside the slots are off the panel grey", NAME, offPanel, counted);
+        if (counted == 0 || offPanel * 33 < counted) {
+          throw new IllegalStateException(NAME + ": the layout icon does not show through the cover (" + offPanel + " of " + counted
+                                          + " pixels off the panel grey): the cover's 82% alpha must be the blit color, drawn over the icon");
+        }
+      }
+    }
+  }
   /**
    * Escape on a Mantle book pushed as a GUI layer over another screen closes only the book: {@code BookScreen#keyPressed} used to call
    * {@code super.keyPressed} twice for keys it does not handle, so Escape ran {@code onClose} (a GUI layer pop) twice and also closed the
