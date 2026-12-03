@@ -1,7 +1,6 @@
 package slimeknights.tconstruct.tables.client.inventory;
 
 import com.google.common.collect.Lists;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import lombok.Getter;
 import net.minecraft.ChatFormatting;
@@ -13,6 +12,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -432,28 +432,24 @@ public class TinkerStationScreen extends ToolTableScreen<TinkerStationBlockEntit
     renderIcon(graphics, currentLayout.getIcon(), (int) (this.cornerX / scale), (int) (this.cornerY / scale));
     renderPose.popPose();
 
-    // rebind gui texture since itemstack drawing sets it to something else
-    // 1.21.5: GUI blits always blend; clearing the depth buffer replaces disabling the depth test so the cover paints over the icon
+    // GUI draws are batched and read the shader color when drawn, after it would be reset, so the 82% alpha is the blit color; an item icon
+    // drew itself at a higher depth, so the depth buffer is cleared for the cover to paint over it (disabling the depth test is gone)
     GuiUtil.clearDepth(graphics);
-    RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 0.82f);
-    //RenderSystem.enableAlphaTest();
-    //RenderHelper.turnOff();
-    ITEM_COVER.draw(graphics, this.cornerX + 7, this.cornerY + 18);
+    GuiUtil.drawElement(graphics, ITEM_COVER, this.cornerX + 7, this.cornerY + 18, ARGB.white(0.82f));
     }
 
-    // slot backgrounds, are transparent
-    RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 0.28f);
+    // slot backgrounds, are transparent (28% alpha, as the blit color like the cover)
+    int slotBackgroundColor = ARGB.white(0.28f);
     if (!this.currentLayout.getToolSlot().isHidden()) {
       Slot slot = this.getMenu().getSlot(TINKER_SLOT);
-      SLOT_BACKGROUND.draw(graphics, x + this.cornerX + slot.x - 1, y + this.cornerY + slot.y - 1);
+      GuiUtil.drawElement(graphics, SLOT_BACKGROUND, x + this.cornerX + slot.x - 1, y + this.cornerY + slot.y - 1, slotBackgroundColor);
     }
     for (int i = 0; i < this.activeInputs; i++) {
       Slot slot = this.getMenu().getSlot(i + INPUT_SLOT);
-      SLOT_BACKGROUND.draw(graphics, x + this.cornerX + slot.x - 1, y + this.cornerY + slot.y - 1);
+      GuiUtil.drawElement(graphics, SLOT_BACKGROUND, x + this.cornerX + slot.x - 1, y + this.cornerY + slot.y - 1, slotBackgroundColor);
     }
 
     // slot borders, are opaque
-    RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
     for (int i = 0; i <= maxInputs; i++) {
       Slot slot = this.getMenu().getSlot(i);
       if ((slot instanceof TinkerStationSlot tinkerSlot && (!tinkerSlot.isDormant() || slot.hasItem()))) {

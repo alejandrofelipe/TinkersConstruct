@@ -66,6 +66,8 @@ import slimeknights.tconstruct.library.materials.definition.MaterialId;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariant;
 import slimeknights.tconstruct.library.recipe.FluidValues;
 import slimeknights.tconstruct.library.tools.item.IModifiable;
+import slimeknights.tconstruct.library.tools.layout.StationSlotLayout;
+import slimeknights.tconstruct.library.tools.layout.StationSlotLayoutLoader;
 import slimeknights.tconstruct.library.tools.nbt.MaterialNBT;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 import slimeknights.tconstruct.shared.TinkerCommons;
@@ -81,9 +83,11 @@ import slimeknights.tconstruct.smeltery.client.screen.IScreenWithFluidTank;
 import slimeknights.tconstruct.smeltery.client.screen.MelterScreen;
 import slimeknights.tconstruct.tables.TinkerTables;
 import slimeknights.tconstruct.tables.block.entity.table.CraftingStationBlockEntity;
+import slimeknights.tconstruct.tables.block.entity.table.TinkerStationBlockEntity;
 import slimeknights.tconstruct.tables.client.inventory.TinkerStationScreen;
 import slimeknights.tconstruct.tables.client.inventory.ToolTableScreen;
 import slimeknights.tconstruct.tables.menu.CraftingStationContainerMenu;
+import slimeknights.tconstruct.tables.menu.slot.TinkerStationSlot;
 import slimeknights.tconstruct.tools.TinkerModifiers;
 import slimeknights.tconstruct.tools.TinkerTools;
 import slimeknights.tconstruct.tools.data.ModifierIds;
@@ -149,6 +153,9 @@ public class TinkerUiTestScenarios {
     UiTestScenarios.register(new JeiSmelterySlotScenario());
     UiTestScenarios.register(new JeiCraftingStationSlotScenario());
     UiTestScenarios.register(new BookEscapeLayerScenario());
+    // tinker station cover and slot background translucency, on the default (pattern icon) and an item icon layout
+    UiTestScenarios.register(new StationTranslucencyScenario(false));
+    UiTestScenarios.register(new StationTranslucencyScenario(true));
   }
 
   /** Places a single block and opens its GUI. */
@@ -813,6 +820,157 @@ public class TinkerUiTestScenarios {
         if (orange >= 10 || red >= 10 || brightHearts >= 30) {
           throw new IllegalStateException("extra_hearts_creative: a health row draws in creative (" + orange + " orange, " + red + " red, " + brightHearts
                                           + " bright pixels); Mantle's extra hearts must skip creative like the vanilla health layer");
+        }
+      }
+    }
+  }
+
+  /**
+   * The Tinker Station draws its layout icon under a cover at 82% alpha and its slot backgrounds at 28% alpha. GUI draws are batched and the
+   * shader color reaches a batch only when it is drawn, after the {@code RenderSystem#setShaderColor} around the blits was reset, so the slot
+   * backgrounds came out black and the cover hid the icon. An item icon also draws itself at a higher depth than the cover, so the cover only
+   * paints over it after the depth buffer is cleared. Opens a lone station and checks the frame: the interiors of the tool and first input
+   * slot backgrounds are mid grey, not black; part of the icon shows through the cover (pixels off the plain panel grey around the slots);
+   * and the cover lies over all of it (no dark pixel there, which an uncovered icon outline would be). The default layout's icon is a pattern
+   * sprite, drawn in the cover's batch; the {@code _item_icon} variant selects the pickaxe layout, whose icon is the pickaxe item.
+   */
+  private static class StationTranslucencyScenario implements UiTestScenario {
+    private static final String NAME = "station_translucency";
+    /** Plain panel grey (#C6C6C6) of the station window, where nothing is drawn over it */
+    private static final int PANEL_GREY = 198;
+    /** Darkest channel the cover lets through: 82% of the cover over a black outline is about 162 */
+    private static final int MIN_COVERED = 150;
+    /** Layout with an item icon, selected by the {@code _item_icon} variant */
+    private static final ResourceLocation ITEM_ICON_LAYOUT = TConstruct.getResource("pickaxe");
+    private final boolean itemIcon;
+    private final BlockPos pos;
+    /** Set once the item icon layout was selected on the resolved screen */
+    private boolean selected = false;
+    /** Selects the item icon layout once the station screen opened (the menu opens after a server round trip), then removes itself */
+    private final Consumer<ClientTickEvent.Post> layoutPoller = this::selectLayoutWhenReady;
+
+    private StationTranslucencyScenario(boolean itemIcon) {
+      this.itemIcon = itemIcon;
+      this.pos = SITE.offset(itemIcon ? 148 : 144, 0, 0);
+    }
+
+    @Override
+    public ResourceLocation id() {
+      return TConstruct.getResource(itemIcon ? NAME + "_item_icon" : NAME);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      ctx.sendCommand("tp @s " + (pos.getX() - 2) + " " + pos.getY() + " " + pos.getZ());
+      ctx.runOnServer(() -> ctx.serverLevel().setBlockAndUpdate(pos, TinkerTables.tinkerStation.get().defaultBlockState()));
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      return 20;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.useBlock(pos);
+      if (itemIcon) {
+        selected = false;
+        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, layoutPoller);
+      }
+    }
+
+    private void selectLayoutWhenReady(ClientTickEvent.Post event) {
+      if (!selected && Minecraft.getInstance().screen instanceof TinkerStationScreen station) {
+        StationSlotLayout layout = StationSlotLayoutLoader.getInstance().get(ITEM_ICON_LAYOUT);
+        if (layout.getIcon().getValue(ItemStack.class) == null) {
+          throw new IllegalStateException(NAME + ": layout " + ITEM_ICON_LAYOUT + " has no item icon");
+        }
+        station.onToolSelection(layout);
+        selected = true;
+        NeoForge.EVENT_BUS.unregister(layoutPoller);
+      }
+    }
+
+    @Override
+    public int settleTicks() {
+      return 20;
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      try {
+        NeoForge.EVENT_BUS.unregister(layoutPoller); // in case the screen never opened
+        if (!(ctx.mc().screen instanceof TinkerStationScreen station)) {
+          throw new IllegalStateException(id() + ": expected TinkerStationScreen at capture, found " + ctx.mc().screen);
+        }
+        if (itemIcon && !selected) {
+          throw new IllegalStateException(id() + ": the item icon layout was never selected");
+        }
+        check(ctx, station);
+      } finally {
+        ctx.mc().setScreen(null);
+      }
+    }
+
+    private void check(UiTestContext ctx, TinkerStationScreen station) {
+      String name = id().getPath();
+      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+      List<Slot> slots = station.getMenu().slots;
+      // the frame the suite captured just before close() (RenderTargetCapture, no frame rendered in between)
+      try (NativeImage image = RenderTargetCapture.capture(ctx.mc().getMainRenderTarget(), false)) {
+        // the pickaxe layout has no tool slot, so its first two inputs
+        int[] backgrounds = itemIcon ? new int[] { TinkerStationBlockEntity.INPUT_SLOT, TinkerStationBlockEntity.INPUT_SLOT + 1 }
+                                     : new int[] { TinkerStationBlockEntity.TINKER_SLOT, TinkerStationBlockEntity.INPUT_SLOT };
+        for (int index : backgrounds) {
+          Slot slot = slots.get(index);
+          int x = station.cornerX + slot.x, y = station.cornerY + slot.y;
+          String description = name + ": slot " + index + " background";
+          int total = countGuiRegion(image, x, y, x + 16, y + 16, guiWidth, guiHeight, description + ", all pixels", color -> true);
+          int black = countGuiRegion(image, x, y, x + 16, y + 16, guiWidth, guiHeight, description + ", black pixels",
+                                     color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) < 40);
+          int grey = countGuiRegion(image, x, y, x + 16, y + 16, guiWidth, guiHeight, description + ", mid grey pixels", color -> {
+            int max = Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color)));
+            return max >= 100 && max <= 180;
+          });
+          if (black * 4 > total || grey * 2 < total) {
+            throw new IllegalStateException(description + " is not translucent (" + black + " black, " + grey + " mid grey of " + total
+                                            + " pixels): the 28% alpha must be the blit color");
+          }
+        }
+        // the icon box (16 px icon scaled 3.7 at corner + 12.5, 22), without the slot boxes drawn over it
+        int x0 = station.cornerX + 13, y0 = station.cornerY + 23, x1 = station.cornerX + 71, y1 = station.cornerY + 81;
+        int counted = 0, offPanel = 0, dark = 0;
+        for (int py = Math.round(y0 * image.getHeight() / (float) guiHeight); py < Math.round(y1 * image.getHeight() / (float) guiHeight); py++) {
+          for (int px = Math.round(x0 * image.getWidth() / (float) guiWidth); px < Math.round(x1 * image.getWidth() / (float) guiWidth); px++) {
+            float gx = px * guiWidth / (float) image.getWidth(), gy = py * guiHeight / (float) image.getHeight();
+            boolean inSlot = false;
+            for (Slot slot : slots) {
+              if (slot instanceof TinkerStationSlot tinkerSlot && (!tinkerSlot.isDormant() || slot.hasItem())
+                  && gx >= station.cornerX + slot.x - 2 && gx < station.cornerX + slot.x + 18 && gy >= station.cornerY + slot.y - 2 && gy < station.cornerY + slot.y + 18) {
+                inSlot = true;
+                break;
+              }
+            }
+            if (!inSlot) {
+              counted++;
+              int color = image.getPixel(px, py);
+              if (Math.abs(ARGB.red(color) - PANEL_GREY) > 6) {
+                offPanel++;
+              }
+              if (Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) < MIN_COVERED) {
+                dark++;
+              }
+            }
+          }
+        }
+        TConstruct.LOG.info("{}: {} of {} icon box pixels outside the slots are off the panel grey, {} dark", name, offPanel, counted, dark);
+        if (counted == 0 || offPanel * 33 < counted) {
+          throw new IllegalStateException(name + ": the layout icon does not show through the cover (" + offPanel + " of " + counted
+                                          + " pixels off the panel grey): the cover's 82% alpha must be the blit color, drawn over the icon");
+        }
+        if (dark > 0) {
+          throw new IllegalStateException(name + ": " + dark + " of " + counted + " icon box pixels are darker than the cover lets through"
+                                          + " (max channel under " + MIN_COVERED + "): the cover must paint over the icon");
         }
       }
     }

@@ -253,6 +253,19 @@ public final class GuiUtil {
   }
 
   /**
+   * Draws the element tinted with the given color. GUI draws are batched, and a batch reads the shader color when it is drawn, after a
+   * {@code RenderSystem#setShaderColor} around the call was reset, so a translucent element takes its alpha from the vertex color instead.
+   * @param graphics  Graphics instance
+   * @param element   Element to draw
+   * @param x         Element X position
+   * @param y         Element Y position
+   * @param color     ARGB tint, typically {@link net.minecraft.util.ARGB#white(float)} for translucency
+   */
+  public static void drawElement(GuiGraphics graphics, ElementScreen element, int x, int y, int color) {
+    graphics.blit(RenderType::guiTextured, element.texture, x, y, (float) element.x, (float) element.y, element.w, element.h, element.texW, element.texH, color);
+  }
+
+  /**
    * Flushes pending GUI draws and clears the depth buffer, so everything drawn afterwards paints over what was drawn
    * before regardless of its depth. Replaces the old {@code RenderSystem.disableDepthTest()} idiom for overlays, which
    * no longer exists in 1.21.5 (depth testing is part of the render pipeline); same approach as vanilla {@code PopupScreen}.
