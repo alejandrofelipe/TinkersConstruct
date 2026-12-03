@@ -2066,9 +2066,11 @@ public class TinkerUiTestScenarios {
 
   /**
    * No menu: Tinkers armor worn by entities other than the player, drawn by {@code TinkerArmorLayer} on their renderers: an armor
-   * stand with the slimeskull (bone skull on skyslime) and slime suit, an armor stand with travelers gear and a zombie with plate armor. Asserts
-   * the renderer of each spawned entity has the Tinkers armor layer, then samples the frame: the slime suit must be teal, the travelers cuirass
-   * leather brown and the zombie's plate gold, which the bare stands and zombie are not.
+   * stand with the slimeskull (bone skull on skyslime) and slime suit, an armor stand with travelers gear, a zombie with plate armor and an armor
+   * stand turned away from the player wearing only the slime wings, a chestplate with the wings modifier. Asserts the renderer of each spawned entity
+   * has the Tinkers armor layer, then samples the frame: the slime suit must be teal, the slimeskull's tinted bone skull must show on the stand's
+   * head inside the slime helmet, the travelers cuirass must be leather brown, the zombie's plate gold and the enderslime wings purple over the
+   * back of the last stand, which the bare stands, zombie and background are not.
    */
   private static class WornArmorScenario implements UiTestScenario {
     private final BlockPos origin = SITE.offset(100, 0, 0);
@@ -2120,6 +2122,12 @@ public class TinkerUiTestScenarios {
         spawn(level, zombie, 2,
               armor(plate.get(ArmorType.HELMET), MaterialIds.gold, MaterialIds.gold), armor(plate.get(ArmorType.CHESTPLATE), MaterialIds.gold, MaterialIds.gold),
               armor(plate.get(ArmorType.LEGGINGS), MaterialIds.gold, MaterialIds.gold), armor(plate.get(ArmorType.BOOTS), MaterialIds.gold, MaterialIds.gold));
+        // the slime wings alone, on a stand turned away from the player so the wings hang over its back in view
+        ArmorStand wingsStand = new ArmorStand(level, 0, 0, 0);
+        spawn(level, wingsStand, -4, ItemStack.EMPTY, armor(TinkerTools.slimeWings.get(), MaterialIds.enderslime), ItemStack.EMPTY, ItemStack.EMPTY);
+        wingsStand.setYRot(-90);
+        wingsStand.setYHeadRot(-90);
+        wingsStand.setYBodyRot(-90);
       });
     }
 
@@ -2131,8 +2139,8 @@ public class TinkerUiTestScenarios {
     @Override
     public void open(UiTestContext ctx) {
       ClientLevel level = Objects.requireNonNull(ctx.mc().level);
-      if (spawned.size() != 3) {
-        throw new IllegalStateException("worn_armor: expected 3 spawned entities, found " + spawned);
+      if (spawned.size() != 4) {
+        throw new IllegalStateException("worn_armor: expected 4 spawned entities, found " + spawned);
       }
       // the client copies of the entities this scenario spawned (the integrated server and client share entity ids)
       for (LivingEntity spawnedEntity : spawned) {
@@ -2156,14 +2164,30 @@ public class TinkerUiTestScenarios {
     /** Gold chestplate of the zombie: hue 44-58, saturation from 0.61; the bare zombie is green and blue */
     private static final float[] ZOMBIE_REGION = {865 / 1280f, 420 / 720f, 925 / 1280f, 510 / 720f};
     private static final IntPredicate GOLD = hued(40, 60, 0.5f, 60);
+    /**
+     * Face of the bone skull on the slimeskull stand's head, posed with the head: the skull tinted by skyslime is olive, hue 57-62 and saturation
+     * 0.38-0.40 as captured (eye sockets included); without the skull the helmet shows the teal far side of the slime layer, sky and grass (hue from 80).
+     * Olive rather than teal because the generated skyslime render info color is stored byte-swapped (FFD5D782, teal 82D7D5 read as ARGB); recalibrate
+     * this region when that is fixed.
+     */
+    private static final float[] SKULL_REGION = {336 / 1280f, 318 / 720f, 396 / 1280f, 350 / 720f};
+    private static final IntPredicate SKULL = hued(50, 68, 0.3f, 25);
+    /**
+     * Lower half of the enderslime wings hanging beside the turned stand, below its purple chestplate layer: hue 277-287 and saturation 0.24-0.83 as
+     * captured; without the wings the grass behind (hue 86)
+     */
+    private static final float[] WINGS_REGION = {20 / 1280f, 460 / 720f, 80 / 1280f, 530 / 720f};
+    private static final IntPredicate WINGS = hued(260, 300, 0.2f, 80);
 
     @Override
     public void close(UiTestContext ctx) {
       // the frame just captured is still in the main target (RenderTargetCapture, no frame rendered in between)
       try (NativeImage image = RenderTargetCapture.capture(ctx.mc().getMainRenderTarget(), false)) {
         assertFrameRegion(image, SLIME_REGION, "worn_armor: skyslime suit on the armor stand", SKYSLIME);
+        assertFrameRegion(image, SKULL_REGION, "worn_armor: slimeskull skull on the armor stand's head", SKULL);
         assertFrameRegion(image, TRAVELERS_REGION, "worn_armor: travelers cuirass on the armor stand", LEATHER);
         assertFrameRegion(image, ZOMBIE_REGION, "worn_armor: gold plate on the zombie", GOLD);
+        assertFrameRegion(image, WINGS_REGION, "worn_armor: slime wings on the turned armor stand", WINGS);
       }
     }
 
