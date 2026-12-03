@@ -2353,7 +2353,7 @@ public class TinkerUiTestScenarios {
   /**
    * In front of a black wall the player charges a javelin throw (use key held): the throwing module uses {@code ItemUseAnimation.SPEAR}, this line's
    * trident hold, and the {@code tconstruct:charging} item model property is 1.75, the throwing state, with use ticks left on the client. No pixels:
-   * the first person throw pose needs the item client extension.
+   * the first person throw pose (the {@code SPEAR} case of the item client extension) is not measured here.
    */
   private static class ThrowUsePoseScenario extends ToolUseScenario {
     ThrowUsePoseScenario() {
@@ -3098,9 +3098,9 @@ public class TinkerUiTestScenarios {
 
   /**
    * In front of a black wall the player zooms with a pickaxe with the zoom modifier (use key held: {@code SPYGLASS}). Tinkers' item client extension
-   * handles the zoom with no arm transform at all, as upstream did (the tool is drawn at the camera, mostly outside the view): its
-   * {@code applyForgeHandTransform} returns true and leaves the pose untouched. Returning false hands the zoom to vanilla's transform, which draws the
-   * tool in the hand; without the registered extension vanilla's transform applies too.
+   * handles the zoom with no arm transform at all, as upstream did: its {@code applyForgeHandTransform} returns true and leaves the pose untouched.
+   * Vanilla's first person switch on this line has no {@code SPYGLASS} case either (no arm transform), so this guards the extension's upstream
+   * parity, not a visible difference: returning false would draw the same.
    */
   private static class ZoomUsePoseScenario extends ToolUseScenario {
     ZoomUsePoseScenario() {
@@ -3127,7 +3127,7 @@ public class TinkerUiTestScenarios {
         PoseStack pose = new PoseStack();
         boolean handled = extensions.applyForgeHandTransform(pose, player, player.getMainArm(), stack, 0, 0, 0);
         if (!handled) {
-          problems.add("the extension leaves the zoom to vanilla's arm transform (applyForgeHandTransform returned false), upstream drew it with none");
+          problems.add("the extension leaves the zoom to vanilla (applyForgeHandTransform returned false), upstream handled it with no arm transform");
         } else if (!pose.last().pose().equals(new Matrix4f())) {
           problems.add("the extension applied an arm transform while zooming: " + pose.last().pose());
         }

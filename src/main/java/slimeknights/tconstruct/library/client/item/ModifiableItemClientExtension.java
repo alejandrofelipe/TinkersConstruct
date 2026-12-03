@@ -33,11 +33,10 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
    *   diagonal and the charge scaled by the draw time ({@code SPEAR}, the trident hold), eat/drink and brush (same as vanilla), {@code BLOCK} drawn
    *   like {@code NONE} (the 1.20.1 vanilla block pose: Tinkers shields are not {@code ShieldItem}s, and vanilla's current non-shield block pose would turn them sideways), the riptide spin
    *   at 105 degrees instead of vanilla's 65 (upstream's change, about the 45 degrees its throw pose adds for a diagonal tool), and {@code SPYGLASS}
-   *   of the zoom modifier with no arm transform at all: upstream's switch had no case for it, so a zooming tool is drawn at the camera, mostly
-   *   outside the view (a sword or cleaver handle still shows); vanilla hides a scoping spyglass instead ({@code Player#isScoping}, which a Tinkers
-   *   tool is not).</li>
-   *   <li>Vanilla: the other use animations the copy had no case for ({@code TOOT_HORN}, {@code BUNDLE}), and the hand when not
-   *   using the item, where vanilla's swing is the same transform as the copy's.</li>
+   *   of the zoom modifier with no arm transform at all: upstream's switch had no case for it, and vanilla's first person switch on this line has
+   *   none either, so the case only keeps that explicit (same transform as vanilla's).</li>
+   *   <li>Vanilla: the other use animations the copy had no case for ({@code TOOT_HORN}: no arm transform in vanilla's switch; {@code BUNDLE}:
+   *   vanilla's swing), and the hand when not using the item, where vanilla's swing is the same transform as the copy's.</li>
    * </ul>
    */
   @Override
@@ -156,11 +155,11 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
           // end: applyBrushTransform
           break;
 
-        // upstream parity: no arm transform while zooming, the tool is drawn at the camera, mostly outside the view (upstream's switch had no case for it)
+        // upstream parity: no arm transform while zooming (upstream's switch had no case for it; vanilla's has none either)
         case SPYGLASS:
           break;
 
-        // change: no case in the copy, vanilla applies its arm transform (TOOT_HORN, BUNDLE)
+        // change: no case in the copy, vanilla's switch handles it (TOOT_HORN: no arm transform, BUNDLE: swing)
         default:
           return false;
       }
