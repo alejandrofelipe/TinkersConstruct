@@ -3,6 +3,10 @@
 Opened 2026-12-04 at the user's request ("Sim, abrir o patch"), from deferred finding 48 of
 [`2026-11-30-backport-propagation-analysis.md`](2026-11-30-backport-propagation-analysis.md).
 
+**Status: RELEASED 2026-12-04** (user's OK "Pushar as sete"): 14 annotated tags on the release commits (table under "Lines,
+versions, verification"; hashes in the results below) and the seven branches pushed in both repositories. Not deployed. Deferred
+findings 2–13 below feed later patches.
+
 ## Bug
 
 `AbstractMaterialRenderInfoProvider#getBuilder` derives a material's render info `color` from
