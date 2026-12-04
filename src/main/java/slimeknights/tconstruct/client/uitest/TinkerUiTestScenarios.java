@@ -1894,6 +1894,9 @@ public class TinkerUiTestScenarios {
     private final BlockPos origin = SITE.offset(100, 0, 0);
     /** Entities spawned by this scenario (on the server thread), removed on close */
     private final List<LivingEntity> spawned = new CopyOnWriteArrayList<>();
+    /** Mob spawning game rule before the scenario (read on the server thread), restored on close */
+    @Nullable
+    private volatile Boolean previousMobSpawning;
 
     @Override
     public ResourceLocation id() {
@@ -1924,9 +1927,12 @@ public class TinkerUiTestScenarios {
       ctx.sendCommand("tp @s " + (origin.getX() - 4) + " " + origin.getY() + " " + origin.getZ());
       ctx.runOnServer(() -> {
         ServerLevel level = ctx.serverLevel();
-        // this line's suite has no setup phase that stops mob spawning: superflat slimes walking into a sampled region would fail it
-        level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, level.getServer());
-        level.getEntitiesOfClass(Mob.class, new AABB(origin).inflate(24)).forEach(Entity::discard);
+        // this line's suite has no setup phase that stops mob spawning: superflat slimes walking into a sampled region would fail it.
+        // Off for the scenario only, restored with the entities
+        GameRules.BooleanValue mobSpawning = level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING);
+        previousMobSpawning = mobSpawning.get();
+        mobSpawning.set(false, level.getServer());
+        discardMobs(level, origin);
         EnumObject<ArmorType, ModifiableArmorItem> slime = TinkerTools.slimesuit;
         spawn(level, new ArmorStand(level, 0, 0, 0), -2,
               armor(slime.get(ArmorType.HELMET), MaterialIds.bone, MaterialIds.skyslime), armor(slime.get(ArmorType.CHESTPLATE), MaterialIds.bone, MaterialIds.skyslime),
@@ -2030,12 +2036,32 @@ public class TinkerUiTestScenarios {
       assertRegion(image, Math.round(region[0] * width), Math.round(region[1] * height), Math.round(region[2] * width), Math.round(region[3] * height), description, test);
     }
 
-    /** Removes the spawned entities; this line's scenarios have no cleanup step, so from close() and a failed open() */
+    /**
+     * Removes the spawned entities and restores the mob spawning game rule; this line's scenarios have no cleanup step, so from close() and a
+     * failed open()
+     */
     private void discardSpawned(UiTestContext ctx) {
       List<LivingEntity> entities = List.copyOf(spawned);
       spawned.clear();
-      ctx.runOnServer(() -> entities.forEach(Entity::discard));
+      Boolean mobSpawning = previousMobSpawning;
+      previousMobSpawning = null;
+      ctx.runOnServer(() -> {
+        entities.forEach(Entity::discard);
+        if (mobSpawning != null) {
+          ServerLevel level = ctx.serverLevel();
+          level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(mobSpawning, level.getServer());
+          TConstruct.LOG.info("worn_armor: doMobSpawning restored to {}", level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING));
+        }
+      });
     }
+  }
+
+  /**
+   * Discards the mobs near the position, on the server thread: this line's suite leaves mob spawning on, and a superflat slime walking into a
+   * sampled region fails a scenario that reads world pixels
+   */
+  private static void discardMobs(ServerLevel level, BlockPos pos) {
+    level.getEntitiesOfClass(Mob.class, new AABB(pos).inflate(24)).forEach(Entity::discard);
   }
 
   /** Bright neutral (grey to white) pixels, such as an iron trim */
