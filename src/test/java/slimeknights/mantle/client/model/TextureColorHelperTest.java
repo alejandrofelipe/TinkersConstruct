@@ -4,7 +4,8 @@ import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.metadata.animation.FrameSize;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceMetadata;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
@@ -32,9 +33,9 @@ class TextureColorHelperTest {
     assertThat(ImageIO.write(awt, "png", png)).isTrue();
     NativeImage image = NativeImage.read(png.toByteArray());
     try {
-      Identifier id = Identifier.fromNamespaceAndPath("mantle", "test/" + name);
-      SpriteContents contents = new SpriteContents(id, new FrameSize(width, height), image);
-      TextureAtlasSprite sprite = new TextureAtlasSprite(Identifier.withDefaultNamespace("blocks"), contents, width, height, 0, 0, 0) {};
+      ResourceLocation id = ResourceLocation.fromNamespaceAndPath("mantle", "test/" + name);
+      SpriteContents contents = new SpriteContents(id, new FrameSize(width, height), image, ResourceMetadata.EMPTY);
+      TextureAtlasSprite sprite = new TextureAtlasSprite(ResourceLocation.withDefaultNamespace("blocks"), contents, width, height, 0, 0) {};
       return TextureColorHelper.getAverageColor(sprite);
     } finally {
       image.close();
