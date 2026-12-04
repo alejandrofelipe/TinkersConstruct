@@ -12,7 +12,7 @@ Opened 2026-12-04 at the user's request ("Sim, abrir o patch"), from deferred fi
 ARGB and the swap now breaks it. Introduced by `59783ea543` (data(tinkers): regenerate datagen for 1.21.4); every Tinkers tag
 from `v1.21.4-3.12.0` to `v26.2-3.18.3` ships it. 1.21.1 is not affected.
 
-Effect: 37 generated `assets/tconstruct/tinkering/materials/*.json` carry a byte-swapped top-level `color` (e.g. skyslime
+Effect: 63 generated `assets/tconstruct/tinkering/materials/**.json` carry a byte-swapped top-level `color` (e.g. skyslime
 `FFD5D782` instead of `FF82D7D5`, blaze `FF00C1FF` instead of `FFFFC100`, blood `FF0000B8` instead of `FFB80000`); materials with
 an explicit `.color(...)` (cobalt, ...) are right. The `color` is `MaterialRenderInfo#vertexColor`, used where no material
 texture exists: the slimeskull's embedded skull (`SlimeskullArmorModel`: olive instead of teal), the armor texture fallback tint
@@ -22,7 +22,7 @@ tint. Generated textures themselves are right (they don't go through the swap). 
 ## Fix
 
 1. `AbstractMaterialRenderInfoProvider#getBuilder`: use the fallback color as is (ARGB), keep the `0xFFFFFFFF` skip; fix the
-   comment. Regenerate client datagen: only the 37 material JSONs change, each back to its 1.21.1 value (golden: compare with
+   comment. Regenerate client datagen: only the 63 material JSONs change, each back to its 1.21.1 value (golden: compare with
    `v1.21.1-3.11.7`, materials present on both).
 2. Guards (red without the fix):
    - unit test: the provider's builder writes the palette's grey 216 color unswapped for a `RecolorSpriteTransformer` /
@@ -48,7 +48,7 @@ Promoted from deferred finding 1 into this round.
 So every Mantle release from the 1.21.4 port on (1.13.x through 1.19.1) has red and blue swapped in the average. The method
 returns `0xFF000000 | r << 16 | g << 8 | b` (ARGB) on every line, 1.21.1 included, and every caller reads ARGB
 (`FluidTexture#fogColor` → `ClientTextureFluidType` uses `ARGB.red/green/blue`), so only the decode was wrong. Effect: the
-in-fluid fog color of every fluid texture with `"fog": {"calculate_color": true}` (69 Tinkers fluid textures: honey, blazing
+in-fluid fog color of every fluid texture with `"fog": {"calculate_color": true}` (57 Tinkers fluid textures whose fog is calculated: 69 carry the flag, but `FluidTexture#deserialize` only reads it when `color` is white; honey, blazing
 blood, ichor, ...), plus `getItemColor` / `getBlockColor` for addons (Tinkers does not call them). The six identical
 `TextureColorHelper` hunks on the backport worktrees were checked: same code, same bug.
 
@@ -121,6 +121,33 @@ T4 per line → tags only with the user's OK. Tag messages from this plan, not f
   `FluidTexture#deserialize` reads `calculate_color` only when `color` is white; its PNG average is the same before and after the
   fix (R 135, G 106, B 103). The unit test is the guard.
 
+## Release review (Fable, 2026-12-04) — ship
+
+Range Tinkers `83c9364d66..108321f14b`, Mantle `9add5e66..ce93cba9`. No code finding. Text findings (T0, rule 4) applied in the
+plan: 57 fluid textures with a calculated fog, not 69 (F1); 63 material JSONs, not 37 (F3). F2 (release step): Mantle 1.19.2 is
+the first 26.2 release with the uitest baseline reset (`9eca2f0a`, `f739a836`: inventory emptied, entities removed between
+scenarios); its tag message must say so, the bump commit changes `repo/docs/migration/26.1.2-to-26.2.md:434` "not released yet"
+to "released in 1.19.2", and the 26.2 T4 is a full run (no carry-forward).
+
+Facts for the tag messages:
+- Tinkers: `ISpriteTransformer#getFallbackColor` is AARRGGBB (the javadoc said AABBGGRR): a custom transformer returning ABGR
+  per the old javadoc came out right before and comes out swapped now. Addon JSONs already generated keep the swapped color
+  until the addon reruns datagen — do not claim the fix repairs addon materials.
+- Mantle: `TextureColorHelper#getAverageColor`, `getItemColor`, `getBlockColor` change output (red/blue); an addon compensating
+  the swap must drop the compensation. The fog only changes with the new Mantle; `mantle_range` stays, Tinkers tags say
+  "recommended". Do not claim an in-game check of the fog (the guard is a unit test).
+
+Backport acceptance:
+- `git rev-parse HEAD:src/generated/resources/assets/tconstruct/tinkering/materials` must be `d04fc0e3dc9f0ae2ac08f218519d25a4d3376093`
+  (= `v1.21.1-3.11.7` = 26.2 after the fix) on every line; the pre-fix tree is identical on all lines, so the pick applies clean
+  and the line's datagen must then produce no diff.
+- 1.21.4 / 1.21.5 / 1.21.8 already have `SKULL_REGION` (336..396 × 318..350) and `SKULL = hued(50, 68, 0.3f, 25)` calibrated on
+  the olive color: the pick of `b79fe47ff0` conflicts; replace the predicate with the skyslime one and recalibrate the region.
+- `TextureColorHelperTest` adaptations: `SpriteContents` 4-arg on 1.21.4–1.21.8, 6-arg sprite constructor through 1.21.10,
+  `ResourceLocation` through 1.21.10. Pick Mantle before Tinkers.
+
+Review deferred (added below as 7–10).
+
 ## Deferred findings
 
 1. **Mantle `TextureColorHelper#computeAverageColor` has the same ABGR leftover.** *Promoted into this round on 2026-12-04 (user's
@@ -128,7 +155,7 @@ T4 per line → tags only with the user's OK. Tag messages from this plan, not f
    `TextureAtlasSprite#getPixelRGBA` returns `contents.getOriginalImage().getPixel(x, y)`, and `NativeImage#getPixel` is
    `ARGB.fromABGR(getPixelABGR(x, y))` (decompiled `neoFormJoined26.2-2`), so the average comes out with red and blue swapped. In
    1.21.1 the same call returned ABGR, so this is a port regression like the provider swap. Effect: the in-fluid fog color of
-   every fluid texture with `"fog": {"calculate_color": true}` (`FluidTexture#fogColor`; 69 Tinkers fluid textures, e.g. honey,
+   every fluid texture with `"fog": {"calculate_color": true}` (`FluidTexture#fogColor`; 57 Tinkers fluid textures with a calculated fog (69 carry the flag; 12 have a non-white `color`), e.g. honey,
    blazing blood, ichor) is red/blue swapped. Fixing it needs a Mantle release on every line (and a guard: a unit test on the
    average of a known sprite, or a uitest camera-in-fluid fog sample). Recommendation: a separate Mantle patch (or an extension of
    this one, if the user prefers one round). The upstream quirk `Color.RGBtoHSB(ca, cr, cg, hsb)` (alpha passed as red, used only
@@ -148,3 +175,7 @@ T4 per line → tags only with the user's OK. Tag messages from this plan, not f
    sample would cover the `FluidTexture` → `ClientTextureFluidType` path end to end; not needed for this fix (that path reads ARGB
    and did not change).
 6. **`ColoredBlockModel#swapColorRedBlue`** (Mantle public API) has no caller since the 1.21.11 `BakedColors` port; kept as API.
+7. `TextureColorHelperTest` uses uniform images only and does not pin the saturation weighting; a two-pixel case would.
+8. `ClientTextureFluidType.fogColor` (`Vector3f`) is never invalidated on resource reload (as on 1.21.1).
+9. The mushroom stew sentence in "Result (26.2 Mantle)" means the stew's fog uses its fixed `color`, so the fix cannot change it.
+10. The `ToolModel` ammo overlay is still a stub since the 1.21.4 port (out of theme; already a known issue).
