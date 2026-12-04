@@ -1855,6 +1855,9 @@ public class TinkerUiTestScenarios {
         Zombie zombie = new Zombie(level);
         zombie.setNoAi(true);
         zombie.setSilent(true);
+        // persistent: when worn_armor runs first the player can still be over 128 blocks away when this runs (the /tp lands later),
+        // and the server despawns a non-persistent zombie that far from every player
+        zombie.setPersistenceRequired();
         EnumObject<ArmorType, ModifiableArmorItem> plate = TinkerTools.plateArmor;
         spawn(level, zombie, 2,
               armor(plate.get(ArmorType.HELMET), MaterialIds.gold, MaterialIds.gold), armor(plate.get(ArmorType.CHESTPLATE), MaterialIds.gold, MaterialIds.gold),
