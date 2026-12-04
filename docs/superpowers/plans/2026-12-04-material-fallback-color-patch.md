@@ -160,9 +160,26 @@ unchanged; `worn_armor` PNG skull teal.
 | 26.1.2 | `9d2c5f70` / `7401582e` 1.18.2 / `3278b34c` | `7e6bd97da3` / `4d658d56a7` / `9ddc8c35f6` / `2a1882b962` 3.17.4 | 841 unit (2 skipped), 195/195 gametest, uitest 94/94, log 0 |
 | 1.21.11 | `a225da0a` / `3a75f891` 1.17.2 / `360c7883` | `732c2c04d6` / `7f1f377309` / `3369f0bd7f` / `6b4662bc51` 3.16.2 | 820 unit (2 skipped), 164/164, 64/64, log 0 |
 | 1.21.10 | `68e32f07` / `aece34d8` 1.16.2 / `b220b643` | `7903131b8c` / `5c156312a5` / `d41160639c` / `6ea409c950` (test: `ResourceLocation`, 6-arg sprite) / `340a505d3b` 3.15.2 | 809 unit (2 skipped), 152/152, 60/60, log 0 |
+| 1.21.8 | `d4dc7e6b` / `2edf9b0b` 1.15.4 / `57272059` | `d08836774b` / `555d7f8b72` (conflict: SKYSLIME predicate on the old region) / `39c199d627` / `eb5b4bb881` (test adapt) / `f1cd09359b` (zombie persistence) / `4d47567760` (skull region) / `7dfc57f476` 3.14.5 | 704 unit (2 skipped), 73/73, 54/54, log 0 |
+| 1.21.5 | `0fd78d3e` / `386dd0f6` 1.14.4 / `37e70924` | `4fb3a9fe95` / `da3d83524f` / `2544ba67f2` / `b8d992eace` / `d5d7b8df3a` / `b61f5b7439` / `66ab013789` 3.13.6 | 711 unit (2 skipped), 63/63, 41/41, log 0 |
+| 1.21.4 | `90291f07` / `43c77053` 1.13.4 / `383eb016` | `1fa4e2ca9f` / `155087222b` / `89ba92a7d5` / `db4848ad6c` / `5e17ac81ff` / `8d05acc011` / `02039f52fb` 3.12.6 | 705 unit (2 skipped), 61/61, 39/39, log: the 31 `particle` warnings (#47; record red on that check only) |
 
 Mutation checks: 26.1.2 both fixes reverted (provider `FFD5D782`, `TextureColorHelperTest` 3/3 red); 1.21.10 the adapted
-`TextureColorHelperTest` 3/3 red without the Mantle fix. Tag drafts: `New Tinkers\notes\color-patch-2026-12-04\`.
+`TextureColorHelperTest` 3/3 red without the Mantle fix; 1.21.4–1.21.8 both, once per line (`MaterialRenderInfoColorTest` stays
+green under the code mutation, as expected: it watches the regenerated JSONs). Tag drafts: `New Tinkers\notes\color-patch-2026-12-04\`.
+
+Pre-M5 lines (1.21.4–1.21.8): T4 through a copy of the battery without datagen that takes the uitest lock, refreshes the assets
+and watches the client; `runData` by hand (no content change; the #23 purge restored); `runServerData` not rerun (no server data
+change). Skull region 332..390 × 320..329 (522 px), identical geometry on the three lines: with the fix 522/522 (average
+`#345656` / `#335655`, hue 178–180, saturation 0.38–0.40), with the old JSON 0/522 (average `#555634`).
+
+## Result (26.2 release, 2026-12-04)
+
+Mantle `a8920add` build 1.19.2 (+ guide line 434 "released in Mantle 1.19.2"), `6c4a0c6c` docs(migration); Tinkers `26da7f5961`
+build 3.18.4 (`mantle_range [1.19,)` unchanged). Full T4 at `26da7f5961` on Mantle `a8920add` (record
+`build/battery/26da7f596130353ce2555584ff094508383bb742.json`, green): build + 880 unit (2 skipped), runData + runServerData +
+golden diff unchanged, gametest 199/199, uitest (OpenGL) 104/105 + the known `warn: mantle:world_upgrade`, client log checks 0,
+jar `tconstruct 3.18.4`, `mantle [1.19,)`; material tree `d04fc0e3…`; `worn_armor` skull teal.
 
 ## Deferred findings
 
@@ -201,4 +218,10 @@ Mutation checks: 26.1.2 both fixes reverted (provider `FFD5D782`, `TextureColorH
     stopped on `Failed to open pack …assets\objects\<hash>` (the index was 1.21.5's) followed by the FATAL
     `mantle:registry already registered` on the reload. Workaround used: under the lock, `DownloadAssets --rerun` right before the
     uitest, with a watchdog killing the client on `Failed to open pack`. Fix candidate: the lock also blocks other worktrees' Gradle
-    runs while a client starts, or per-version asset index paths.
+    runs while a client starts, or per-version asset index paths. The same fault hit 1.21.8 (two runs stuck on `broken mod
+    state`) and a Mantle build on 1.21.5 (`DownloadAssets`); 3872 of 3910 objects were measured missing during one run. Wants a
+    COMMANDS.md line and the watchdog in the official battery.
+12. `worn_armor` zombie persistence (`setPersistenceRequired`) is only on 1.21.4–1.21.8: there the scenario failed alone (the
+    server despawned the non-persistent zombie, >128 blocks from the player, before the `/tp` arrived). 26.2–1.21.10 pass alone
+    (26.2 T3 `worn_armor` alone green); pick it there only if it fails.
+13. The skull region checks the tint color, not that the skull is drawn (the slime helmet's back is teal too); same on 26.2.
