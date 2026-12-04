@@ -216,7 +216,19 @@ jar `tconstruct 3.18.4`, `mantle [1.19,)`; material tree `d04fc0e3…`; `worn_ar
 8. `ClientTextureFluidType.fogColor` (`Vector3f`) is never invalidated on resource reload (as on 1.21.1).
 9. The mushroom stew sentence in "Result (26.2 Mantle)" means the stew's fog uses its fixed `color`, so the fix cannot change it.
 10. The `ToolModel` ammo overlay is still a stub since the 1.21.4 port (out of theme; already a known issue).
-11. **The uitest lock does not protect the shared asset index.** NeoGradle writes one
+11. **Fixed 2026-12-04 in the battery** (Mantle `dbc3b073`, `d1318a86`, `fc2096af`, `79cac6f4`, `695e2b81` + the delta fix; Opus
+    review + delta review, self-test 57 → 113 cases, real T2 smoke green with the client picked through the process tree:
+    battery pwsh → cmd → wrapper → daemon → client). `Invoke-Battery` holds a machine lock `%LOCALAPPDATA%\NewTinkers\uitest.lock`
+    during uitest steps, every Gradle step waits while another process holds it, the uitest step waits for other checkouts' JVMs
+    (two empty polls), reruns the line's `DownloadAssets` and runs the client under a watchdog (kill + one retry on a missing
+    asset object; `CLIENT STUCK AT STARTUP` otherwise; the `gradlew` tree is stopped when no client is found or Gradle does not
+    return). COMMANDS.md "Shared asset index" has the rule for hand-run Gradle. Left (deferred): a millisecond race when two
+    batteries take over the same stale lock (atomic rename / held handle); long-lived unrelated Gradle JVMs (IDE daemon) hold the
+    JVM wait up to `-JvmWaitSeconds`; the refresh (~110 s per uitest step) could be skipped when the index already is the line's;
+    NeoForm folder pick by `LastWriteTime`; PPID reuse could make an orphan cmd of another pair look like the battery's own
+    (`CreationDate` parent ≥ child check); the self-test watchdog cases other than `assetonce` wait up to 1800 s if another
+    checkout's Gradle runs; the manual lock-check snippet ignores start ticks.
+    Original finding: **the uitest lock does not protect the shared asset index.** NeoGradle writes one
     `caches\minecraft\assets\indexes\asset-index.json` for every MC version; a runData / gametest / DownloadAssets of another
     worktree rewrites it at any time, including the ~1.5 min in which a starting client reads it. On 1.21.10 two uitest attempts
     stopped on `Failed to open pack …assets\objects\<hash>` (the index was 1.21.5's) followed by the FATAL
