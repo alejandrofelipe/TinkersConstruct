@@ -148,6 +148,22 @@ Backport acceptance:
 
 Review deferred (added below as 7–10).
 
+## Result (backports, 2026-12-04)
+
+T4 per line, run in two parts with the same content: `Invoke-Battery -Tier 2 -Datagen -GameTest` (build + unit, runData,
+runServerData, golden diff, gametest, jar check) without the uitest lock, then the full uitest under the lock (record
+`<sha>-uitest.json` next to `<sha>.json`). Material tree `d04fc0e3…` and no datagen diff on every line below; `mantle_range`
+unchanged; `worn_armor` PNG skull teal.
+
+| Line | Mantle (fix / release / guide) | Tinkers (fix / uitest / test / [adapt] / release) | T4 |
+|---|---|---|---|
+| 26.1.2 | `9d2c5f70` / `7401582e` 1.18.2 / `3278b34c` | `7e6bd97da3` / `4d658d56a7` / `9ddc8c35f6` / `2a1882b962` 3.17.4 | 841 unit (2 skipped), 195/195 gametest, uitest 94/94, log 0 |
+| 1.21.11 | `a225da0a` / `3a75f891` 1.17.2 / `360c7883` | `732c2c04d6` / `7f1f377309` / `3369f0bd7f` / `6b4662bc51` 3.16.2 | 820 unit (2 skipped), 164/164, 64/64, log 0 |
+| 1.21.10 | `68e32f07` / `aece34d8` 1.16.2 / `b220b643` | `7903131b8c` / `5c156312a5` / `d41160639c` / `6ea409c950` (test: `ResourceLocation`, 6-arg sprite) / `340a505d3b` 3.15.2 | 809 unit (2 skipped), 152/152, 60/60, log 0 |
+
+Mutation checks: 26.1.2 both fixes reverted (provider `FFD5D782`, `TextureColorHelperTest` 3/3 red); 1.21.10 the adapted
+`TextureColorHelperTest` 3/3 red without the Mantle fix. Tag drafts: `New Tinkers\notes\color-patch-2026-12-04\`.
+
 ## Deferred findings
 
 1. **Mantle `TextureColorHelper#computeAverageColor` has the same ABGR leftover.** *Promoted into this round on 2026-12-04 (user's
@@ -179,3 +195,10 @@ Review deferred (added below as 7–10).
 8. `ClientTextureFluidType.fogColor` (`Vector3f`) is never invalidated on resource reload (as on 1.21.1).
 9. The mushroom stew sentence in "Result (26.2 Mantle)" means the stew's fog uses its fixed `color`, so the fix cannot change it.
 10. The `ToolModel` ammo overlay is still a stub since the 1.21.4 port (out of theme; already a known issue).
+11. **The uitest lock does not protect the shared asset index.** NeoGradle writes one
+    `caches\minecraft\assets\indexes\asset-index.json` for every MC version; a runData / gametest / DownloadAssets of another
+    worktree rewrites it at any time, including the ~1.5 min in which a starting client reads it. On 1.21.10 two uitest attempts
+    stopped on `Failed to open pack …assets\objects\<hash>` (the index was 1.21.5's) followed by the FATAL
+    `mantle:registry already registered` on the reload. Workaround used: under the lock, `DownloadAssets --rerun` right before the
+    uitest, with a watchdog killing the client on `Failed to open pack`. Fix candidate: the lock also blocks other worktrees' Gradle
+    runs while a client starts, or per-version asset index paths.
