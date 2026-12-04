@@ -323,7 +323,8 @@ only on request. Release per line at the end of its tier (one tag pair per line 
    use state models everywhere + rendering parity on 1.21.10/1.21.11, and record C/B2/D/E on 1.21.4–1.21.8 as known issues; (c) only 1.21.1.
    **Recommendation: (b)** — the cheap, well-guarded fixes reach every line, the expensive rewrites stay where no one plays.
    **Answered 2026-12-01: (b) now, tier 4 later** — tiers 1–3 in this round; C/B2/D/E on 1.21.4–1.21.8 (tier 4) stay pending as
-   future work (listed as known issues in those lines' releases until done), not dropped.
+   future work (listed as known issues in those lines' releases until done), not dropped. **Tier 4 done 2026-12-04:** released as
+   Tinkers 3.12.5 / 3.13.5 / 3.14.4 with Mantle 1.13.3 / 1.14.3 / 1.15.3 (findings 48–62 below).
 2. **1.21.11 release base.** (a) Release from the branch tip, shipping the unreleased R3 fluid render seam and the JSpecify annotation
    migration (already validated in M7 Phase 0), with Mantle `1.17.1` required (`[1.17.1,)`); (b) branch the patch from the `v1.21.11-3.16.0` tag
    and leave the tip commits unreleased (the branch then diverges from what ships). **Recommendation: (a)** — linear history, the hearts fix
@@ -475,3 +476,51 @@ From the 1.21.4 release step (2026-12-02; isolation fix Tinkers `42f72b81e0`, bu
 47. `Invoke-Battery`'s "missing textures" client-log check counts the benign "Missing texture references … particle" warnings, so the 1.21.4
     T4 JSON is red with all suites green (31 warnings: 18 pre-existing on 3.12.3 + 13 from B1's display models, #44). Give the check a
     per-line allowlist for the `particle` reference (or match only real missing sprites) before the next pre-1.21.5 certification.
+
+From tier 4 (packages C, B2, D, E on 1.21.4 / 1.21.5 / 1.21.8; Opus reviews per group + Fable release reviews, all ship; released
+2026-12-04 as `v1.21.4-3.12.5` / `v1.21.4-1.13.3`, `v1.21.5-3.13.5` / `v1.21.5-1.14.3`, `v1.21.8-3.14.4` / `v1.21.8-1.15.3`):
+
+48. **Real bug, all lines 1.21.4–26.2:** the sky slime color is stored byte-swapped by datagen (`FFD5D782` against `FF82D7D5` on 1.21.1),
+    so the slimeskull skull renders olive instead of teal; every `vertexColor` tint is suspect (armor fallbacks, fishing rod, probably every
+    generated material). The `worn_armor` SKULL predicate is calibrated on the wrong color (its javadoc asks for recalibration). Next patch.
+49. All lines (shipped 1.21.1 and 1.21.10+ too): `ChannelBlock#onPlace` calls a nested `level.setBlock(UPDATE_CLIENTS)` inside
+    `LevelChunk.setBlockState`, so the outer call skips `updateNeighborsAt` / `updateNeighbourShapes`: `/setblock` of a channel next to redstone
+    and another channel leaves the neighbor's side connection stale. Fix with `UPDATE_ALL` or a scheduled tick + a gametest with a neighbor channel.
+50. All 1.21.4+ lines: the shared `UNSTACKABLE_PROPS` (`TinkerModule.java:83`, `TinkerTools.java:244-256`) is mutated by component/setId and
+    `ArmorMaterial.humanoidProperties`, so `travelers_shield` / `plate_shield` inherit equippable, attributes, max damage, enchantable and
+    repairable. Harmless today (held armor goes to the offhand) but any later item built from it becomes chest-equippable: fresh Properties per
+    item + a negative-control gametest.
+51. A cape shows through the wings of the `wings` modifier on plate / travelers / slime chests (the `tinker_armor` asset has no wings layer;
+    only `tinker_wings` hides the cape). Same on 1.21.10+. Idea: switch the Equippable to the wings asset when the ELYTRA flag is set.
+52. Cast chest (pre-existing, as 1.21.10): a named chest broken in creative loses its name (`NameableBlockEntity` does not collect
+    `CUSTOM_NAME`); a chest broken as a secondary block of a creative AOE tool loses its contents (`ToolHarvestLogic.java:153-155` skips
+    `playerWillDestroy`; vanilla shulker behaves the same); the block entity keeps the legacy `custom_data` forever; the 1.21.4 item has no
+    contents tooltip; 1.20 worlds with a `Count` byte in the block entity NBT are not converted (unverified).
+53. 1.21.4 / 1.21.5: `ToolBuildingCategory.java:108-120` (JEI) and `ModifierIconManager.java:131-133` keep the `setShaderColor` pattern around
+    batched blits that E3 fixed in the station (slot backgrounds likely opaque; unverified, listed as a known issue). `GuiUtil.renderHighlight`'s
+    `disableDepthTest` / `colorMask` around a batched fill likely has no effect.
+54. All lines: `FluidClientEvents.java:45-48` registers the potion fluid extension without `isFluidTypeRegistered`, so an addon registering
+    one first gets a duplicate-registration load error (the item/effect listeners skip registered entries).
+55. 1.21.8: `build.gradle:252` calls `spawnEggTemplateJar()` in the test `doFirst`, so `gradlew build` may download the 28 MB 1.21.4 client jar
+    without a cached copy (offline: warn + skip); restrict it to `runData`. The system property set in `doFirst` is not a declared input. The
+    download route was never exercised (the NeoGradle cache jar was used); commit `7a2de86681` describes it as fact.
+56. The Mojang template spawn egg PNGs stay reachable in the published 1.21.10+ history (`17b98d12df`, removed by `520af4e318`); rewriting
+    published branches/tags is the user's call (recommendation: leave). Not on 1.21.4 / 1.21.5 / 1.21.8.
+57. E4 leftovers: 1.21.5 commits the three generated egg PNGs without a generator; egg colors are duplicated in item JSONs / registerWithEgg
+    arguments that Mantle 1.13–1.15 ignore; plan §2 E4 / §3.3 P-1218-E should cite the 1.21.10 end state (`17b98d12df` + `fcbc3603d9` +
+    `520af4e318` + `3e07c2b6bf`), not only `17b98d12df`; plan cites `5d0e5c742c` for E3, the real source is `b88f67694b`.
+58. Missing translation key `item.tconstruct.blaze_head` (the HUD shows the raw key; `en_us` only has `block.tconstruct.blaze_head`); probably
+    pre-existing on every line.
+59. `charged_creeper_drops_one_head` passes without its fix (a control, all lines); a commit body (`39fbf0cfa5`) claims both tests were red.
+    E2 channel/faucet bounds extend one block below while `renderFaucetFluids` may continue (upstream limitation).
+60. Tests: no gametest for `PLAIN_EQUIPMENT_ASSET` / JSON Things armor; `TintedArmorTexture` alpha untested; no guard for the decal render type
+    or resin trim icons; the skull pose is not pixel-discriminated; `checkIcon` scale and the helmet charging bar during pause (#13) stay open;
+    `clearMobs` kills split big slimes; the T4 client runs with the dagger / Venom uitest sentinels. Obsolete AT line
+    `HumanoidArmorLayer ARMOR_LOCATION_CACHE` (1.21.8 `accesstransformer.cfg:229`); `ThrowUsePoseScenario` javadoc obsolete; runData writes
+    `.mcmeta` with LF (noise); runData does not regenerate ~10.5k committed assets on 1.21.8 (check under #23).
+61. Process: uitest lock must wait for any Gradle JVM of another worktree (the shared NeoGradle asset cache breaks `DownloadAssets` with
+    concurrent worktrees); `Get-VerificationTier` classifies uitest scenario class changes and `TinkerTools.java` as CROSS/T4;
+    `Invoke-Backport` should accept a short sha trailer; several picks compile only with their next adaptation commit and several bodies
+    cite other lines (AvatarRenderer, "fix(1.21.10)", 1.21.11 SPEAR) — tag texts were written from this plan.
+62. 1.21.4: the 3-arg `PlayerRenderer#getArmPose` is deprecated and ignores the client extension (helpers use the 4-arg overload);
+    1.21.5 / 1.21.8 consult it. Zoom has no visible change on 1.21.4–1.21.10 (`ItemInHandRenderer` has no SPYGLASS case).
