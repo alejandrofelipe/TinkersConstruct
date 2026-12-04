@@ -1,4 +1,4 @@
-# Material fallback color patch (all lines 1.21.4 – 26.2)
+# Material fallback color patch (all lines 1.21.4 – 26.2; Tinkers + Mantle)
 
 Opened 2026-12-04 at the user's request ("Sim, abrir o patch"), from deferred finding 48 of
 [`2026-11-30-backport-propagation-analysis.md`](2026-11-30-backport-propagation-analysis.md).
@@ -33,24 +33,66 @@ tint. Generated textures themselves are right (they don't go through the swap). 
      lines 1.21.4–1.21.8 calibrated on the olive color.
 3. Datagen per line: 1.21.10+ through the battery's datagen step; 1.21.4–1.21.8 by hand, each side alone (#23).
 
+## Mantle half: texture average color (added 2026-12-04, user's decision)
+
+Promoted from deferred finding 1 into this round.
+
+**Bug.** `TextureColorHelper#computeAverageColor` decodes `TextureAtlasSprite#getPixelRGBA(0, x, y)` as `0xAABBGGRR`
+(`cr = argb & 0xFF`, `cb = argb >> 16 & 0xFF`). Decompiled sources, per line (`repo/build/neoForm/neoFormJoined<ver>`):
+
+| MC | `TextureAtlasSprite#getPixelRGBA` returns | packing | Mantle bug |
+|---|---|---|---|
+| 1.21.1 | `getOriginalImage().getPixelRGBA(x, y)` = `MemoryUtil.memGetInt` (raw) | ABGR | no |
+| 1.21.4, 1.21.5, 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2 | `getOriginalImage().getPixel(x, y)` = `ARGB.fromABGR(getPixelABGR(x, y))` | ARGB | **yes** |
+
+So every Mantle release from the 1.21.4 port on (1.13.x through 1.19.1) has red and blue swapped in the average. The method
+returns `0xFF000000 | r << 16 | g << 8 | b` (ARGB) on every line, 1.21.1 included, and every caller reads ARGB
+(`FluidTexture#fogColor` → `ClientTextureFluidType` uses `ARGB.red/green/blue`), so only the decode was wrong. Effect: the
+in-fluid fog color of every fluid texture with `"fog": {"calculate_color": true}` (69 Tinkers fluid textures: honey, blazing
+blood, ichor, ...), plus `getItemColor` / `getBlockColor` for addons (Tinkers does not call them). The six identical
+`TextureColorHelper` hunks on the backport worktrees were checked: same code, same bug.
+
+**Fix.** Decode ARGB (`cr = argb >> 16`, `cb = argb & 0xFF`); the return format is unchanged, so the fog color equals what 1.21.1
+computed for the same texture. The upstream `Color.RGBtoHSB(ca, cr, cg, hsb)` quirk (alpha passed as red, used only as a
+saturation weight) predates the port and still gets the true red and green: left alone.
+
+**Guard.** `tinkers/src/test/java/slimeknights/mantle/client/model/TextureColorHelperTest` (Mantle has no test source set; its
+unit tests live in the Tinkers suite): builds a real `NativeImage` from PNG bytes written by `ImageIO` (independent of the image's
+pixel packing), wraps it in `SpriteContents` + an anonymous `TextureAtlasSprite` and checks `getAverageColor`: pure red →
+`ffff0000`, pure blue → `ff0000ff`, a uniform `E08020` keeps each channel (±1). LWJGL/STB natives load in the plain unit JVM.
+
+**Other ABGR/packing reads in Mantle (checked, not this bug class):** `MantleItemLayerModel` reads only alpha from
+`getPixelRGBA` (same byte in both packings); `RenderTargetCapture` reads the RGBA8 buffer as little-endian ABGR and writes
+`setPixelABGR` (correct, guarded by `mantle:capture_orientation`); `UiTestSelfChecks` uses `getPixel` as ARGB (correct, documented);
+`BookCommand` / `GenericTextureGenerator` / `DeanimateTextureGenerator` only copy/read/write whole images. Leftover:
+`ColoredBlockModel#swapColorRedBlue` (public API, ARGB↔ABGR) has no caller in Mantle or Tinkers since the 1.21.11 `BakedColors`
+port; kept as API.
+
+**Backport note.** The Tinkers guard needs the Mantle fix on the same line (composite build): pick the Mantle commit first. Test
+adaptations: 1.21.4–1.21.10 use `ResourceLocation`; 1.21.4–1.21.8 `SpriteContents(name, frameSize, image, ResourceMetadata)`;
+1.21.4–1.21.10 `TextureAtlasSprite(atlas, contents, originX, originY, x, y)` (6 args); 1.21.11 and 26.x have the 3-arg
+`SpriteContents` and the 7-arg sprite constructor.
+
 ## Lines, versions, verification
 
-Tinkers only (no Mantle change; `mantle_range` unchanged on every line):
+Tinkers + Mantle. `mantle_range` is unchanged on every line: Tinkers calls no new Mantle API, the fix is internal (tag messages
+say "new Mantle recommended"). Only the Tinkers unit guard needs the new Mantle, and it only runs in the composite build.
 
-| Line | Worktree | Branch | Tinkers |
-|---|---|---|---|
-| 26.2 | `New Tinkers\tinkers` | `26.2` | 3.18.3 → **3.18.4** |
-| 26.1.2 | `nt-bp-2612` | `26.1.2` | 3.17.3 → **3.17.4** |
-| 1.21.11 | `nt-bp-12111` | `1.21.11` | 3.16.1 → **3.16.2** |
-| 1.21.10 | `nt-bp-12110` | `1.21.10` | 3.15.1 → **3.15.2** |
-| 1.21.8 | `nt-bp-1218` | `1.21.8` | 3.14.4 → **3.14.5** |
-| 1.21.5 | `nt-bp-1215` | `1.21.5` | 3.13.5 → **3.13.6** |
-| 1.21.4 | `nt-bp-1214` | `1.21.3` | 3.12.5 → **3.12.6** |
+| Line | Worktree | Branch | Mantle | Tinkers |
+|---|---|---|---|---|
+| 26.2 | `New Tinkers\tinkers` | `26.2` | 1.19.1 → **1.19.2** | 3.18.3 → **3.18.4** |
+| 26.1.2 | `nt-bp-2612` | `26.1.2` | 1.18.1 → **1.18.2** | 3.17.3 → **3.17.4** |
+| 1.21.11 | `nt-bp-12111` | `1.21.11` | 1.17.1 → **1.17.2** | 3.16.1 → **3.16.2** |
+| 1.21.10 | `nt-bp-12110` | `1.21.10` | 1.16.1 → **1.16.2** | 3.15.1 → **3.15.2** |
+| 1.21.8 | `nt-bp-1218` | `1.21.8` | 1.15.3 → **1.15.4** | 3.14.4 → **3.14.5** |
+| 1.21.5 | `nt-bp-1215` | `1.21.5` | 1.14.3 → **1.14.4** | 3.13.5 → **3.13.6** |
+| 1.21.4 | `nt-bp-1214` | `1.21.3` | 1.13.3 → **1.13.4** | 3.12.5 → **3.12.6** |
 
-**Small patch** (one theme, about four commits on the newest line): one Fable review of the whole 26.2 candidate plus a
-read-only delta review of the fixes; backport adaptations are checked by each line's T3. Order: 26.2 (fix + guards + regen, T3)
-→ review → picks with `Invoke-Backport` onto the other six lines (T3 each; uitest serialized by the lock) → bump → T4 per line →
-tags only with the user's OK. Tag messages from this plan, not from cherry-picked bodies.
+**Small patch** (one theme, about four commits on the newest line; with the Mantle half five code/test commits across both
+repositories, still small): one Fable review of the whole 26.2 candidate (both repositories) plus a read-only delta review of the
+fixes; backport adaptations are checked by each line's T3. Order: 26.2 (fix + guards + regen, T3) → review → picks with
+`Invoke-Backport` onto the other six lines, Mantle before Tinkers (T3 each; uitest serialized by the lock) → bump both repos →
+T4 per line → tags only with the user's OK. Tag messages from this plan, not from cherry-picked bodies.
 
 ## Result (26.2, 2026-12-04)
 
@@ -65,10 +107,24 @@ tags only with the user's OK. Tag messages from this plan, not from cherry-picke
   199/199, `worn_armor` alone 2/3 ok + the known `warn: mantle:world_upgrade`, slice `render,gui,armor,smoke` 99/100 ok + the same
   warn, client log checks 0.
 
+## Result (26.2 Mantle, 2026-12-04)
+
+- Commits: Mantle `ce93cba9cc` fix(client) (ARGB decode in `computeAverageColor`, javadoc says ARGB); Tinkers `a03e7b7c65`
+  test(mantle) (`TextureColorHelperTest`, 3 tests). No version bump, no tag, not pushed.
+- Red proof (test written first, run before the fix): pure red came back `ff0000ff`, pure blue `ffff0000`, the orange's red
+  channel `0x20` instead of `0xE0`; 3/3 failed. After the fix 3/3 pass.
+- T3 battery at Mantle `ce93cba9cc` + Tinkers `a03e7b7c65` (`Get-VerificationTier`: RUNTIME, slice `render,gui`; run with
+  `-Tags render,gui,fluid` since the effect is the fluid fog): Mantle build + Tinkers build, 880 unit (878 passed, 2 skipped),
+  gametest 199/199, uitest slice `render,gui,fluid,smoke` 99/100 ok + the known `warn: mantle:world_upgrade`, client log checks 0;
+  record `repo/build/battery/ce93cba9cc9655c1f12935be6c68bffbd06cd412.json` (green).
+- No uitest covers a computed fog: `fluid_camera_overlay` uses mushroom stew, whose texture has a `color` (`FFCD8C6F`), and
+  `FluidTexture#deserialize` reads `calculate_color` only when `color` is white; its PNG average is the same before and after the
+  fix (R 135, G 106, B 103). The unit test is the guard.
+
 ## Deferred findings
 
-1. **Mantle `TextureColorHelper#computeAverageColor` has the same ABGR leftover (not fixed: Mantle is out of this patch's
-   scope).** It reads `sprite.getPixelRGBA(0, x, y)` as `0xAABBGGRR` (`cr = argb & 0xFF`), but on 26.2
+1. **Mantle `TextureColorHelper#computeAverageColor` has the same ABGR leftover.** *Promoted into this round on 2026-12-04 (user's
+   decision); see "Mantle half" and "Result (26.2 Mantle)".* It reads `sprite.getPixelRGBA(0, x, y)` as `0xAABBGGRR` (`cr = argb & 0xFF`), but on 26.2
    `TextureAtlasSprite#getPixelRGBA` returns `contents.getOriginalImage().getPixel(x, y)`, and `NativeImage#getPixel` is
    `ARGB.fromABGR(getPixelABGR(x, y))` (decompiled `neoFormJoined26.2-2`), so the average comes out with red and blue swapped. In
    1.21.1 the same call returned ABGR, so this is a port regression like the provider swap. Effect: the in-fluid fog color of
@@ -87,3 +143,8 @@ tags only with the user's OK. Tag messages from this plan, not from cherry-picke
 4. **Harmless leftovers:** `GreyToColorMapping`/`GreyToSpriteTransformer` still call `addABGR(0, 0xFF000000)` (opaque black is
    the same in both packings); `Util#translateColorBGR` is used only by `addABGR`. The stale `AABBGGRR` javadocs on
    `IColorMapping#mapColor` and `ISpriteTransformer#getFallbackColor` were corrected in the fix commit.
+5. **No runtime check of a computed fog color.** The Mantle guard is a unit test on `TextureColorHelper`; no uitest puts the camera
+   in a fluid whose fog is computed (`calculate_color` with a white `color`, e.g. honey or blazing blood). A camera-in-fluid fog hue
+   sample would cover the `FluidTexture` → `ClientTextureFluidType` path end to end; not needed for this fix (that path reads ARGB
+   and did not change).
+6. **`ColoredBlockModel#swapColorRedBlue`** (Mantle public API) has no caller since the 1.21.11 `BakedColors` port; kept as API.
