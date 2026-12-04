@@ -2143,6 +2143,7 @@ public class TinkerUiTestScenarios {
         for (BlockPos block : BlockPos.betweenClosed(pos.offset(-4, -1, -3), pos.offset(4, 4, 2))) {
           level.setBlockAndUpdate(block, block.getZ() - pos.getZ() == -3 || block.getY() < pos.getY() ? black : air);
         }
+        discardMobs(level, pos);
         ServerPlayer player = level.getServer().getPlayerList().getPlayers().getFirst();
         player.removeAllEffects();
         Inventory inventory = player.getInventory();
@@ -2803,6 +2804,8 @@ public class TinkerUiTestScenarios {
         for (BlockPos block : BlockPos.betweenClosed(pos.offset(-3, -1, -2), pos.offset(3, 4, 1))) {
           level.setBlockAndUpdate(block, block.getZ() - pos.getZ() == -2 || block.getY() < pos.getY() ? black : air);
         }
+        // the empty second slot is read against the black wall
+        discardMobs(level, pos);
         ServerPlayer player = level.getServer().getPlayerList().getPlayers().getFirst();
         player.connection.teleport(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 180, 0);
         player.removeAllEffects();
