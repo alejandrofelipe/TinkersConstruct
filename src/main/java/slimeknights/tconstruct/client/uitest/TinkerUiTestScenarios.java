@@ -1943,7 +1943,8 @@ public class TinkerUiTestScenarios {
   /**
    * No menu: Tinkers armor worn by entities other than the player, drawn by {@code TinkerArmorLayer} on their renderers (M6 Phase 4): an armor
    * stand with the slimeskull (bone skull on skyslime) and slime suit, an armor stand with travelers gear and a zombie with plate armor. Asserts
-   * the renderer of each spawned entity has the Tinkers armor layer, then samples the frame: the slime suit must be teal, the travelers cuirass
+   * the renderer of each spawned entity has the Tinkers armor layer, then samples the frame: the slime suit and the skull embedded in the
+   * slimeskull (tinted with the material render info color) must be teal, the travelers cuirass
    * leather brown and the zombie's plate gold, which the bare stands and zombie are not.
    */
   private static class WornArmorScenario implements UiTestScenario {
@@ -2031,6 +2032,11 @@ public class TinkerUiTestScenarios {
     /** Chest of the slime suit stand, as fractions of the frame: skyslime is dark teal in this light, hue 178-180 and saturation 0.39-0.46 as captured */
     private static final float[] SLIME_REGION = {350 / 1280f, 390 / 720f, 400 / 1280f, 490 / 720f};
     private static final IntPredicate SKYSLIME = hued(165, 195, 0.3f, 40);
+    /**
+     * Forehead of the skeleton skull embedded in the slimeskull, tinted with the skyslime render info color: teal like the suit. With the
+     * render info color byte-swapped (red and blue, 3.12.0 to 3.18.3) it was olive, hue 60-63 and saturation 0.39 as captured.
+     */
+    private static final float[] SKULL_REGION = {332 / 1280f, 320 / 720f, 392 / 1280f, 329 / 720f};
     /** Leather cuirass of the travelers stand: hue 10-25, saturation from 0.48; the bare stand's oak is about hue 38 */
     private static final float[] TRAVELERS_REGION = {615 / 1280f, 440 / 720f, 645 / 1280f, 500 / 720f};
     private static final IntPredicate LEATHER = hued(0, 25, 0.4f, 30);
@@ -2043,6 +2049,7 @@ public class TinkerUiTestScenarios {
       // the frame just captured is still in the main target
       try (NativeImage image = ctx.captureFrame()) {
         assertFrameRegion(image, SLIME_REGION, "worn_armor: skyslime suit on the armor stand", SKYSLIME);
+        assertFrameRegion(image, SKULL_REGION, "worn_armor: skyslime-tinted skull of the slimeskull", SKYSLIME);
         assertFrameRegion(image, TRAVELERS_REGION, "worn_armor: travelers cuirass on the armor stand", LEATHER);
         assertFrameRegion(image, ZOMBIE_REGION, "worn_armor: gold plate on the zombie", GOLD);
       }
