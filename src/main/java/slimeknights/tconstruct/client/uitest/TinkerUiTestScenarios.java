@@ -1793,8 +1793,8 @@ public class TinkerUiTestScenarios {
    * No menu: Tinkers armor worn by entities other than the player, drawn by {@code TinkerArmorLayer} on their renderers: an armor
    * stand with the slimeskull (bone skull on skyslime) and slime suit, an armor stand with travelers gear, a zombie with plate armor and an armor
    * stand turned away from the player wearing only the slime wings, a chestplate with the wings modifier. Asserts the renderer of each spawned entity
-   * has the Tinkers armor layer, then samples the frame: the slime suit must be teal, the slimeskull's tinted bone skull must show on the stand's
-   * head inside the slime helmet, the travelers cuirass must be leather brown, the zombie's plate gold and the enderslime wings purple over the
+   * has the Tinkers armor layer, then samples the frame: the slime suit must be teal, the slimeskull's bone skull on the stand's head, tinted with
+   * the skyslime render info color, teal too, the travelers cuirass must be leather brown, the zombie's plate gold and the enderslime wings purple over the
    * back of the last stand, which the bare stands, zombie and background are not.
    */
   private static class WornArmorScenario implements UiTestScenario {
@@ -1916,12 +1916,12 @@ public class TinkerUiTestScenarios {
     private static final float[] ZOMBIE_REGION = {865 / 1280f, 420 / 720f, 925 / 1280f, 510 / 720f};
     private static final IntPredicate GOLD = hued(40, 60, 0.5f, 60);
     /**
-     * Face of the bone skull on the slimeskull stand's head, posed with the head: the skull tinted by skyslime is olive, hue 57-62 and saturation
-     * 0.38-0.40 as captured (eye sockets included); without the skull the helmet shows the teal far side of the slime layer, sky and grass (hue from 80).
-     * Olive rather than teal because the generated skyslime render info color is stored byte-swapped (FFD5D782, teal 82D7D5 read as ARGB); recalibrate
-     * this region when that is fixed.
+     * Forehead of the bone skull on the slimeskull stand's head, posed with the head, between the slime helmet's rim and the eye sockets: the skull is
+     * tinted with the skyslime render info color, teal like the suit, hue 178-180 and saturation 0.38-0.40 as captured (522 of 522 pixels). With that color
+     * byte-swapped (red and blue, 3.12.0 to 3.12.5) it was olive, average #555633, and 0 of 522 pixels matched. This checks the tint, not that the skull
+     * is drawn: without the skull the far side of the teal slime helmet would show here.
      */
-    private static final float[] SKULL_REGION = {336 / 1280f, 318 / 720f, 396 / 1280f, 350 / 720f};
+    private static final float[] SKULL_REGION = {332 / 1280f, 320 / 720f, 390 / 1280f, 329 / 720f};
     /**
      * Lower half of the enderslime wings hanging beside the turned stand, below its purple chestplate layer: hue 277-287 and saturation 0.24-0.83 as
      * captured; without the wings the grass behind (hue 86)
