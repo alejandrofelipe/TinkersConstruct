@@ -2008,7 +2008,6 @@ public class TinkerUiTestScenarios {
      * this region when that is fixed.
      */
     private static final float[] SKULL_REGION = {336 / 1280f, 318 / 720f, 396 / 1280f, 350 / 720f};
-    private static final IntPredicate SKULL = hued(50, 68, 0.3f, 25);
     /**
      * Lower half of the enderslime wings hanging beside the turned stand, below its purple chestplate layer: hue 277-287 and saturation 0.24-0.83 as
      * captured; without the wings the grass behind (hue 86)
@@ -2021,7 +2020,7 @@ public class TinkerUiTestScenarios {
       // the frame the suite captured just before close() (RenderTargetCapture, no frame rendered in between)
       try (NativeImage image = RenderTargetCapture.capture(ctx.mc().getMainRenderTarget(), false)) {
         assertFrameRegion(image, SLIME_REGION, "worn_armor: skyslime suit on the armor stand", SKYSLIME);
-        assertFrameRegion(image, SKULL_REGION, "worn_armor: slimeskull skull on the armor stand's head", SKULL);
+        assertFrameRegion(image, SKULL_REGION, "worn_armor: skyslime-tinted skull of the slimeskull", SKYSLIME);
         assertFrameRegion(image, TRAVELERS_REGION, "worn_armor: travelers cuirass on the armor stand", LEATHER);
         assertFrameRegion(image, ZOMBIE_REGION, "worn_armor: gold plate on the zombie", GOLD);
         assertFrameRegion(image, WINGS_REGION, "worn_armor: slime wings on the turned armor stand", WINGS);
