@@ -11,8 +11,8 @@ public interface IColorMapping extends IJsonSerializable {
 
   /**
    * Maps the given color
-   * @param color  Input color in AABBGGRR format
-   * @return New color in AABBGGRR format
+   * @param color  Input color in AARRGGBB format
+   * @return New color in AARRGGBB format
    */
   int mapColor(int color);
 }
