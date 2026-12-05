@@ -35,7 +35,9 @@ public final class TinkerGameTestRegistration {
     MenuSlotGameTests.class, FluidEffectGameTests.class, HandlerRegistrationGameTests.class, PermissionGameTests.class, DeathGameTests.class,
     ProjectileGameTests.class, DatapackCompletenessGameTests.class, TradeGameTests.class,
     // M8 plan R1 guards (S3, S5, S8, S9)
-    EntityPredicateGameTests.class, BounceGameTests.class, KnockbackGameTests.class, SlimeEntityGameTests.class);
+    EntityPredicateGameTests.class, BounceGameTests.class, KnockbackGameTests.class, SlimeEntityGameTests.class,
+    // M9 plan R1 guards (S3, S4, S6, S11)
+    LootConditionGameTests.class, RecipeCountGameTests.class, AdvancementTriggerGameTests.class, HookParityGameTests.class);
 
   private static final DeferredRegister<Consumer<GameTestHelper>> TEST_FUNCTIONS = DeferredRegister.create(Registries.TEST_FUNCTION, TConstruct.MOD_ID);
   private static final List<Entry> TESTS = new ArrayList<>();
