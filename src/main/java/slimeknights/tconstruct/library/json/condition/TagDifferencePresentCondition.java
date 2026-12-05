@@ -61,8 +61,8 @@ public class TagDifferencePresentCondition<T> implements ICondition {
 
   @Override
   public boolean test(IContext context) {
-    // PORT 1.21.4: IContext#getTag was removed; resolve tags through the registry access instead
-    net.minecraft.core.HolderSet.Named<T> base = context.registryAccess().lookupOrThrow(this.base.registry()).getOrThrow(this.base);
+    // 26.3: IContext#getTag is back (bound or pending tag contents, empty for an unknown tag) and IContext#registryAccess is gone
+    Collection<Holder<T>> base = context.getTag(this.base);
     if (base.size() == 0) {
       return false;
     }
@@ -76,7 +76,7 @@ public class TagDifferencePresentCondition<T> implements ICondition {
     for (Holder<T> entry : base) {
       // find the first item contained in no subtracted tags
       for (TagKey<T> tag : subtracted) {
-        if (context.registryAccess().lookupOrThrow(tag.registry()).getOrThrow(tag).contains(entry)) {
+        if (context.getTag(tag).contains(entry)) {
           continue itemLoop;
         }
       }

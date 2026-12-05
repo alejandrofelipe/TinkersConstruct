@@ -7,6 +7,8 @@ import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.triggers.Criterion;
 import net.minecraft.advancements.triggers.InventoryChangeTrigger;
 import net.minecraft.advancements.predicates.ItemPredicate;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -47,6 +49,7 @@ import slimeknights.tconstruct.smeltery.item.TankItem;
 import java.io.IOException;
 import java.io.Reader;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -249,8 +252,14 @@ public class DatapackCompletenessGameTests {
         return access.lookup(key.registry()).flatMap(registry -> registry.get(key)).isPresent();
       }
 
+      // 26.3: IContext#registryAccess is gone; tag conditions read the tag contents through getTag (empty by default)
       @Override
-      public RegistryAccess registryAccess() {
+      public <T> Collection<Holder<T>> getTag(TagKey<T> key) {
+        return access.lookup(key.registry()).flatMap(registry -> registry.get(key)).<Collection<Holder<T>>>map(set -> set.stream().toList()).orElse(List.of());
+      }
+
+      @Override
+      public HolderGetter.Provider registries() {
         return access;
       }
 
@@ -275,8 +284,14 @@ public class DatapackCompletenessGameTests {
         return access.lookup(key.registry()).flatMap(registry -> registry.get(key)).isPresent();
       }
 
+      // 26.3: IContext#registryAccess is gone; tag conditions read the tag contents through getTag (empty by default)
       @Override
-      public RegistryAccess registryAccess() {
+      public <T> Collection<Holder<T>> getTag(TagKey<T> key) {
+        return access.lookup(key.registry()).flatMap(registry -> registry.get(key)).<Collection<Holder<T>>>map(set -> set.stream().toList()).orElse(List.of());
+      }
+
+      @Override
+      public HolderGetter.Provider registries() {
         return access;
       }
 

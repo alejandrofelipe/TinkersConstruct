@@ -132,9 +132,9 @@ public class PotionCastingRecipe implements ICastingRecipe, IMultiRecipe<Display
    */
   @Nullable
   protected static PotionContents getPotionContents(DataComponentPatch components) {
-    var optional = components.getPatch(DataComponents.POTION_CONTENTS);
-    if (optional != null && optional.isPresent()) {
-      return optional.get();
+    // 26.3: getPatch throws when the type is not patched and returns null when it is removed
+    if (components.isPatched(DataComponents.POTION_CONTENTS)) {
+      return components.getPatch(DataComponents.POTION_CONTENTS);
     }
     return null;
   }

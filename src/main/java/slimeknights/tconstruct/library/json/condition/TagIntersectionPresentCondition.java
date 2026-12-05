@@ -56,8 +56,8 @@ public class TagIntersectionPresentCondition<T> implements ICondition {
   @Override
   public boolean test(IContext context) {
     // if there is just one tag, just needs to be filled
-    // PORT 1.21.4: IContext#getTag was removed; resolve tags through the registry access instead
-    List<net.minecraft.core.HolderSet.Named<T>> tags = names.stream().map(tag -> context.registryAccess().lookupOrThrow(tag.registry()).getOrThrow(tag)).toList();
+    // 26.3: IContext#getTag is back (bound or pending tag contents, empty for an unknown tag) and IContext#registryAccess is gone
+    List<Collection<Holder<T>>> tags = names.stream().map(context::getTag).toList();
     if (tags.size() == 1) {
       return tags.get(0).size() > 0;
     }
