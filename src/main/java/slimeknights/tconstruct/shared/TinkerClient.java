@@ -13,7 +13,7 @@ import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
-import net.neoforged.neoforge.client.event.RenderBlockScreenEffectEvent;
+import net.neoforged.neoforge.client.event.ExtractBlockScreenEffectEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -111,7 +111,7 @@ public class TinkerClient {
   }
 
   @SubscribeEvent
-  static void renderBlockOverlay(RenderBlockScreenEffectEvent event) {
+  static void renderBlockOverlay(ExtractBlockScreenEffectEvent event) {
     BlockState state = event.getBlockState();
     if (state.is(TinkerTags.Blocks.TRANSPARENT_OVERLAY)) {
       Minecraft minecraft = Minecraft.getInstance();

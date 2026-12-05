@@ -20,7 +20,7 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
 
   protected ModifiableItemClientExtension() {}
 
-  /** Static copy of {@link net.minecraft.client.renderer.ItemInHandRenderer#applyItemArmTransform(PoseStack, HumanoidArm, float)} */
+  /** Static copy of {@link net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer#applyItemArmTransform(PoseStack, HumanoidArm, float)} */
   private static void applyItemArmTransform(PoseStack poseStack, float equippedProgress, int sideOffset) {
     poseStack.translate(sideOffset * 0.56f, -0.52f + equippedProgress * -0.6f, -0.72f);
   }

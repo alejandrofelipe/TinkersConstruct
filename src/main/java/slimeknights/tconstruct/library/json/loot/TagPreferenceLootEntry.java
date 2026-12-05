@@ -8,7 +8,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootContext;
-import net.minecraft.world.level.storage.loot.entries.LootPoolSingletonContainer;
+import net.minecraft.world.level.storage.loot.entries.UniformContainerBase;
 import net.minecraft.world.level.storage.loot.functions.LootItemFunction;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import slimeknights.mantle.recipe.helper.TagPreference;
@@ -18,7 +18,7 @@ import java.util.function.Consumer;
 
 /** @deprecated use {@link slimeknights.mantle.loot.entry.TagPreferenceLootEntry} */
 @Deprecated(forRemoval = true)
-public class TagPreferenceLootEntry extends LootPoolSingletonContainer {
+public class TagPreferenceLootEntry extends UniformContainerBase {
   /** Codec for the entry, serializing the item tag plus the standard singleton fields. */
   public static final MapCodec<TagPreferenceLootEntry> CODEC = RecordCodecBuilder.mapCodec(inst -> inst.group(
     Identifier.CODEC.fieldOf("tag").forGetter(entry -> entry.tag.location())
@@ -47,7 +47,7 @@ public class TagPreferenceLootEntry extends LootPoolSingletonContainer {
 
   /** @deprecated use {@link slimeknights.mantle.loot.entry.TagPreferenceLootEntry#tagPreference(TagKey)} */
   @Deprecated(forRemoval = true)
-  public static LootPoolSingletonContainer.Builder<?> tagPreference(TagKey<Item> tag) {
+  public static UniformContainerBase.Builder<?> tagPreference(TagKey<Item> tag) {
     return slimeknights.mantle.loot.entry.TagPreferenceLootEntry.tagPreference(tag);
   }
 }

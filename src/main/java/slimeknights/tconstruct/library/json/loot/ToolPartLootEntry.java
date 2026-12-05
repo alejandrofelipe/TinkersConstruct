@@ -8,7 +8,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootContext;
-import net.minecraft.world.level.storage.loot.entries.LootPoolSingletonContainer;
+import net.minecraft.world.level.storage.loot.entries.UniformContainerBase;
 import net.minecraft.world.level.storage.loot.functions.LootItemFunction;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import slimeknights.mantle.data.loadable.Loadables;
@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /** Entry for a random tool part from a list with a random material */
-public class ToolPartLootEntry extends LootPoolSingletonContainer {
+public class ToolPartLootEntry extends UniformContainerBase {
   /** Codec for the entry, serializing the item tag, the random material, and the standard singleton fields. */
   public static final MapCodec<ToolPartLootEntry> CODEC = RecordCodecBuilder.mapCodec(inst -> inst.group(
     Loadables.ITEM_TAG.codec().fieldOf("tag").forGetter(e -> e.tag),
@@ -61,12 +61,12 @@ public class ToolPartLootEntry extends LootPoolSingletonContainer {
   /* Builders */
 
   /** Creates a builder with the given material */
-  public static LootPoolSingletonContainer.Builder<?> entry(TagKey<Item> tag, RandomMaterial material) {
+  public static UniformContainerBase.Builder<?> entry(TagKey<Item> tag, RandomMaterial material) {
     return simpleBuilder((weight, quality, conditions, functions) -> new ToolPartLootEntry(tag, material, weight, quality, conditions, functions));
   }
 
   /** Creates a builder for a fixed material */
-  public static LootPoolSingletonContainer.Builder<?> fixed(TagKey<Item> tag, MaterialVariantId material) {
+  public static UniformContainerBase.Builder<?> fixed(TagKey<Item> tag, MaterialVariantId material) {
     return entry(tag, RandomMaterial.fixed(material));
   }
 }
