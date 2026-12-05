@@ -48,6 +48,7 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.neoforge.common.world.BiomeModifier;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
+import net.neoforged.neoforge.data.event.GatherDataRegistryEntriesEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent.Operation;
@@ -99,7 +100,6 @@ import slimeknights.tconstruct.world.block.SlimeVineBlock;
 import slimeknights.tconstruct.world.block.StickySlimeBlock;
 import slimeknights.tconstruct.world.data.MobEquipmentProvider;
 import slimeknights.tconstruct.world.data.SpawnEggTextureProvider;
-import slimeknights.tconstruct.common.data.BaseRecipeProvider;
 import slimeknights.tconstruct.world.data.WorldRecipeProvider;
 import slimeknights.tconstruct.world.entity.EnderSlimeEntity;
 import slimeknights.tconstruct.world.entity.SkySlimeEntity;
@@ -430,10 +430,15 @@ public final class TinkerWorld extends TinkerModule {
     event.addProvider(new SpawnEggTextureProvider(event.getGenerator().getPackOutput()));
   }
 
+  /** 26.3: recipes are datapack registry entries, generated through the recipe and advancement bootstraps */
+  @SubscribeEvent
+  void gatherDataRegistryEntries(final GatherDataRegistryEntriesEvent event) {
+    event.recipe(WorldRecipeProvider::new);
+  }
+
   @SubscribeEvent
   void gatherDataServer(final GatherDataEvent.Server event) {
     PackOutput packOutput = event.getGenerator().getPackOutput();
-    event.addProvider(new BaseRecipeProvider.Runner(packOutput, event.getLookupProvider(), "Tinkers' Construct World Recipes", WorldRecipeProvider::new));
     event.addProvider(new MobEquipmentProvider(packOutput));
   }
 

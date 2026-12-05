@@ -17,6 +17,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
+import net.neoforged.neoforge.data.event.GatherDataRegistryEntriesEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
@@ -198,7 +199,6 @@ import slimeknights.tconstruct.tables.TinkerTables;
 import slimeknights.tconstruct.tools.data.EnchantmentToModifierProvider;
 import slimeknights.tconstruct.tools.data.FluidEffectProvider;
 import slimeknights.tconstruct.tools.data.ModifierProvider;
-import slimeknights.tconstruct.common.data.BaseRecipeProvider;
 import slimeknights.tconstruct.tools.data.ModifierRecipeProvider;
 import slimeknights.tconstruct.tools.entity.CustomFireball;
 import slimeknights.tconstruct.tools.entity.FluidEffectProjectile;
@@ -1091,11 +1091,16 @@ public final class TinkerModifiers extends TinkerModule {
     EntityModifierCapability.registerEntityPredicate(entity -> entity instanceof Projectile);
   }
 
+  /** 26.3: recipes are datapack registry entries, generated through the recipe and advancement bootstraps */
+  @SubscribeEvent
+  void gatherDataRegistryEntries(final GatherDataRegistryEntriesEvent event) {
+    event.recipe(ModifierRecipeProvider::new);
+  }
+
   @SubscribeEvent
   void gatherDataServer(final GatherDataEvent.Server event) {
     PackOutput packOutput = event.getGenerator().getPackOutput();
     event.addProvider(new ModifierProvider(packOutput));
-    event.addProvider(new BaseRecipeProvider.Runner(packOutput, event.getLookupProvider(), "Tinkers' Construct Modifier Recipes", ModifierRecipeProvider::new));
     event.addProvider(new FluidEffectProvider(packOutput));
     event.addProvider(new ModifierTagProvider(packOutput));
     event.addProvider(new EnchantmentToModifierProvider(packOutput));

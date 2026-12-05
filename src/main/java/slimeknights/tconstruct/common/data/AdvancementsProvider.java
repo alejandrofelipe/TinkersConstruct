@@ -2,9 +2,6 @@ package slimeknights.tconstruct.common.data;
 
 import net.minecraft.world.item.equipment.ArmorType;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.mojang.serialization.JsonOps;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementRequirements;
@@ -25,13 +22,13 @@ import net.minecraft.advancements.triggers.PlayerTrigger;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.data.CachedOutput;
-import net.minecraft.data.PackOutput;
-import net.minecraft.data.PackOutput.Target;
+import net.minecraft.data.advancements.AdvancementSubProvider;
+import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.RegistryDataLoader;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
@@ -48,7 +45,8 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.neoforged.neoforge.common.conditions.ICondition;
-import slimeknights.mantle.data.GenericDataProvider;
+import net.neoforged.neoforge.registries.DataPackRegistriesHooks;
+import slimeknights.mantle.data.DatagenComponents;
 import slimeknights.mantle.data.predicate.IJsonPredicate;
 import slimeknights.mantle.registration.object.ItemObject;
 import slimeknights.tconstruct.TConstruct;
@@ -91,13 +89,10 @@ import slimeknights.tconstruct.world.TinkerWorld;
 import slimeknights.tconstruct.world.block.FoliageType;
 
 import org.jspecify.annotations.Nullable;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import net.minecraft.world.entity.EntityTypes;
 
 /**
@@ -107,29 +102,47 @@ import net.minecraft.world.entity.EntityTypes;
  * Tool matching in advancements goes through the {@code tconstruct:tool} {@link net.minecraft.core.component.predicates.DataComponentPredicate}
  * bridge ({@link TinkerItemPredicates#TOOL}); see {@link #toolCriterion}. Only the {@code tools/} tinkering path is
  * generated here — the other categories and config-gated advancements are a separate sub-project.
+ * <p>
+ * 26.3: advancements are datapack registry entries, so this is an {@link AdvancementSubProvider} registered through
+ * {@code GatherDataRegistryEntriesEvent#advancement}; each advancement is registered into the bootstrap context (config gates as
+ * registration conditions) instead of being written as JSON by a data provider.
  */
-public class AdvancementsProvider extends GenericDataProvider {
-  private final CompletableFuture<HolderLookup.Provider> registries;
-  private final List<AdvancementHolder> advancements = new ArrayList<>();
-  /** Config-gating: conditions to attach to an advancement id via {@code neoforge:conditions} (replaces ConditionalAdvancement). */
-  private final Map<Identifier, List<ICondition>> conditions = new HashMap<>();
+public class AdvancementsProvider extends AdvancementSubProvider {
   /** Structure holder getter from the datagen registry set (island advancements resolve ResourceKey→Holder here). */
-  private HolderGetter<Structure> structures;
+  private final HolderGetter<Structure> structures;
   /** Item holder getter from the datagen registry set; resolves item tags lazily (BuiltInRegistries has none bound at datagen). */
-  private HolderGetter<Item> items;
+  private final HolderGetter<Item> items;
+  /** Block holder getter, for placed block criteria */
+  private final HolderGetter<Block> blocks;
+  /** Loot table holder getter, for loot rewards */
+  private final HolderGetter<LootTable> lootTables;
 
-  public AdvancementsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
-    super(output, Target.DATA_PACK, "advancement");
-    this.registries = registries;
+  public AdvancementsProvider(BootstrapContext<Advancement> output) {
+    super(output);
+    this.structures = output.lookup(Registries.STRUCTURE);
+    this.items = output.lookup(Registries.ITEM);
+    this.blocks = output.lookup(Registries.BLOCK);
+    this.lootTables = output.lookup(Registries.LOOT_TABLE);
+    // the display stacks below need bound item components; registry bootstraps run before any GatherDataEvent listener could bind them
+    DatagenComponents.bind(bootstrapLookup(output));
   }
 
+  /**
+   * Creates a lookup provider over every static and world registry visible to the bootstrap context, including Tinkers' own world entries
+   * (trim materials), for {@link DatagenComponents#bind(HolderLookup.Provider)}.
+   */
+  private static HolderLookup.Provider bootstrapLookup(BootstrapContext<?> context) {
+    return HolderLookup.Provider.create(
+      Stream.<ResourceKey<? extends Registry<?>>>concat(BuiltInRegistries.REGISTRY.registryKeySet().stream(), DataPackRegistriesHooks.getWorldRegistriesWithDimensions().map(RegistryDataLoader.RegistryData::key))
+            .distinct()
+            .flatMap(key -> context.holderLookup(key).stream())
+            // the bootstrap answers with the registry lookups of its build state
+            .map(lookup -> (HolderLookup.RegistryLookup<?>) lookup));
+  }
+
+  /** Generates and registers all advancements */
   @Override
-  public String getName() {
-    return "Tinkers' Construct Advancements";
-  }
-
-  /** Generates all advancements into {@link #advancements} */
-  protected void generate() {
+  public void generate() {
     // tinkering path
     AdvancementHolder materialsAndYou = builder(TinkerCommons.materialsAndYou, resource("tools/materials_and_you"), resource("gui/advancement_background"), AdvancementType.TASK, builder ->
       builder.addCriterion("crafted_book", hasItem(TinkerCommons.materialsAndYou)));
@@ -466,29 +479,7 @@ public class AdvancementsProvider extends GenericDataProvider {
     // internal advancements
     hiddenBuilder(resource("internal/starting_book"), ConfigEnabledCondition.SPAWN_WITH_BOOK, builder -> {
       builder.addCriterion("tick", tickCriterion());
-      builder.rewards(AdvancementRewards.Builder.loot(ResourceKey.create(Registries.LOOT_TABLE, resource("gameplay/starting_book"))));
-    });
-  }
-
-  @Override
-  public CompletableFuture<?> run(CachedOutput cache) {
-    return this.registries.thenCompose(provider -> {
-      this.advancements.clear();
-      this.conditions.clear();
-      this.structures = provider.lookupOrThrow(Registries.STRUCTURE);
-      this.items = provider.lookupOrThrow(Registries.ITEM);
-      generate();
-      // NeoForge's datagen provider overrides createSerializationContext to recognise built-in (mod) item
-      // holders; RegistryOps.create(..) would not, failing HolderSet serialization ("not valid in registry set").
-      RegistryOps<JsonElement> ops = provider.createSerializationContext(JsonOps.INSTANCE);
-      return allOf(this.advancements.stream().map(holder -> {
-        JsonObject json = Advancement.CODEC.encodeStart(ops, holder.value()).getOrThrow().getAsJsonObject();
-        List<ICondition> conds = this.conditions.get(holder.id());
-        if (conds != null && !conds.isEmpty()) {
-          json.add("neoforge:conditions", ICondition.LIST_CODEC.encodeStart(ops, conds).getOrThrow());
-        }
-        return saveJson(cache, holder.id(), json);
-      }));
+      builder.rewards(AdvancementRewards.Builder.loot(lootTables.getOrThrow(ResourceKey.create(Registries.LOOT_TABLE, resource("gameplay/starting_book")))));
     });
   }
 
@@ -513,7 +504,7 @@ public class AdvancementsProvider extends GenericDataProvider {
     return builder(ItemStackTemplate.fromNonEmptyStack(display), name, parent, null, frame, consumer);
   }
 
-  /** Core builder: builds, registers into {@link #advancements}, and returns the holder for use as a parent. 26.1: the icon is a template */
+  /** Core builder: builds, registers into the bootstrap context, and returns the holder for use as a parent. 26.1: the icon is a template */
   protected AdvancementHolder builder(ItemStackTemplate display, Identifier name, @Nullable AdvancementHolder parent, @Nullable Identifier background, AdvancementType frame, Consumer<Advancement.Builder> consumer) {
     Advancement.Builder builder = Advancement.Builder.advancement();
     if (parent != null) {
@@ -528,7 +519,7 @@ public class AdvancementsProvider extends GenericDataProvider {
       Optional.ofNullable(background).map(ClientAsset.ResourceTexture::new), frame, true, frame != AdvancementType.TASK, false));
     consumer.accept(builder);
     AdvancementHolder holder = builder.build(name);
-    this.advancements.add(holder);
+    holder.register(this.output);
     return holder;
   }
 
@@ -538,8 +529,7 @@ public class AdvancementsProvider extends GenericDataProvider {
     builder.requirements(AdvancementRequirements.Strategy.AND);
     consumer.accept(builder);
     AdvancementHolder holder = builder.build(name);
-    this.advancements.add(holder);
-    this.conditions.put(name, List.of(condition));
+    holder.register(this.output, condition);
     return holder;
   }
 
@@ -578,8 +568,8 @@ public class AdvancementsProvider extends GenericDataProvider {
   }
 
   /** Criterion for placing a block (melter/alloyer structures). */
-  protected static Criterion<?> placedBlockCriterion(Block block) {
-    return ItemUsedOnLocationTrigger.TriggerInstance.placedBlock(block);
+  protected Criterion<?> placedBlockCriterion(Block block) {
+    return ItemUsedOnLocationTrigger.TriggerInstance.placedBlock(blocks, block);
   }
 
   /** Criterion for opening a Tinkers container (smeltery/foundry structure). */

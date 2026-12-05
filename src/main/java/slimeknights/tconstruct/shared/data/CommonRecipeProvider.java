@@ -2,7 +2,9 @@ package slimeknights.tconstruct.shared.data;
 
 import slimeknights.tconstruct.library.recipe.ingredient.LazyTagIngredient;
 
-import net.minecraft.core.HolderLookup;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.data.worldgen.BootstrapContext;
+import net.minecraft.advancements.Advancement;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeCategory;
@@ -38,13 +40,8 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 public class CommonRecipeProvider extends BaseRecipeProvider implements ICommonRecipeHelper {
-  public CommonRecipeProvider(HolderLookup.Provider registries, RecipeOutput output) {
-    super(registries, output);
-  }
-
-  @Override
-  public String getName() {
-    return "Tinkers' Construct Common Recipes";
+  public CommonRecipeProvider(BootstrapContext<Recipe<?>> recipes, BootstrapContext<Advancement> advancements) {
+    super(recipes, advancements);
   }
 
   @Override

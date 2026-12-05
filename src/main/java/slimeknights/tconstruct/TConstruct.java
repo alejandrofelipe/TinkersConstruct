@@ -1,15 +1,21 @@
 package slimeknights.tconstruct;
 
 import net.minecraft.core.HolderLookup.Provider;
+import net.minecraft.core.Registry;
 import net.minecraft.core.RegistrySetBuilder;
+import net.minecraft.core.registries.MultiRegistryBootstrap;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.core.registries.SingleRegistryBootstrap;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.neoforge.common.data.DatapackBuiltinEntriesProvider;
+import net.neoforged.neoforge.data.event.DatapackRegistryGatherer;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
+import net.neoforged.neoforge.data.event.GatherDataRegistryEntriesEvent;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -219,22 +225,49 @@ public class TConstruct {
 
   // PORT 1.21.4: GatherDataEvent split into nested Server/Client events; ExistingFileHelper + includeServer/includeClient
   // were removed. All of Tinkers' core datagen here is server-side (datapack registries, tags, loot, advancements).
+  /**
+   * 26.3 (D-DATAGEN): datapack registry entries are generated through registry bootstraps gathered by this event, in both data runs:
+   * the world layer (damage types, worldgen, trim materials, villager trades) and the reloadable layer (loot tables, advancements; the
+   * module recipe providers register themselves). NeoForge writes them and adds them to the lookups of {@link GatherDataEvent}.
+   */
   @SubscribeEvent
-  static void gatherDataServer(final GatherDataEvent.Server event) {
-    PackOutput packOutput = event.getGenerator().getPackOutput();
-    CompletableFuture<Provider> lookupProvider = event.getLookupProvider();
-
-    // its sometimes cleaner to splitup different registry sets to their own classes, combine them here into a single provider
-    RegistrySetBuilder registrySetBuilder = new RegistrySetBuilder();
+  static void gatherDataRegistryEntries(final GatherDataRegistryEntriesEvent event) {
+    // the providers below are written against RegistrySetBuilder#add, which has the same shape as the gatherer's
+    RegistrySetBuilder registrySetBuilder = forwardTo(event);
     DamageTypeProvider.register(registrySetBuilder);
     WorldgenProvider.register(registrySetBuilder);
     TrimMaterialProvider.register(registrySetBuilder);
     VillagerTradeProvider.register(registrySetBuilder);
-    DatapackBuiltinEntriesProvider datapackRegistryProvider = new DatapackBuiltinEntriesProvider(packOutput, lookupProvider, registrySetBuilder, Set.of(MOD_ID));
-    event.addProvider(datapackRegistryProvider);
+    event.add(Registries.LOOT_TABLE, new TConstructLootTableProvider());
+    event.advancement(AdvancementsProvider::new);
+  }
+
+  /** Creates a registry set builder that hands every bootstrap added to it to the given gatherer */
+  private static RegistrySetBuilder forwardTo(DatapackRegistryGatherer gatherer) {
+    return new RegistrySetBuilder() {
+      @Override
+      public <T> RegistrySetBuilder add(ResourceKey<? extends Registry<T>> key, SingleRegistryBootstrap<T> bootstrap) {
+        gatherer.add(key, bootstrap);
+        return this;
+      }
+
+      @Override
+      public RegistrySetBuilder add(MultiRegistryBootstrap bootstrap) {
+        gatherer.add(bootstrap);
+        return this;
+      }
+    };
+  }
+
+  @SubscribeEvent
+  static void gatherDataServer(final GatherDataEvent.Server event) {
+    PackOutput packOutput = event.getGenerator().getPackOutput();
+    // 26.3: the world lookup holds Tinkers' own world layer entries (gathered above)
+    CompletableFuture<Provider> lookupProvider = event.getWorldLookupProvider();
     // 26.1 (D-DATAGEN): display stacks (tool render stacks, filled tanks) need bound default components; Tinkers items reference its own
-    // datapack entries (trim materials), so bind from the full registry provider. Every provider runs after this event.
-    DatagenComponents.bind(datapackRegistryProvider.getRegistryProvider());
+    // datapack entries (trim materials), so bind from the full registry provider. Every data provider runs after this event (the registry
+    // bootstraps do not: AdvancementsProvider binds for itself).
+    DatagenComponents.bind(lookupProvider);
 
     // tags
     BlockTagProvider blockTags = new BlockTagProvider(packOutput, lookupProvider);
@@ -247,13 +280,10 @@ public class TConstruct {
     event.addProvider(new EnchantmentTagProvider(packOutput, lookupProvider));
     event.addProvider(new MenuTypeTagProvider(packOutput, lookupProvider));
     event.addProvider(new PotionTagProvider(packOutput, lookupProvider));
-    event.addProvider(new DamageTypeTagProvider(packOutput, datapackRegistryProvider.getRegistryProvider()));
-    event.addProvider(new VillagerTradeTagProvider(packOutput, datapackRegistryProvider.getRegistryProvider()));
+    event.addProvider(new DamageTypeTagProvider(packOutput, lookupProvider));
+    event.addProvider(new VillagerTradeTagProvider(packOutput, lookupProvider));
 
     // other datagen
-    event.addProvider(new TConstructLootTableProvider(packOutput, lookupProvider));
-    // uses the datapack registry provider (not the base lookupProvider) so world-structure advancements resolve Tinkers structures
-    event.addProvider(new AdvancementsProvider(packOutput, datapackRegistryProvider.getRegistryProvider()));
     event.addProvider(new GlobalLootModifiersProvider(packOutput, lookupProvider));
     event.addProvider(new LootTableInjectionProvider(packOutput));
     event.addProvider(new ConfigurationDataProvider(packOutput));

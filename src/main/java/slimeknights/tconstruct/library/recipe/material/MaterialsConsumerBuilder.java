@@ -10,6 +10,7 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.neoforged.neoforge.common.conditions.ICondition;
+import slimeknights.mantle.recipe.data.DelegatingRecipeOutput;
 import slimeknights.mantle.recipe.data.ConsumerWrapperBuilder;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariantId;
 
@@ -64,7 +65,7 @@ public class MaterialsConsumerBuilder {
   }
 
   /** Recipe output that wraps a vanilla crafting recipe into a material variant before forwarding */
-  private record Wrapped(RecipeOutput delegate, List<Ingredient> parts, int partCount, List<MaterialVariantId> materials) implements RecipeOutput {
+  private record Wrapped(RecipeOutput delegate, List<Ingredient> parts, int partCount, List<MaterialVariantId> materials) implements DelegatingRecipeOutput {
     @Override
     public void accept(ResourceKey<Recipe<?>> id, Recipe<?> recipe, @Nullable AdvancementHolder advancement, ICondition... conditions) {
       Recipe<?> wrapped;
@@ -76,16 +77,6 @@ public class MaterialsConsumerBuilder {
         wrapped = recipe;
       }
       delegate.accept(id, wrapped, advancement, conditions);
-    }
-
-    @Override
-    public net.minecraft.advancements.Advancement.Builder advancement() {
-      return delegate.advancement();
-    }
-
-    @Override
-    public void includeRootAdvancement() {
-      delegate.includeRootAdvancement();
     }
   }
 }

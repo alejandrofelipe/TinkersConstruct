@@ -16,7 +16,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
-import net.neoforged.neoforge.data.event.GatherDataEvent;
+import net.neoforged.neoforge.data.event.GatherDataRegistryEntriesEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
@@ -29,7 +29,6 @@ import slimeknights.tconstruct.gadgets.block.FoodCakeBlock.EffectCombination;
 import slimeknights.tconstruct.gadgets.block.InvertedCakeBlock;
 import slimeknights.tconstruct.gadgets.block.PunjiBlock;
 import slimeknights.tconstruct.gadgets.capability.PiggybackCapability;
-import slimeknights.tconstruct.common.data.BaseRecipeProvider;
 import slimeknights.tconstruct.gadgets.data.GadgetRecipeProvider;
 import slimeknights.tconstruct.gadgets.entity.EFLNEntity;
 import slimeknights.tconstruct.gadgets.entity.FancyItemFrameEntity;
@@ -169,9 +168,10 @@ public final class TinkerGadgets extends TinkerModule {
     });
   }
 
+  /** 26.3: recipes are datapack registry entries, generated through the recipe and advancement bootstraps */
   @SubscribeEvent
-  void gatherDataServer(final GatherDataEvent.Server event) {
-    event.addProvider(new BaseRecipeProvider.Runner(event.getGenerator().getPackOutput(), event.getLookupProvider(), "Tinkers' Construct Gadget Recipes", GadgetRecipeProvider::new));
+  void gatherDataRegistryEntries(final GatherDataRegistryEntriesEvent event) {
+    event.recipe(GadgetRecipeProvider::new);
   }
 
   /** Adds all relevant items to the creative tab, called by general tab */

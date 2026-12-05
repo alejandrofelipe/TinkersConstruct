@@ -2,7 +2,9 @@ package slimeknights.tconstruct.smeltery.data;
 
 import slimeknights.tconstruct.library.recipe.ingredient.LazyTagIngredient;
 
-import net.minecraft.core.HolderLookup;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.data.worldgen.BootstrapContext;
+import net.minecraft.advancements.Advancement;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -124,13 +126,8 @@ import net.minecraft.world.item.DyeColor;
 
 @SuppressWarnings("removal")
 public class SmelteryRecipeProvider extends BaseRecipeProvider implements ISmelteryRecipeHelper, ICommonRecipeHelper {
-  public SmelteryRecipeProvider(HolderLookup.Provider registries, RecipeOutput output) {
-    super(registries, output);
-  }
-
-  @Override
-  public String getName() {
-    return "Tinkers' Construct Smeltery Recipes";
+  public SmelteryRecipeProvider(BootstrapContext<Recipe<?>> recipes, BootstrapContext<Advancement> advancements) {
+    super(recipes, advancements);
   }
 
   @Override

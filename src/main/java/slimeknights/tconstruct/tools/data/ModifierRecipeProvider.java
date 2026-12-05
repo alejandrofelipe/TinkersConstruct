@@ -2,7 +2,9 @@ package slimeknights.tconstruct.tools.data;
 
 import slimeknights.tconstruct.library.recipe.ingredient.LazyTagIngredient;
 
-import net.minecraft.core.HolderLookup;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.data.worldgen.BootstrapContext;
+import net.minecraft.advancements.Advancement;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.resources.Identifier;
@@ -98,13 +100,8 @@ import static slimeknights.tconstruct.library.recipe.melting.IMeltingRecipe.getT
 import net.minecraft.world.entity.EntityTypes;
 
 public class ModifierRecipeProvider extends BaseRecipeProvider {
-  public ModifierRecipeProvider(HolderLookup.Provider registries, RecipeOutput output) {
-    super(registries, output);
-  }
-
-  @Override
-  public String getName() {
-    return "Tinkers' Construct Modifier Recipes";
+  public ModifierRecipeProvider(BootstrapContext<Recipe<?>> recipes, BootstrapContext<Advancement> advancements) {
+    super(recipes, advancements);
   }
 
   @Override

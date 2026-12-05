@@ -1,6 +1,8 @@
 package slimeknights.tconstruct.world.data;
 
+import net.minecraft.core.Holder;
 import net.minecraft.core.RegistrySetBuilder;
+import net.minecraft.core.registries.SingleRegistryBootstrap;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.resources.ResourceKey;
@@ -14,11 +16,10 @@ import slimeknights.tconstruct.tools.TinkerTools;
 import slimeknights.tconstruct.world.logic.AncientToolTradeFunction;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.IntStream;
 
 /** Datagen for villager trades (26.1: trades are datapack registry entries) */
-public class VillagerTradeProvider implements RegistrySetBuilder.RegistryBootstrap<VillagerTrade> {
+public class VillagerTradeProvider implements SingleRegistryBootstrap<VillagerTrade> {
   /**
    * Wandering trader trades selling a random ancient tool, {@code tconstruct:ancient_tool_1} to {@code _6}, all in {@code #minecraft:wandering_trader/uncommon}.
    * Copy {@code k} (index {@code k - 1}) is enabled when the config weight is at least {@code k}: the uncommon set picks 2 of its entries without duplicates
@@ -40,9 +41,11 @@ public class VillagerTradeProvider implements RegistrySetBuilder.RegistryBootstr
     // the item modifier replaces the given item with a random tool from the trader tools tag and adds the tier-based cost to
     // the base cost of 0 emeralds; same offer as the 1.21.11 listing (1 use, 15 xp, price multiplier 1)
     for (int i = 0; i < ANCIENT_TOOL.size(); i++) {
-      context.register(ANCIENT_TOOL.get(i), new VillagerTrade(
-        new TradeCost(Items.EMERALD, 0), new ItemStackTemplate(TinkerTools.warPick.asItem()), 1, 15, 1f,
-        Optional.of(ConfigEnabledCondition.WANDERER_ANCIENT_TOOL.get(i)), List.of(AncientToolTradeFunction.builder().build())));
+      // 26.3: the constructor is private, the builder takes the same values (number providers and the condition become holders)
+      context.register(ANCIENT_TOOL.get(i), VillagerTrade.builder(new TradeCost(Items.EMERALD, 0), new ItemStackTemplate(TinkerTools.warPick.asItem()), 1, 15, 1f)
+        .merchantPredicate(Holder.direct(ConfigEnabledCondition.WANDERER_ANCIENT_TOOL.get(i)))
+        .addModifier(AncientToolTradeFunction.builder())
+        .build());
     }
   }
 }

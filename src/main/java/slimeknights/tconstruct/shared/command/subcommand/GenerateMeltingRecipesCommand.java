@@ -16,6 +16,8 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeOutput;
@@ -80,6 +82,7 @@ import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /** Generates melting recipes based on crafting recipes */
 public class GenerateMeltingRecipesCommand {
@@ -151,7 +154,8 @@ public class GenerateMeltingRecipesCommand {
       public void accept(ResourceKey<Recipe<?>> id, Recipe<?> recipe, @Nullable AdvancementHolder advancement, ICondition... conditions) {
         Identifier location = id.identifier();
         Path path = data.resolve(location.getNamespace() + "/recipe/" + location.getPath() + ".json");
-        JsonElement json = Recipe.CODEC.encodeStart(jsonOps, recipe).getOrThrow(JsonParseException::new);
+        // 26.3: Recipe.CODEC is a holder codec (registry reference or inline), the file holds the inline recipe
+        JsonElement json = Recipe.DIRECT_CODEC.encodeStart(jsonOps, recipe).getOrThrow(JsonParseException::new);
         if (GeneratePackHelper.saveJson(json, path)) {
           successes.increment();
         }
@@ -163,9 +167,16 @@ public class GenerateMeltingRecipesCommand {
         return Advancement.Builder.recipeAdvancement();
       }
 
+      // 26.3: RecipeOutput is a BootstrapContextAccess; in game the lookups come from the level's registries
       @Override
-      public void includeRootAdvancement() {
-        // 1.21.4: RecipeOutput requires this; generated melting recipes emit no advancements, so it is a no-op
+      public <S> HolderGetter<S> lookup(ResourceKey<? extends Registry<? extends S>> key) {
+        return access.lookupOrThrow(key);
+      }
+
+      @Deprecated
+      @Override
+      public <S> Stream<Holder.Reference<S>> listContextElements(ResourceKey<? extends Registry<? extends S>> key) {
+        return access.<S>lookupOrThrow(key).listElements();
       }
     };
 

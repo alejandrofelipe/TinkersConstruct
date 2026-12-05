@@ -29,6 +29,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
+import net.neoforged.neoforge.data.event.GatherDataRegistryEntriesEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
@@ -123,7 +124,6 @@ import slimeknights.tconstruct.smeltery.block.entity.controller.FoundryBlockEnti
 import slimeknights.tconstruct.smeltery.block.entity.controller.MelterBlockEntity;
 import slimeknights.tconstruct.smeltery.block.entity.controller.SmelteryBlockEntity;
 import slimeknights.tconstruct.smeltery.data.FluidContainerTransferProvider;
-import slimeknights.tconstruct.common.data.BaseRecipeProvider;
 import slimeknights.tconstruct.smeltery.data.SmelteryRecipeProvider;
 import slimeknights.tconstruct.smeltery.item.CopperCanItem;
 import slimeknights.tconstruct.smeltery.item.DummyMaterialItem;
@@ -519,11 +519,16 @@ public final class TinkerSmeltery extends TinkerModule {
     });
   }
 
+  /** 26.3: recipes are datapack registry entries, generated through the recipe and advancement bootstraps */
+  @SubscribeEvent
+  void gatherDataRegistryEntries(final GatherDataRegistryEntriesEvent event) {
+    event.recipe(SmelteryRecipeProvider::new);
+  }
+
   @SubscribeEvent
   void gatherDataServer(final GatherDataEvent.Server event) {
     PackOutput packOutput = event.getGenerator().getPackOutput();
-    event.addProvider(new BaseRecipeProvider.Runner(packOutput, event.getLookupProvider(), "Tinkers' Construct Smeltery Recipes", SmelteryRecipeProvider::new));
-    event.addProvider(new FluidContainerTransferProvider(packOutput, event.getLookupProvider()));
+    event.addProvider(new FluidContainerTransferProvider(packOutput, event.getWorldLookupProvider()));
     event.addProvider(new GameTestStructureProvider(packOutput));
   }
 

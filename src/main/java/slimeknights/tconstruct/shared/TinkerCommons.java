@@ -32,6 +32,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.level.storage.loot.entries.LootPoolEntryContainer;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
+import net.neoforged.neoforge.data.event.GatherDataRegistryEntriesEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
@@ -84,7 +85,6 @@ import slimeknights.tconstruct.shared.block.SoulGlassPaneBlock;
 import slimeknights.tconstruct.shared.block.WaxedPlatformBlock;
 import slimeknights.tconstruct.shared.block.WeatheringPlatformBlock;
 import slimeknights.tconstruct.shared.command.TConstructCommand;
-import slimeknights.tconstruct.common.data.BaseRecipeProvider;
 import slimeknights.tconstruct.shared.data.CommonRecipeProvider;
 import slimeknights.tconstruct.shared.inventory.BlockContainerOpenedTrigger;
 import slimeknights.tconstruct.shared.item.CheeseBlockItem;
@@ -248,7 +248,7 @@ public final class TinkerCommons extends TinkerModule {
   @SubscribeEvent
   void gatherDataClient(final GatherDataEvent.Client event) {
     PackOutput output = event.getGenerator().getPackOutput();
-    CompletableFuture<HolderLookup.Provider> lookupProvider = event.getLookupProvider();
+    CompletableFuture<HolderLookup.Provider> lookupProvider = event.getWorldLookupProvider();
     ResourceManager resourceManager = event.getResourceManager(PackType.CLIENT_RESOURCES);
     event.addProvider(new ModelSpriteProvider(output, resourceManager));
     event.addProvider(new TinkerSpriteSourceProvider(output, lookupProvider));
@@ -258,9 +258,10 @@ public final class TinkerCommons extends TinkerModule {
     event.addProvider(new RenderItemProvider(output));
   }
 
+  /** 26.3: recipes are datapack registry entries, generated through the recipe and advancement bootstraps */
   @SubscribeEvent
-  void gatherDataServer(final GatherDataEvent.Server event) {
-    event.addProvider(new BaseRecipeProvider.Runner(event.getGenerator().getPackOutput(), event.getLookupProvider(), "Tinkers' Construct Common Recipes", CommonRecipeProvider::new));
+  void gatherDataRegistryEntries(final GatherDataRegistryEntriesEvent event) {
+    event.recipe(CommonRecipeProvider::new);
   }
 
   /** Adds all relevant items to the creative tab */

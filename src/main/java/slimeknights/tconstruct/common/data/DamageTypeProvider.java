@@ -1,6 +1,7 @@
 package slimeknights.tconstruct.common.data;
 
 import net.minecraft.core.RegistrySetBuilder;
+import net.minecraft.core.registries.SingleRegistryBootstrap;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.world.damagesource.DamageEffects;
@@ -35,7 +36,7 @@ import static slimeknights.tconstruct.common.TinkerDamageTypes.UPDATE_HEALTH;
 import static slimeknights.tconstruct.common.TinkerDamageTypes.WATER;
 
 /** Datagen for damage types */
-public class DamageTypeProvider implements RegistrySetBuilder.RegistryBootstrap<DamageType> {
+public class DamageTypeProvider implements SingleRegistryBootstrap<DamageType> {
   private DamageTypeProvider() {}
 
   /** Registers this provider with the registry set builder */

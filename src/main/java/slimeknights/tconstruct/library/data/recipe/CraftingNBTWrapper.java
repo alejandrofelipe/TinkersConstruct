@@ -1,6 +1,5 @@
 package slimeknights.tconstruct.library.data.recipe;
 
-import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponentType;
@@ -12,11 +11,10 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.neoforged.neoforge.common.conditions.ICondition;
+import slimeknights.mantle.recipe.data.DelegatingRecipeOutput;
 
 import org.jspecify.annotations.Nullable;
 
-import java.util.Map;
-import java.util.Optional;
 
 /**
  * Helper to add data components to a vanilla recipe result during datagen.
@@ -25,20 +23,15 @@ import java.util.Optional;
  * whose result {@link ItemStack} carries data components directly, so this wraps a {@link RecipeOutput}
  * and applies a {@link DataComponentPatch} to the result of each recipe it forwards.
  */
-public record CraftingNBTWrapper(RecipeOutput original, DataComponentPatch patch) implements RecipeOutput {
+public record CraftingNBTWrapper(RecipeOutput original, DataComponentPatch patch) implements DelegatingRecipeOutput {
   @Override
-  public Advancement.Builder advancement() {
-    return original.advancement();
+  public RecipeOutput delegate() {
+    return original;
   }
 
   @Override
   public void accept(ResourceKey<Recipe<?>> id, Recipe<?> recipe, @Nullable AdvancementHolder advancement, ICondition... conditions) {
     original.accept(id, applyPatch(recipe), advancement, conditions);
-  }
-
-  @Override
-  public void includeRootAdvancement() {
-    original.includeRootAdvancement();
   }
 
   /** Applies the stored component patch to the recipe's result, where the recipe type exposes one */
@@ -62,15 +55,12 @@ public record CraftingNBTWrapper(RecipeOutput original, DataComponentPatch patch
     return new ItemStackTemplate(result.item(), result.count(), builder.build());
   }
 
-  /** Copies every set or removed component of the patch into the builder */
-  @SuppressWarnings({"unchecked", "rawtypes"})
+  /** Copies every set or removed component of the patch into the builder. 26.3: the patch has no entry set, {@link DataComponentPatch#split()} gives both parts */
   private static void addAll(DataComponentPatch.Builder builder, DataComponentPatch patch) {
-    for (Map.Entry<DataComponentType<?>,Optional<?>> entry : patch.keySet()) {
-      if (entry.getValue().isPresent()) {
-        builder.set((DataComponentType) entry.getKey(), entry.getValue().get());
-      } else {
-        builder.remove(entry.getKey());
-      }
+    DataComponentPatch.SplitResult split = patch.split();
+    builder.set(split.added());
+    for (DataComponentType<?> removed : split.removed()) {
+      builder.remove(removed);
     }
   }
 
