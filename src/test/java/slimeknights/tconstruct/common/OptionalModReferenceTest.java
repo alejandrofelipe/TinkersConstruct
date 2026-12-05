@@ -59,8 +59,8 @@ class OptionalModReferenceTest {
     }
   }
   /**
-   * Every optional mod. A mod with no build for the current Minecraft version is excluded (Immersive Engineering since 1.21.4; the M9
-   * plan excludes JSON Things on 26.3): its dependency is commented out in {@code build.gradle}, so its marker class disappears from
+   * Every optional mod. A mod with no build for the current Minecraft version is excluded (Immersive Engineering since 1.21.4, JSON
+   * Things since 26.3): its dependency is commented out in {@code build.gradle}, so its marker class disappears from
    * the classpath and {@link #excludedMods_leaveNoTrace()} checks that no Tinkers code for it is left behind.
    */
   private static final List<OptionalMod> OPTIONAL_MODS = List.of(
@@ -322,8 +322,10 @@ class OptionalModReferenceTest {
 
   @Test
   void excludedMods_classification() {
-    // control for the marker classes: Immersive Engineering has no build since 1.21.4, JEI is always compiled against
+    // control for the marker classes: Immersive Engineering has no build since 1.21.4, JSON Things none since 26.3, JEI is always compiled
+    // against. Re-adding an excluded mod's dependency must update this control together with its plugin sources.
     assertThat(mod("Immersive Engineering").excluded()).as("Immersive Engineering excluded").isTrue();
+    assertThat(mod("JSON Things").excluded()).as("JSON Things excluded").isTrue();
     assertThat(mod("JEI").excluded()).as("JEI excluded").isFalse();
   }
 

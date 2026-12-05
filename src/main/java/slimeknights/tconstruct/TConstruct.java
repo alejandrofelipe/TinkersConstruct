@@ -57,7 +57,6 @@ import slimeknights.tconstruct.library.tools.definition.ToolDefinitionLoader;
 import slimeknights.tconstruct.library.tools.layout.StationSlotLayoutLoader;
 import slimeknights.tconstruct.library.utils.Util;
 import slimeknights.tconstruct.plugin.craftingtweaks.CraftingTweaksPlugin;
-import slimeknights.tconstruct.plugin.jsonthings.JsonThingsPlugin;
 import slimeknights.tconstruct.shared.TinkerAttributes;
 import slimeknights.tconstruct.shared.TinkerClient;
 import slimeknights.tconstruct.shared.TinkerCommons;
@@ -189,10 +188,11 @@ public class TConstruct {
     // if (modList.isLoaded("immersiveengineering")) {
     //   bus.register(new ImmersiveEngineeringPlugin());
     // }
+    // EXCLUDED since 26.3 (no JSON Things build for the current MC version) — re-add when one exists:
     // JSON Things: data-driven Tinkers items/blocks via thingpacks
-    if (modList.isLoaded("jsonthings")) {
-      JsonThingsPlugin.onConstruct();
-    }
+    // if (modList.isLoaded("jsonthings")) {
+    //   JsonThingsPlugin.onConstruct();
+    // }
     // Crafting Tweaks: convenience buttons on the crafting station
     if (modList.isLoaded("craftingtweaks")) {
       CraftingTweaksPlugin.onConstruct();

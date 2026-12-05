@@ -66,6 +66,9 @@ sourceSets {
         java {
             // EXCLUDED since 1.21.4: no Immersive Engineering build for the current MC version
             exclude 'slimeknights/tconstruct/plugin/ImmersiveEngineeringPlugin.java'
+            // EXCLUDED since 26.3: no JSON Things build for the current MC version (the plugin and its gametests)
+            exclude 'slimeknights/tconstruct/plugin/jsonthings/**'
+            exclude 'slimeknights/tconstruct/gametest/JsonThingsGameTests.java'
         }
         resources {
             srcDirs "src/generated/resources"
@@ -256,13 +259,14 @@ tasks.register('cleanGameTestWorld', Delete) {
 }
 tasks.matching { it.name == 'runGameTestServer' }.configureEach { dependsOn 'cleanGameTestWorld' }
 
+// EXCLUDED since 26.3 (no JSON Things build for the current MC version) — re-add with the dependency and the plugin sources:
 // JSON Things reads thingpacks from <game dir>/thingpacks only, so the gametest server gets a fresh copy of the test pack
 // (JsonThingsGameTests) on every run
-tasks.register('prepareGameTestThingpacks', Sync) {
-    from file('src/gametest/thingpacks')
-    into file('run/gameTestServer/thingpacks')
-}
-tasks.matching { it.name == 'runGameTestServer' }.configureEach { dependsOn 'prepareGameTestThingpacks' }
+// tasks.register('prepareGameTestThingpacks', Sync) {
+//     from file('src/gametest/thingpacks')
+//     into file('run/gameTestServer/thingpacks')
+// }
+// tasks.matching { it.name == 'runGameTestServer' }.configureEach { dependsOn 'prepareGameTestThingpacks' }
 
 // SpawnEggTextureProvider tints Mojang's spawn egg template layers (assets/minecraft/textures/item/spawn_egg.png and
 // spawn_egg_overlay.png), removed from the game in 1.21.5. They are not committed: they are read from the 1.21.4 client jar
@@ -360,10 +364,12 @@ dependencies {
     // Balm pulls kuma-api (26.2.0.9 -> kuma-api 26.2.0.1, which boots fine; M8 Phase 5). 26.1.2 needed a runtime pin to a newer kuma-api:
     // Balm 26.1.2.15's kuma-api 26.1.2.2 recursed in KeyMapping.kuma$getModifiers until the client crashed at startup
 
+    // EXCLUDED since 26.3 (no JSON Things build for the current MC version; the maven directory ends at JsonThings-26.2); the
+    // plugin sources and JsonThingsGameTests are excluded in sourceSets above — re-add the deps + sources when one exists.
     // JSON Things compat (optional, standalone). Artifact name embeds the MC version.
     // runtimeOnly so the plugin loads in dev runs (the gametest server loads the thingpack under src/gametest/thingpacks)
-    compileOnly "dev.gigaherz.jsonthings:JsonThings-${minecraft_version}:${jsonthings_version}"
-    runtimeOnly "dev.gigaherz.jsonthings:JsonThings-${minecraft_version}:${jsonthings_version}"
+    // compileOnly "dev.gigaherz.jsonthings:JsonThings-${minecraft_version}:${jsonthings_version}"
+    // runtimeOnly "dev.gigaherz.jsonthings:JsonThings-${minecraft_version}:${jsonthings_version}"
 
     // EXCLUDED since 1.21.4 (no Immersive Engineering build for the current MC version); the plugin source is excluded
     // in sourceSets above — re-add the deps + source when one exists.

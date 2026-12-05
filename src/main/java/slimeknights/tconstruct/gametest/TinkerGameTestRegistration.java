@@ -8,7 +8,6 @@ import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.resources.ResourceKey;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.gametest.GameTestHooks;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -51,10 +50,11 @@ public final class TinkerGameTestRegistration {
       return;
     }
     List<Class<?>> testClasses = new ArrayList<>(TEST_CLASSES);
-    // links against the JSON Things plugin, which only loads with the mod
-    if (ModList.get().isLoaded("jsonthings")) {
-      testClasses.add(JsonThingsGameTests.class);
-    }
+    // EXCLUDED since 26.3 (no JSON Things build for the current MC version; JsonThingsGameTests is excluded from the sources) — re-add
+    // when one exists. Links against the JSON Things plugin, which only loads with the mod:
+    // if (ModList.get().isLoaded("jsonthings")) {
+    //   testClasses.add(JsonThingsGameTests.class);
+    // }
     for (Class<?> clazz : testClasses) {
       for (Method method : clazz.getDeclaredMethods()) {
         TinkerGameTest test = method.getAnnotation(TinkerGameTest.class);
