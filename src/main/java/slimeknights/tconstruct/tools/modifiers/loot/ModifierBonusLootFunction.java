@@ -4,6 +4,7 @@ import com.google.common.collect.ImmutableSet;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.ItemStack;
@@ -20,8 +21,8 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
 import slimeknights.tconstruct.library.tools.helper.ModifierUtil;
 
-import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -59,8 +60,8 @@ public class ModifierBonusLootFunction extends LootItemConditionalFunction {
   /** If true, considers level 1 as bonus, if false considers level 1 as no bonus */
   private final boolean includeBase;
 
-  protected ModifierBonusLootFunction(List<LootItemCondition> conditions, ModifierId modifier, Formula formula, boolean includeBase) {
-    super(conditions);
+  protected ModifierBonusLootFunction(Optional<Holder<LootItemCondition>> condition, ModifierId modifier, Formula formula, boolean includeBase) {
+    super(condition);
     this.modifier = modifier;
     this.formula = formula;
     this.includeBase = includeBase;
@@ -68,7 +69,7 @@ public class ModifierBonusLootFunction extends LootItemConditionalFunction {
 
   /** Creates a generic builder */
   public static Builder<?> builder(ModifierId modifier, Formula formula, boolean includeBase) {
-    return simpleBuilder(conditions -> new ModifierBonusLootFunction(conditions, modifier, formula, includeBase));
+    return simpleBuilder(condition -> new ModifierBonusLootFunction(condition, modifier, formula, includeBase));
   }
 
   /** Creates a builder for the binomial with bonus formula */
@@ -99,7 +100,7 @@ public class ModifierBonusLootFunction extends LootItemConditionalFunction {
   @Override
   protected ItemStack run(ItemStack stack, LootContext context) {
     // 26.1: the tool parameter is an ItemInstance; tools are always stacks
-    int level = context.getParameter(LootContextParams.TOOL) instanceof ItemStack tool ? ModifierUtil.getModifierLevel(tool, modifier) : 0;
+    int level = context.getOptional(LootContextParams.TOOL) instanceof ItemStack tool ? ModifierUtil.getModifierLevel(tool, modifier) : 0;
     if (!includeBase) {
       level--;
     }

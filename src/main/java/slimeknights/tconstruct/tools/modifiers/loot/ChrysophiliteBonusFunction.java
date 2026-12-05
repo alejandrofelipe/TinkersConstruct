@@ -4,6 +4,7 @@ import com.google.common.collect.ImmutableSet;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.ItemStack;
@@ -20,8 +21,8 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import slimeknights.tconstruct.tools.modifiers.traits.skull.ChrysophiliteModifier;
 
-import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -55,15 +56,15 @@ public class ChrysophiliteBonusFunction extends LootItemConditionalFunction {
   private final Formula formula;
   /** If true, the includes the helmet in the level, if false level is just gold pieces */
   private final boolean includeBase;
-  protected ChrysophiliteBonusFunction(List<LootItemCondition> conditions, Formula formula, boolean includeBase) {
-    super(conditions);
+  protected ChrysophiliteBonusFunction(Optional<Holder<LootItemCondition>> condition, Formula formula, boolean includeBase) {
+    super(condition);
     this.formula = formula;
     this.includeBase = includeBase;
   }
 
   /** Creates a generic builder */
   public static Builder<?> builder(Formula formula, boolean includeBase) {
-    return simpleBuilder(conditions -> new ChrysophiliteBonusFunction(conditions, formula, includeBase));
+    return simpleBuilder(condition -> new ChrysophiliteBonusFunction(condition, formula, includeBase));
   }
 
   /** Creates a builder for the binomial with bonus formula */

@@ -5,6 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import lombok.experimental.Accessors;
+import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootContext;
@@ -21,6 +22,7 @@ import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 import slimeknights.tconstruct.library.tools.stat.ToolStats;
 
 import java.util.List;
+import java.util.Optional;
 
 /** Loot function to add data to a tool. */
 public class AddToolDataFunction extends LootItemConditionalFunction {
@@ -33,15 +35,15 @@ public class AddToolDataFunction extends LootItemConditionalFunction {
     commonFields(inst).and(inst.group(
       RandomMaterial.LOADER.list(0).codec().optionalFieldOf("materials", List.of()).forGetter(fn -> fn.materials),
       Codec.floatRange(0, 1).optionalFieldOf("damage_percent", 0f).forGetter(fn -> fn.damage)
-    )).apply(inst, (conditions, materials, damage) -> new AddToolDataFunction(conditions, damage, materials)));
+    )).apply(inst, (condition, materials, damage) -> new AddToolDataFunction(condition, damage, materials)));
 
   /** Percentage of damage on the tool, if 0 the tool is undamaged */
   private final float damage;
   /** Fixed materials on the tool, any nulls in the list will randomize */
   private final List<RandomMaterial> materials;
 
-  protected AddToolDataFunction(List<LootItemCondition> conditionsIn, float damage, List<RandomMaterial> materials) {
-    super(conditionsIn);
+  protected AddToolDataFunction(Optional<Holder<LootItemCondition>> condition, float damage, List<RandomMaterial> materials) {
+    super(condition);
     this.damage = damage;
     this.materials = materials;
   }
@@ -109,7 +111,7 @@ public class AddToolDataFunction extends LootItemConditionalFunction {
 
     @Override
     public LootItemFunction build() {
-      return new AddToolDataFunction(getConditions(), damage, materials.build());
+      return new AddToolDataFunction(getCondition(), damage, materials.build());
     }
   }
 }

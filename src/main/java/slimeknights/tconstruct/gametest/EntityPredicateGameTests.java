@@ -112,10 +112,10 @@ public class EntityPredicateGameTests {
       level.getChunk(SectionPos.blockToSectionCoord(inside.getX()), SectionPos.blockToSectionCoord(inside.getZ())).addReferenceForStructure(structure.value(), chunk.pack());
       Player player = helper.makeMockPlayer(GameType.SURVIVAL);
       player.setPos(Vec3.atCenterOf(inside));
-      if (!location.player().get().matches(advancementContext(level, player))) {
+      if (!location.player().get().value().test(advancementContext(level, player))) {
         problems.add(island.getKey() + " does not match a player inside " + island.getValue().identifier() + " at " + inside);
       }
-      if (location.player().get().matches(advancementContext(level, outside))) {
+      if (location.player().get().value().test(advancementContext(level, outside))) {
         problems.add(island.getKey() + " matches a player outside the island");
       }
     }

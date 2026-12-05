@@ -3,6 +3,7 @@ package slimeknights.tconstruct.tools.modifiers;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import net.minecraft.core.Holder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
@@ -25,18 +26,20 @@ import slimeknights.tconstruct.library.tools.nbt.ModDataNBT;
 import slimeknights.tconstruct.library.tools.nbt.ModifierNBT;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 
+import java.util.Optional;
+
 /** Global loot modifier for modifiers */
 public class ModifierLootModifier extends LootModifier {
   public static final MapCodec<ModifierLootModifier> CODEC = RecordCodecBuilder.mapCodec(inst -> codecStart(inst).apply(inst, ModifierLootModifier::new));
 
   /** 26.1: NeoForge loot modifiers take a priority, read and written by {@link #codecStart} (default omitted) */
-  protected ModifierLootModifier(LootItemCondition[] conditionsIn, int priority) {
-    super(conditionsIn, priority);
+  protected ModifierLootModifier(Optional<Holder<LootItemCondition>> condition, int priority) {
+    super(condition, priority);
   }
 
   /** Creates a builder for datagen */
   public static GenericLootModifierBuilder<ModifierLootModifier> builder() {
-    return new GenericLootModifierBuilder<>((conditions, priority) -> new ModifierLootModifier(conditions, priority));
+    return new GenericLootModifierBuilder<>((condition, priority) -> new ModifierLootModifier(condition, priority));
   }
 
   @Override
