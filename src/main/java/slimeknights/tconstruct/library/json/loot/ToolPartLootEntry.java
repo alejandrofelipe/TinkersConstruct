@@ -27,7 +27,7 @@ public class ToolPartLootEntry extends UniformContainerBase {
   public static final MapCodec<ToolPartLootEntry> CODEC = RecordCodecBuilder.mapCodec(inst -> inst.group(
     Loadables.ITEM_TAG.codec().fieldOf("tag").forGetter(e -> e.tag),
     RandomMaterial.LOADER.codec().fieldOf("material").forGetter(e -> e.material)
-  ).and(singletonFields(inst)).apply(inst, ToolPartLootEntry::new));
+  ).and(uniformFields(inst)).apply(inst, ToolPartLootEntry::new));
 
   private final TagKey<Item> tag;
   private final RandomMaterial material;

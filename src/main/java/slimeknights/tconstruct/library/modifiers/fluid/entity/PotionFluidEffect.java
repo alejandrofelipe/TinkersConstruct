@@ -43,7 +43,7 @@ public record PotionFluidEffect(float scale, TagPredicate predicate) implements 
         Entity directSource = context.getDirectSource();
         Entity effectSource = context.getEffectSource();
         // prevent effects like instant damage from hitting hurt resistance
-        int oldInvulnerableTime = target.invulnerableTime;
+        int oldInvulnerableTime = target.damageCooldownTime;
         // report whichever effect used the most
         float used = 0;
         for (MobEffectInstance instance : effects) {
@@ -52,7 +52,7 @@ public record PotionFluidEffect(float scale, TagPredicate predicate) implements 
             // instant effects just apply full value always
             used = level.value();
             if (action.execute()) {
-              target.invulnerableTime = 0;
+              target.damageCooldownTime = 0;
               effect.value().applyInstantaneousEffect((net.minecraft.server.level.ServerLevel) target.level(), directSource, attacker, target, instance.getAmplifier(), used * scale);
             }
           } else {
@@ -84,7 +84,7 @@ public record PotionFluidEffect(float scale, TagPredicate predicate) implements 
             }
           }
         }
-        target.invulnerableTime = oldInvulnerableTime;
+        target.damageCooldownTime = oldInvulnerableTime;
         return used;
       }
     }

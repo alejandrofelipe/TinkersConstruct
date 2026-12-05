@@ -151,7 +151,7 @@ public class WorldgenProvider {
 
   /** Registers this provider with the data generator */
   public static void register(RegistrySetBuilder builder) {
-    builder.add(Registries.CONFIGURED_FEATURE, WorldgenProvider::registerConfiguredFeatures);
+    builder.add(Registries.FEATURE_TYPE, WorldgenProvider::registerConfiguredFeatures);
     builder.add(Registries.PLACED_FEATURE, WorldgenProvider::registerPlacedFeatures);
     builder.add(Registries.STRUCTURE, WorldgenProvider::registerStructures);
     builder.add(Registries.STRUCTURE_SET, WorldgenProvider::registerStructureSets);
@@ -195,9 +195,9 @@ public class WorldgenProvider {
 
     // mangrove style
     register(context, enderSlimeTree, Feature.TREE,
-             new TreeConfigurationBuilder(BlockStateProvider.simple(TinkerWorld.enderbark.getLog()),
+             new TreeConfigurationBuilder(BlockStateProvider.of(TinkerWorld.enderbark.getLog()),
                                           new UpwardsBranchingTrunkPlacer(2, 1, 4, UniformInt.of(1, 4), 0.5F, UniformInt.of(0, 1), blocks.getOrThrow(TinkerTags.Blocks.ENDERBARK_LOGS_CAN_GROW_THROUGH)),
-                                          BlockStateProvider.simple(TinkerWorld.slimeLeaves.get(FoliageType.ENDER)),
+                                          BlockStateProvider.of(TinkerWorld.slimeLeaves.get(FoliageType.ENDER)),
                                           new RandomSpreadFoliagePlacer(ConstantInt.of(3), ConstantInt.of(0), ConstantInt.of(2), 70),
                                           ExtraRootVariantPlacer.builder()
                                                                 .trunkOffset(UniformInt.of(1, 3))
@@ -208,13 +208,13 @@ public class WorldgenProvider {
                                           new TwoLayersFeatureSize(2, 0, 2),
                                           // 26.2: the vanilla default below-trunk provider (same dirt rule as 26.1's PLACE_BELOW_OVERWORLD_TRUNKS)
                                           TreeConfiguration.defaultPlaceBelowTreeTrunkProvider(context.lookup(Registries.BIOME)))
-               .decorators(List.of(new LeaveVineDecorator(TinkerWorld.enderSlimeVine.get(), 0.125F), new AttachedToLeavesDecorator(0.14F, 1, 0, new RandomizedIntStateProvider(BlockStateProvider.simple(TinkerWorld.slimeSapling.get(FoliageType.ENDER).defaultBlockState().setValue(BlockStateProperties.HANGING, true)), MangrovePropaguleBlock.AGE, UniformInt.of(0, 4)), 2, List.of(Direction.DOWN))))
+               .decorators(List.of(new LeaveVineDecorator(TinkerWorld.enderSlimeVine.get(), 0.125F), new AttachedToLeavesDecorator(0.14F, 1, 0, new RandomizedIntStateProvider(BlockStateProvider.of(TinkerWorld.slimeSapling.get(FoliageType.ENDER).defaultBlockState().setValue(BlockStateProperties.HANGING, true)), MangrovePropaguleBlock.AGE, UniformInt.of(0, 4)), 2, List.of(Direction.DOWN))))
                .ignoreVines()
                .build());
     register(context, enderSlimeTreeTall, Feature.TREE,
-             new TreeConfigurationBuilder(BlockStateProvider.simple(TinkerWorld.enderbark.getLog()),
+             new TreeConfigurationBuilder(BlockStateProvider.of(TinkerWorld.enderbark.getLog()),
                                           new UpwardsBranchingTrunkPlacer(4, 1, 9, UniformInt.of(1, 6), 0.5F, UniformInt.of(0, 1), blocks.getOrThrow(TinkerTags.Blocks.ENDERBARK_LOGS_CAN_GROW_THROUGH)),
-                                          BlockStateProvider.simple(TinkerWorld.slimeLeaves.get(FoliageType.ENDER)),
+                                          BlockStateProvider.of(TinkerWorld.slimeLeaves.get(FoliageType.ENDER)),
                                           new RandomSpreadFoliagePlacer(ConstantInt.of(3), ConstantInt.of(0), ConstantInt.of(2), 70),
                                           ExtraRootVariantPlacer.builder()
                                                                 .trunkOffset(UniformInt.of(3, 7))
@@ -225,7 +225,7 @@ public class WorldgenProvider {
                                           new TwoLayersFeatureSize(3, 0, 2),
                                           // 26.2: the vanilla default below-trunk provider (same dirt rule as 26.1's PLACE_BELOW_OVERWORLD_TRUNKS)
                                           TreeConfiguration.defaultPlaceBelowTreeTrunkProvider(context.lookup(Registries.BIOME)))
-               .decorators(List.of(new LeaveVineDecorator(TinkerWorld.enderSlimeVine.get(), 0.125F), new AttachedToLeavesDecorator(0.14F, 1, 0, new RandomizedIntStateProvider(BlockStateProvider.simple(TinkerWorld.slimeSapling.get(FoliageType.ENDER).defaultBlockState().setValue(BlockStateProperties.HANGING, true)), MangrovePropaguleBlock.AGE, UniformInt.of(0, 4)), 2, List.of(Direction.DOWN))))
+               .decorators(List.of(new LeaveVineDecorator(TinkerWorld.enderSlimeVine.get(), 0.125F), new AttachedToLeavesDecorator(0.14F, 1, 0, new RandomizedIntStateProvider(BlockStateProvider.of(TinkerWorld.slimeSapling.get(FoliageType.ENDER).defaultBlockState().setValue(BlockStateProperties.HANGING, true)), MangrovePropaguleBlock.AGE, UniformInt.of(0, 4)), 2, List.of(Direction.DOWN))))
                .ignoreVines()
                .build());
 
@@ -263,13 +263,13 @@ public class WorldgenProvider {
     register(context, configuredLargeCobaltOre, Feature.ORE, new OreConfiguration(netherrack, cobaltOre, 6));
 
     // geodes
-    configureGeode(context, configuredEarthGeode, earthGeode, BlockStateProvider.simple(Blocks.CALCITE), BlockStateProvider.simple(Blocks.CLAY), TinkerWorld.steelCluster,
+    configureGeode(context, configuredEarthGeode, earthGeode, BlockStateProvider.of(Blocks.CALCITE), BlockStateProvider.of(Blocks.CLAY), TinkerWorld.steelCluster,
                    new GeodeLayerSettings(1.7D, 2.2D, 3.2D, 5.2D), new GeodeCrackSettings(0.95D, 2.0D, 2), UniformInt.of(6, 9), UniformInt.of(3, 4), UniformInt.of(1, 2), 16, 1);
-    configureGeode(context, configuredSkyGeode, skyGeode, BlockStateProvider.simple(Blocks.CALCITE), BlockStateProvider.simple(Blocks.MOSSY_COBBLESTONE), TinkerWorld.steelCluster,
+    configureGeode(context, configuredSkyGeode, skyGeode, BlockStateProvider.of(Blocks.CALCITE), BlockStateProvider.of(Blocks.MOSSY_COBBLESTONE), TinkerWorld.steelCluster,
                    new GeodeLayerSettings(1.7D, 2.2D, 3.2D, 4.2D), new GeodeCrackSettings(0.95D, 2.0D, 2), UniformInt.of(4, 7), UniformInt.of(3, 4), UniformInt.of(1, 2), 16, 1);
-    configureGeode(context, configuredIchorGeode, ichorGeode, BlockStateProvider.simple(Blocks.CALCITE), BlockStateProvider.simple(Blocks.NETHERRACK), TinkerWorld.cobaltCluster,
+    configureGeode(context, configuredIchorGeode, ichorGeode, BlockStateProvider.of(Blocks.CALCITE), BlockStateProvider.of(Blocks.NETHERRACK), TinkerWorld.cobaltCluster,
                    new GeodeLayerSettings(1.7D, 2.2D, 3.2D, 4.2D), new GeodeCrackSettings(0.75D, 2.0D, 2), UniformInt.of(4, 6), UniformInt.of(3, 4), UniformInt.of(1, 2), 24, 2);
-    configureGeode(context, configuredEnderGeode, enderGeode, BlockStateProvider.simple(Blocks.CALCITE), BlockStateProvider.simple(Blocks.END_STONE), TinkerWorld.knightmetalCluster,
+    configureGeode(context, configuredEnderGeode, enderGeode, BlockStateProvider.of(Blocks.CALCITE), BlockStateProvider.of(Blocks.END_STONE), TinkerWorld.knightmetalCluster,
                    new GeodeLayerSettings(1.7D, 2.2D, 3.2D, 5.2D), new GeodeCrackSettings(0.45, 1.0D, 2), UniformInt.of(4, 10), UniformInt.of(3, 4), UniformInt.of(1, 2), 16, 10000);
   }
 
@@ -289,7 +289,7 @@ public class WorldgenProvider {
   /** Registers all structures */
   private static void registerStructures(BootstrapContext<Structure> context) {
     HolderGetter<Biome> biomes = context.lookup(Registries.BIOME);
-    HolderGetter<ConfiguredFeature<?,?>> configured = context.lookup(Registries.CONFIGURED_FEATURE);
+    HolderGetter<ConfiguredFeature<?,?>> configured = context.lookup(Registries.FEATURE_TYPE);
     // earthslime island
     context.register(earthSlimeIsland, IslandStructure.seaBuilder()
       .addDefaultTemplates(getResource("islands/earth/"))
@@ -422,9 +422,9 @@ public class WorldgenProvider {
       buds = Stream.concat(buds, Stream.of(extraCluster.get().defaultBlockState()));
     }
     register(context, key, Feature.GEODE, new GeodeConfiguration(
-      new GeodeBlockSettings(BlockStateProvider.simple(Blocks.AIR),
-                             BlockStateProvider.simple(geode.getBlock()),
-                             BlockStateProvider.simple(geode.getBudding()),
+      new GeodeBlockSettings(BlockStateProvider.of(Blocks.AIR),
+                             BlockStateProvider.of(geode.getBlock()),
+                             BlockStateProvider.of(geode.getBudding()),
                              middleLayer, outerLayer,
                              buds.toList(),
                              blocks.getOrThrow(BlockTags.FEATURES_CANNOT_REPLACE), blocks.getOrThrow(BlockTags.GEODE_INVALID_BLOCKS)),
@@ -437,7 +437,7 @@ public class WorldgenProvider {
 
   /** Registers a placed feature */
   private static void register(BootstrapContext<PlacedFeature> context, ResourceKey<PlacedFeature> key, ResourceKey<ConfiguredFeature<?,?>> configured, PlacementModifier... placement) {
-    context.register(key, new PlacedFeature(context.lookup(Registries.CONFIGURED_FEATURE).getOrThrow(configured), List.of(placement)));
+    context.register(key, new PlacedFeature(context.lookup(Registries.FEATURE_TYPE).getOrThrow(configured), List.of(placement)));
   }
 
   /** Registers a placed feature */

@@ -135,7 +135,7 @@ public class CombatFishingHookRenderer extends EntityRenderer<CombatFishingHook,
     if (player == null) {
       state.lineOriginOffset = Vec3.ZERO;
     } else {
-      float attack = player.getAttackAnim(partialTicks);
+      float attack = player.getSwingAnimation(partialTicks);
       float attackSin = Mth.sin(Mth.sqrt(attack) * (float) Math.PI);
       Vec3 handPos = this.getPlayerHandPos(player, attackSin, partialTicks);
       Vec3 hookPos = hook.getPosition(partialTicks).add(0.0, 0.25, 0.0);
@@ -149,8 +149,8 @@ public class CombatFishingHookRenderer extends EntityRenderer<CombatFishingHook,
     poseStack.pushPose();
     poseStack.pushPose();
     poseStack.scale(0.5F, 0.5F, 0.5F);
-    poseStack.mulPose(camera.orientation);
-    poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
+    poseStack.rotate(camera.orientation);
+    poseStack.rotate(Axis.YP.rotationDegrees(180.0F));
 
     // render bobber using the material texture
     MaterialTexture texture = state.texture;

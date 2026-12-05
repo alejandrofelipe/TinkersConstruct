@@ -42,8 +42,8 @@ public class ThrownToolRenderer<T extends AbstractArrow & ToolProjectile> extend
   @Override
   public void submit(ToolProjectileRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
     poseStack.pushPose();
-    poseStack.mulPose(Axis.YP.rotationDegrees(state.yRot - 90));
-    poseStack.mulPose(Axis.ZP.rotationDegrees(state.xRot + 225));
+    poseStack.rotate(Axis.YP.rotationDegrees(state.yRot - 90));
+    poseStack.rotate(Axis.ZP.rotationDegrees(state.xRot + 225));
     poseStack.translate(0.2, -0.2, 0);
     state.tool.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
     poseStack.popPose();

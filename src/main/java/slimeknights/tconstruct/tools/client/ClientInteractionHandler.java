@@ -47,7 +47,7 @@ public class ClientInteractionHandler {
         if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.CLIENT) {
           player.swing(hand);
         }
-        Minecraft.getInstance().gameRenderer.itemInHandRenderer.itemUsed(hand);
+        Minecraft.getInstance().gameRenderer.firstPersonHandsAndItemsRenderer.itemUsed(hand);
         if (hand == InteractionHand.MAIN_HAND) {
           cancelNextOffhand = true;
         }
@@ -84,7 +84,7 @@ public class ClientInteractionHandler {
         if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.CLIENT) {
           player.swing(hand);
         }
-        Minecraft.getInstance().gameRenderer.itemInHandRenderer.itemUsed(hand);
+        Minecraft.getInstance().gameRenderer.firstPersonHandsAndItemsRenderer.itemUsed(hand);
       }
     }
   }

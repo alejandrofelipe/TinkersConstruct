@@ -55,7 +55,7 @@ public class IslandPiece extends TemplateStructurePiece {
     } else  {
       this.structure = null;
     }
-    this.tree = find(access.lookupOrThrow(Registries.CONFIGURED_FEATURE), nbt.getStringOr("Tree", ""));
+    this.tree = find(access.lookupOrThrow(Registries.FEATURE_TYPE), nbt.getStringOr("Tree", ""));
     this.numberOfTreesPlaced = nbt.getIntOr("NumberOfTreesPlaced", 0);
   }
 
@@ -75,7 +75,7 @@ public class IslandPiece extends TemplateStructurePiece {
     tag.putString("Mi", this.placeSettings.getMirror().name());
     tag.putInt("NumberOfTreesPlaced", this.numberOfTreesPlaced);
     if (tree != null) {
-      Identifier key = access.lookupOrThrow(Registries.CONFIGURED_FEATURE).getKey(tree);
+      Identifier key = access.lookupOrThrow(Registries.FEATURE_TYPE).getKey(tree);
       if (key != null) {
         tag.putString("Tree", key.toString());
       }

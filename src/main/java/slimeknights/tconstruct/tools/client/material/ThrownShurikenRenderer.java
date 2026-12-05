@@ -44,8 +44,8 @@ public class ThrownShurikenRenderer<T extends Projectile & ToolProjectile> exten
   public void submit(ShurikenRenderState state, PoseStack matrixStackIn, SubmitNodeCollector collector, CameraRenderState camera) {
     if (state.tickCount >= 2 || state.distanceToCameraSq >= 12.25D) {
       matrixStackIn.pushPose();
-      matrixStackIn.mulPose(Axis.YP.rotationDegrees(state.yRot + 90));
-      matrixStackIn.mulPose(Axis.ZP.rotationDegrees((state.tickCount + state.partialTick) * 30 % 360));
+      matrixStackIn.rotate(Axis.YP.rotationDegrees(state.yRot + 90));
+      matrixStackIn.rotate(Axis.ZP.rotationDegrees((state.tickCount + state.partialTick) * 30 % 360));
       matrixStackIn.translate(-0.03125, -0.09375, 0);
       state.tool.submit(matrixStackIn, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
       matrixStackIn.popPose();

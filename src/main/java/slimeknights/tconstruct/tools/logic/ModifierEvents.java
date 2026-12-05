@@ -326,7 +326,7 @@ public class ModifierEvents {
       double time = Math.sqrt(living.fallDistance / gravity);
       double velocity = gravity * time;
       living.setDeltaMovement(motion.x / 0.975f, velocity, motion.z / 0.975f);
-      living.hurtMarked = true;
+      living.syncVelocity = true;
 
       // preserve momentum
       SlimeBounceHandler.addBounceHandler(living);

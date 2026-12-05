@@ -50,7 +50,7 @@ public class TradeGameTests {
     ServerLevel level = helper.getLevel();
     Registry<VillagerTrade> trades = level.registryAccess().lookupOrThrow(Registries.VILLAGER_TRADE);
     TradeSet uncommon = level.registryAccess().lookupOrThrow(Registries.TRADE_SET).getValueOrThrow(TradeSets.WANDERING_TRADER_UNCOMMON);
-    HolderSet<VillagerTrade> setTrades = uncommon.getTrades();
+    HolderSet<VillagerTrade> setTrades = uncommon.trades();
     helper.assertTrue(VillagerTradeProvider.ANCIENT_TOOL.size() == 6, Component.literal("expected 6 ancient tool trade copies, got " + VillagerTradeProvider.ANCIENT_TOOL.size()));
     for (ResourceKey<VillagerTrade> key : VillagerTradeProvider.ANCIENT_TOOL) {
       Optional<Holder.Reference<VillagerTrade>> trade = trades.get(key);

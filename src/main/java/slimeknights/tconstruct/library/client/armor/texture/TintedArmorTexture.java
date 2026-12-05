@@ -52,7 +52,7 @@ public class TintedArmorTexture implements ArmorTexture {
     // same nodes as vanilla's EquipmentLayerRenderer submits for a dyed layer
     collector.order(order++).submitModel(model, state, matrices, RenderTypes.armorCutoutNoCull(texture), packedLight, OverlayTexture.NO_OVERLAY, color, null, outlineColor, null);
     if (hasGlint) {
-      collector.order(order++).submitModel(model, state, matrices, RenderTypes.armorEntityGlint(), packedLight, OverlayTexture.NO_OVERLAY, color, null, outlineColor, null);
+      collector.order(order++).submitModel(model, state, matrices, RenderTypes.trimmedArmorGlint(), packedLight, OverlayTexture.NO_OVERLAY, color, null, outlineColor, null);
     }
     return order;
   }

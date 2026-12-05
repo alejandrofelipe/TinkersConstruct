@@ -116,8 +116,8 @@ public class FancyItemFrameRenderer<T extends FancyItemFrameEntity> extends Item
       xRot = (float) (-90 * facing.getAxisDirection().getStep());
       yRot = 180.0F;
     }
-    matrices.mulPose(Axis.XP.rotationDegrees(xRot));
-    matrices.mulPose(Axis.YP.rotationDegrees(yRot));
+    matrices.rotate(Axis.XP.rotationDegrees(xRot));
+    matrices.rotate(Axis.YP.rotationDegrees(yRot));
 
     // render the frame
     boolean isMap = state.mapId != null;
@@ -147,10 +147,10 @@ public class FancyItemFrameRenderer<T extends FancyItemFrameEntity> extends Item
       // for diamond, render the timer as a partial rotation
       if (frameType.hasMoreRotations()) {
         int rotation = isMap ? (frameRotation + 2) % 4 * 4 : frameRotation;
-        matrices.mulPose(Axis.ZP.rotationDegrees(rotation * 360f / 16f));
+        matrices.rotate(Axis.ZP.rotationDegrees(rotation * 360f / 16f));
       } else {
         int rotation = isMap ? (frameRotation + 2) % 4 * 2 : frameRotation;
-        matrices.mulPose(Axis.ZP.rotationDegrees(rotation * 360f / 8f));
+        matrices.rotate(Axis.ZP.rotationDegrees(rotation * 360f / 8f));
       }
       if (!NeoForge.EVENT_BUS.post(new RenderItemInFrameEvent(state, this, matrices, collector)).isCanceled()) {
         if (isMap) {

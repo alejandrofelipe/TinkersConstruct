@@ -26,6 +26,6 @@ public record HasModifierLootCondition(ModifierId modifier) implements LootItemC
   @Override
   public boolean test(LootContext context) {
     // 26.1: the tool parameter is an ItemInstance; tools are always stacks
-    return context.getOptionalParameter(LootContextParams.TOOL) instanceof ItemStack tool && tool.is(TinkerTags.Items.MODIFIABLE) && ModifierUtil.getModifierLevel(tool, modifier) > 0;
+    return context.getOptional(LootContextParams.TOOL) instanceof ItemStack tool && tool.is(TinkerTags.Items.MODIFIABLE) && ModifierUtil.getModifierLevel(tool, modifier) > 0;
   }
 }

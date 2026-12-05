@@ -170,7 +170,7 @@ public abstract class ArmoredSlimeEntity extends Slime {
         }
         slime.setCustomName(name);
         slime.setNoAi(noAi);
-        slime.setInvulnerable(invulnerable);
+        slime.setPermanentlyInvulnerable(invulnerable);
         slime.setSize(newSize, true);
         if (metal) {
           slime.setMetal(metal);

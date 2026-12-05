@@ -133,7 +133,7 @@ public class WorldgenGameTests {
         }
       }
     }
-    Registry<ConfiguredFeature<?,?>> configured = level.registryAccess().lookupOrThrow(Registries.CONFIGURED_FEATURE);
+    Registry<ConfiguredFeature<?,?>> configured = level.registryAccess().lookupOrThrow(Registries.FEATURE_TYPE);
     List<ResourceKey<ConfiguredFeature<?,?>>> configuredKeys = new ArrayList<>(TREES);
     configuredKeys.addAll(geodes().keySet());
     configuredKeys.add(TinkerWorld.configuredSmallCobaltOre);
@@ -175,7 +175,7 @@ public class WorldgenGameTests {
     templateGrass().forEach((folder, grass) -> {
       for (String size : TEMPLATE_SIZES) {
         Identifier id = TConstruct.getResource("islands/" + folder + "/" + size);
-        Optional<StructureTemplate> template = level.getStructureManager().get(id);
+        Optional<StructureTemplate> template = level.getStructureTemplateManager().get(id);
         if (template.isEmpty()) {
           failures.add("template " + id + " missing");
           continue;
@@ -223,7 +223,7 @@ public class WorldgenGameTests {
       // same as the /place structure command
       StructureStart start = holder.get().value().generate(
         holder.get(), level.dimension(), level.registryAccess(), generator, generator.getBiomeSource(), level.getChunkSource().randomState(),
-        level.getStructureManager(), level.getSeed(), chunk, 0, level, biome -> true);
+        level.getStructureTemplateManager(), level.getSeed(), chunk, 0, level, biome -> true);
       if (!start.isValid()) {
         failures.add(key.identifier() + " generated no pieces");
         continue;
@@ -260,7 +260,7 @@ public class WorldgenGameTests {
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 200)
   public static void geodes_place(GameTestHelper helper) {
     ServerLevel level = helper.getLevel();
-    Registry<ConfiguredFeature<?,?>> configured = level.registryAccess().lookupOrThrow(Registries.CONFIGURED_FEATURE);
+    Registry<ConfiguredFeature<?,?>> configured = level.registryAccess().lookupOrThrow(Registries.FEATURE_TYPE);
     List<String> failures = new ArrayList<>();
     int index = 0;
     for (Map.Entry<ResourceKey<ConfiguredFeature<?,?>>, GeodeItemObject> geode : geodes().entrySet()) {
@@ -283,7 +283,7 @@ public class WorldgenGameTests {
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 200)
   public static void cobalt_ore_places(GameTestHelper helper) {
     ServerLevel level = helper.getLevel();
-    Registry<ConfiguredFeature<?,?>> configured = level.registryAccess().lookupOrThrow(Registries.CONFIGURED_FEATURE);
+    Registry<ConfiguredFeature<?,?>> configured = level.registryAccess().lookupOrThrow(Registries.FEATURE_TYPE);
     List<String> failures = new ArrayList<>();
     int index = 0;
     for (ResourceKey<ConfiguredFeature<?,?>> key : List.of(TinkerWorld.configuredSmallCobaltOre, TinkerWorld.configuredLargeCobaltOre)) {
@@ -303,7 +303,7 @@ public class WorldgenGameTests {
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 200)
   public static void slime_trees_place(GameTestHelper helper) {
     ServerLevel level = helper.getLevel();
-    Registry<ConfiguredFeature<?,?>> configured = level.registryAccess().lookupOrThrow(Registries.CONFIGURED_FEATURE);
+    Registry<ConfiguredFeature<?,?>> configured = level.registryAccess().lookupOrThrow(Registries.FEATURE_TYPE);
     Registry<Block> blocks = level.registryAccess().lookupOrThrow(Registries.BLOCK);
     List<String> failures = new ArrayList<>();
     int index = 0;

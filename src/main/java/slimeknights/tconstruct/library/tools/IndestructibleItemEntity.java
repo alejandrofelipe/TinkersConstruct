@@ -29,7 +29,7 @@ public class IndestructibleItemEntity extends ItemEntity {
     // PORT 1.21.4: Entity#isInvulnerableTo is no longer overridable for item entities (ItemEntity#hurtServer is final).
     // setInvulnerable(true) makes isInvulnerableToBase block every source except DamageTypeTags.BYPASSES_INVULNERABILITY
     // (out of world), matching the previous override exactly.
-    this.setInvulnerable(true);
+    this.setPermanentlyInvulnerable(true);
   }
 
   public IndestructibleItemEntity(Level worldIn, double x, double y, double z, ItemStack stack) {

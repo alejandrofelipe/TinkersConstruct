@@ -43,13 +43,13 @@ public class ModifierLootModifier extends LootModifier {
   protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> generatedLoot, LootContext context) {
     // tool is for harvest
     // 26.1: the tool parameter is an ItemInstance; tools are always stacks
-    ItemStack stack = context.getOptionalParameter(LootContextParams.TOOL) instanceof ItemStack tool ? tool : null;
+    ItemStack stack = context.getOptional(LootContextParams.TOOL) instanceof ItemStack tool ? tool : null;
 
     // if null, try killer entity
     if (stack == null) {
       // if this loot is due to a projectile fired by one of our tools, then use that projectile as the loot source
       // prevents weirdness when held tool switches after firing a projectile
-      if (context.getOptionalParameter(LootContextParams.DIRECT_ATTACKING_ENTITY) instanceof Projectile projectile) {
+      if (context.getOptional(LootContextParams.DIRECT_ATTACKING_ENTITY) instanceof Projectile projectile) {
         ModifierNBT modifiers = EntityModifierCapability.getOrEmpty(projectile);
 
         // no need to build the dummy tool if we lack modifiers
@@ -69,7 +69,7 @@ public class ModifierLootModifier extends LootModifier {
       }
 
       // not a projectile causing it, fetch the killer entity directly from loot context
-      if (context.getOptionalParameter(LootContextParams.ATTACKING_ENTITY) instanceof LivingEntity living) {
+      if (context.getOptional(LootContextParams.ATTACKING_ENTITY) instanceof LivingEntity living) {
         stack = living.getItemBySlot(ModifierLootingHandler.getLootingSlot(living));
       }
     }

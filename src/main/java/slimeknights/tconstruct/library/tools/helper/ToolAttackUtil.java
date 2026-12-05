@@ -287,9 +287,9 @@ public class ToolAttackUtil {
     // removed: sword sweep attack, handled above
 
     // apply velocity change to players if needed
-    if (targetEntity.hurtMarked && targetEntity instanceof ServerPlayer serverPlayer) {
+    if (targetEntity.syncVelocity && targetEntity instanceof ServerPlayer serverPlayer) {
       serverPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetEntity));
-      targetEntity.hurtMarked = false;
+      targetEntity.syncVelocity = false;
       // TODO: why was this needed before? targetEntity.setDeltaMovement(originalTargetMotion);
     }
 
@@ -326,8 +326,8 @@ public class ToolAttackUtil {
     // hurt resistance adjustment for high speed weapons
     float speed = tool.getStats().get(ToolStats.ATTACK_SPEED);
     int time = Math.round(20f / speed);
-    if (time < targetEntity.invulnerableTime) {
-      targetEntity.invulnerableTime = (targetEntity.invulnerableTime + time) / 2;
+    if (time < targetEntity.damageCooldownTime) {
+      targetEntity.damageCooldownTime = (targetEntity.damageCooldownTime + time) / 2;
     }
 
     // final attack hooks
@@ -436,11 +436,11 @@ public class ToolAttackUtil {
     float oldLastDamage = living == null ? 0 : living.lastHurt;
 
     // set hurt resistance time to 0 because we always want to deal damage in traits
-    int lastInvulnerableTime = target.invulnerableTime;
-    target.invulnerableTime = 0;
+    int lastInvulnerableTime = target.damageCooldownTime;
+    target.damageCooldownTime = 0;
     boolean hit = target.hurtOrSimulate(source, damage);
     // reset to the old time so bows work right
-    target.invulnerableTime = lastInvulnerableTime;
+    target.damageCooldownTime = lastInvulnerableTime;
     // set total received damage, important for AI and stuff
     if (living != null) {
       living.lastHurt += oldLastDamage;

@@ -174,7 +174,7 @@ public class HeatingStructureBlockEntityRenderer implements BlockEntityRenderer<
         // offset to the slot position in the structure, scale, and rotate the item
         matrices.pushPose();
         matrices.translate(item.x + 0.5f, item.y + 0.5f, item.z + 0.5f);
-        matrices.mulPose(itemRotation);
+        matrices.rotate(itemRotation);
         matrices.scale(ITEM_SCALE, ITEM_SCALE, ITEM_SCALE);
         item.state.submit(matrices, collector, item.light, OverlayTexture.NO_OVERLAY, 0);
         matrices.popPose();

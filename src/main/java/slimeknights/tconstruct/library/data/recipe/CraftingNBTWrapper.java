@@ -65,7 +65,7 @@ public record CraftingNBTWrapper(RecipeOutput original, DataComponentPatch patch
   /** Copies every set or removed component of the patch into the builder */
   @SuppressWarnings({"unchecked", "rawtypes"})
   private static void addAll(DataComponentPatch.Builder builder, DataComponentPatch patch) {
-    for (Map.Entry<DataComponentType<?>,Optional<?>> entry : patch.entrySet()) {
+    for (Map.Entry<DataComponentType<?>,Optional<?>> entry : patch.keySet()) {
       if (entry.getValue().isPresent()) {
         builder.set((DataComponentType) entry.getKey(), entry.getValue().get());
       } else {

@@ -20,7 +20,7 @@ public class ChrysophiliteLootCondition implements LootItemCondition {
 
   @Override
   public boolean test(LootContext context) {
-    return ChrysophiliteModifier.getTotalGold(context.getOptionalParameter(LootContextParams.THIS_ENTITY)) > 0;
+    return ChrysophiliteModifier.getTotalGold(context.getOptional(LootContextParams.THIS_ENTITY)) > 0;
   }
 
   @Override

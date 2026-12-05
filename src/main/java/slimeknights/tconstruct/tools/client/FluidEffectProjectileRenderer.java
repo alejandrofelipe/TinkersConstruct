@@ -46,8 +46,8 @@ public class FluidEffectProjectileRenderer extends EntityRenderer<FluidEffectPro
   public void submit(FluidProjectileRenderState state, PoseStack pMatrixStack, SubmitNodeCollector collector, CameraRenderState camera) {
     pMatrixStack.pushPose();
     pMatrixStack.translate(0.0D, 0.15F, 0.0D);
-    pMatrixStack.mulPose(Axis.YP.rotationDegrees(state.yRot - 90.0F));
-    pMatrixStack.mulPose(Axis.ZP.rotationDegrees(state.xRot));
+    pMatrixStack.rotate(Axis.YP.rotationDegrees(state.yRot - 90.0F));
+    pMatrixStack.rotate(Axis.ZP.rotationDegrees(state.xRot));
     FluidRenderer.submitCuboids(pMatrixStack, collector, fluids, state.fluid, state.lightCoords);
     pMatrixStack.popPose();
     super.submit(state, pMatrixStack, collector, camera);

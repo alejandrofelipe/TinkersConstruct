@@ -83,7 +83,7 @@ public class ChrysophiliteBonusFunction extends LootItemConditionalFunction {
 
   @Override
   protected ItemStack run(ItemStack stack, LootContext context) {
-    int level = ChrysophiliteModifier.getTotalGold(context.getOptionalParameter(LootContextParams.THIS_ENTITY));
+    int level = ChrysophiliteModifier.getTotalGold(context.getOptional(LootContextParams.THIS_ENTITY));
     if (!includeBase) {
       level--;
     }

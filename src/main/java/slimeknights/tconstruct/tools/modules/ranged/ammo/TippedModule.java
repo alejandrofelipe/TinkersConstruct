@@ -96,8 +96,8 @@ public enum TippedModule implements ModifierModule, ProjectileLaunchModifierHook
       if (id != null) {
         Entity source = projectile.getEffectSource();
         int divisor = getDivisor(modifier);
-        int oldHurtTime = target.invulnerableTime;
-        target.invulnerableTime = 0;
+        int oldHurtTime = target.damageCooldownTime;
+        target.damageCooldownTime = 0;
         // not a problem if the ID is invalid, will just do nothing
         Potion potion = BuiltInRegistries.POTION.getValue(id);
         if (potion != null) {
@@ -110,7 +110,7 @@ public enum TippedModule implements ModifierModule, ProjectileLaunchModifierHook
             }
           }
         }
-        target.invulnerableTime = oldHurtTime;
+        target.damageCooldownTime = oldHurtTime;
       }
     }
     return false;

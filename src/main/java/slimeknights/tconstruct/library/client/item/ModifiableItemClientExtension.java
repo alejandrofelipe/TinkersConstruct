@@ -70,9 +70,9 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
           float speed = 1 - (float)Math.pow(percentage, 27);
           int sideOffset1 = arm == HumanoidArm.RIGHT ? 1 : -1;
           poseStack.translate(speed * 0.6F * (float) sideOffset1, speed * -0.5f, speed * 0);
-          poseStack.mulPose(Axis.YP.rotationDegrees(sideOffset1 * speed * 90));
-          poseStack.mulPose(Axis.XP.rotationDegrees(speed * 10));
-          poseStack.mulPose(Axis.ZP.rotationDegrees(sideOffset1 * speed * 30));
+          poseStack.rotate(Axis.YP.rotationDegrees(sideOffset1 * speed * 90));
+          poseStack.rotate(Axis.XP.rotationDegrees(speed * 10));
+          poseStack.rotate(Axis.ZP.rotationDegrees(sideOffset1 * speed * 30));
           // end: applyEatTransform
           applyItemArmTransform(poseStack, equipProgress, sideOffset);
           break;
@@ -85,14 +85,14 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
           // change: merged in crossbow
           if (isBow) {
             poseStack.translate(sideOffset * -0.2785682f, 0.18344387f, 0.15731531f);
-            poseStack.mulPose(Axis.XP.rotationDegrees(-13.935f));
-            poseStack.mulPose(Axis.YP.rotationDegrees(sideOffset * 35.3f));
+            poseStack.rotate(Axis.XP.rotationDegrees(-13.935f));
+            poseStack.rotate(Axis.YP.rotationDegrees(sideOffset * 35.3f));
           } else {
             poseStack.translate(sideOffset * -0.4785682f, -0.094387f, 0.05731531f);
-            poseStack.mulPose(Axis.XP.rotationDegrees(-11.935f));
-            poseStack.mulPose(Axis.YP.rotationDegrees(sideOffset * 65.3f));
+            poseStack.rotate(Axis.XP.rotationDegrees(-11.935f));
+            poseStack.rotate(Axis.YP.rotationDegrees(sideOffset * 65.3f));
           }
-          poseStack.mulPose(Axis.ZP.rotationDegrees(sideOffset * -9.785f));
+          poseStack.rotate(Axis.ZP.rotationDegrees(sideOffset * -9.785f));
 
           float remainingTime = (float) stack.getUseDuration(player) - ((float) player.getUseItemRemainingTicks() - partialTicks + 1);
           // change: scale charge by drawtime instead of a flat 20f or the crossbow enchantment
@@ -112,7 +112,7 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
           // change: replaced (value * 0) with 0
           poseStack.translate(0, 0, charge * 0.04f);
           poseStack.scale(1, 1, 1 + charge * 0.2f);
-          poseStack.mulPose(Axis.YN.rotationDegrees(sideOffset * 45));
+          poseStack.rotate(Axis.YN.rotationDegrees(sideOffset * 45));
           break;
         }
 
@@ -121,9 +121,9 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
           applyItemArmTransform(poseStack, equipProgress, sideOffset);
           poseStack.translate(sideOffset * -0.5f, 0.7f, 0.1f);
           // change: added 45 degrees to take into account tools being diagonal
-          poseStack.mulPose(Axis.XP.rotationDegrees(-90));
-          poseStack.mulPose(Axis.YP.rotationDegrees(sideOffset * 35.3f));
-          poseStack.mulPose(Axis.ZP.rotationDegrees(sideOffset * -9.785f));
+          poseStack.rotate(Axis.XP.rotationDegrees(-90));
+          poseStack.rotate(Axis.YP.rotationDegrees(sideOffset * 35.3f));
+          poseStack.rotate(Axis.ZP.rotationDegrees(sideOffset * -9.785f));
           float sRemainingTime = stack.getUseDuration(player) - (player.getUseItemRemainingTicks() - partialTicks + 1);
           // change: scale charge by drawtime instead of a flat 10f, tridents have 2.0 drawspeed I decided
           float sCharge = sRemainingTime / ModifierUtil.getPersistentInt(stack, GeneralInteractionModifierHook.KEY_DRAWTIME, 20);
@@ -137,7 +137,7 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
           }
           poseStack.translate(0, 0, sCharge * 0.2f);
           poseStack.scale(1, 1, 1 + sCharge * 0.2f);
-          poseStack.mulPose(Axis.YN.rotationDegrees(sideOffset * 45));
+          poseStack.rotate(Axis.YN.rotationDegrees(sideOffset * 45));
           break;
 
         case BRUSH:
@@ -146,16 +146,16 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
           float xRot = -15 + 75 * Mth.cos((1 - ((float) (player.getUseItemRemainingTicks() % 10) - partialTicks + 1) / 10) * 2 * PI);
           if (arm != HumanoidArm.RIGHT) {
             poseStack.translate(0.1, 0.83, 0.35);
-            poseStack.mulPose(Axis.XP.rotationDegrees(-80));
-            poseStack.mulPose(Axis.YP.rotationDegrees(-90));
-            poseStack.mulPose(Axis.XP.rotationDegrees(xRot));
+            poseStack.rotate(Axis.XP.rotationDegrees(-80));
+            poseStack.rotate(Axis.YP.rotationDegrees(-90));
+            poseStack.rotate(Axis.XP.rotationDegrees(xRot));
             poseStack.translate(-0.3, 0.22, 0.35);
           } else {
             poseStack.translate(-0.25, 0.22, 0.35);
-            poseStack.mulPose(Axis.XP.rotationDegrees(-80));
-            poseStack.mulPose(Axis.YP.rotationDegrees(90));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(0));
-            poseStack.mulPose(Axis.XP.rotationDegrees(xRot));
+            poseStack.rotate(Axis.XP.rotationDegrees(-80));
+            poseStack.rotate(Axis.YP.rotationDegrees(90));
+            poseStack.rotate(Axis.ZP.rotationDegrees(0));
+            poseStack.rotate(Axis.XP.rotationDegrees(xRot));
           }
           // end: applyBrushTransform
           break;
@@ -168,8 +168,8 @@ public class ModifiableItemClientExtension implements IClientItemExtensions {
     } else if (player.isAutoSpinAttack()) {
       applyItemArmTransform(poseStack, equipProgress, sideOffset);
       poseStack.translate(sideOffset * -0.4f, 0.8f, 0.3f);
-      poseStack.mulPose(Axis.YP.rotationDegrees(sideOffset * 105));
-      poseStack.mulPose(Axis.ZP.rotationDegrees(sideOffset * -85));
+      poseStack.rotate(Axis.YP.rotationDegrees(sideOffset * 105));
+      poseStack.rotate(Axis.ZP.rotationDegrees(sideOffset * -85));
     } else {
       // change (26.2): the swing was a copy of vanilla's; vanilla also honours the swing_animation component (WHACK, STAB or NONE)
       return false;

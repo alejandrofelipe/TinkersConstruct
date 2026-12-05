@@ -50,7 +50,7 @@ public enum InteractWithAirPacket implements IThreadsafePacket {
         if (held.is(TinkerTags.Items.INTERACTABLE_LEFT)) {
           InteractionResult result = InteractionHandler.onLeftClickInteraction(player, held, hand);
           // PORT 1.21.4: InteractionResult#shouldSwing was removed; on the server swing when the Success swing source is SERVER
-          if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.SERVER) {
+          if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.SERVER_ONLY) {
             player.swing(hand, true);
           }
         }
@@ -59,7 +59,7 @@ public enum InteractWithAirPacket implements IThreadsafePacket {
         if (chestplate.is(TinkerTags.Items.INTERACTABLE_ARMOR) && player.getItemInHand(hand).isEmpty()) {
           InteractionResult result = InteractionHandler.onChestplateUse(player, chestplate, hand);
           // PORT 1.21.4: InteractionResult#shouldSwing was removed; on the server swing when the Success swing source is SERVER
-          if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.SERVER) {
+          if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.SERVER_ONLY) {
             player.swing(hand, true);
           }
         }

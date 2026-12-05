@@ -98,7 +98,7 @@ public class WeatheringPlatformBlock extends PlatformBlock implements Weathering
         stack.shrink(1);
       }
       level.setBlock(pos, TinkerCommons.waxedCopperPlatform.get(age).withPropertiesOf(state), 11);
-      level.levelEvent(player, LevelEvent.PARTICLES_AND_SOUND_WAX_ON, pos, 0);
+      level.levelEvent(player, LevelEvent.PARTICLES_WAX_ON, pos, 0);
       return InteractionResult.SUCCESS;
     }
     return InteractionResult.TRY_WITH_EMPTY_HAND;

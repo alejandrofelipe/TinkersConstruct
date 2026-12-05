@@ -89,7 +89,7 @@ public class SlimeskullArmorModel extends MultilayerArmorModel {
         int packedLight = context.packedLight();
         collector.order(order++).submitModel(headModel, skullState, matrices, RenderTypes.entityCutoutZOffset(headTexture), packedLight, OverlayTexture.NO_OVERLAY, headColor, null, state.outlineColor, null);
         if (stack.hasFoil()) {
-          collector.order(order).submitModel(headModel, skullState, matrices, RenderTypes.armorEntityGlint(), packedLight, OverlayTexture.NO_OVERLAY, headColor, null, state.outlineColor, null);
+          collector.order(order).submitModel(headModel, skullState, matrices, RenderTypes.trimmedArmorGlint(), packedLight, OverlayTexture.NO_OVERLAY, headColor, null, state.outlineColor, null);
         }
         matrices.popPose();
       }

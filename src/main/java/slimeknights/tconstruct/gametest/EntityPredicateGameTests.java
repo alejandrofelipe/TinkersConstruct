@@ -102,7 +102,7 @@ public class EntityPredicateGameTests {
       ChunkPos chunk = new ChunkPos(ISLAND_CHUNK_X + 8 * index++, 0);
       StructureStart start = structure.value().generate(
         structure, level.dimension(), level.registryAccess(), generator, generator.getBiomeSource(), level.getChunkSource().randomState(),
-        level.getStructureManager(), level.getSeed(), chunk, 0, level, biome -> true);
+        level.getStructureTemplateManager(), level.getSeed(), chunk, 0, level, biome -> true);
       if (!start.isValid()) {
         problems.add(island.getValue().identifier() + " generated no pieces");
         continue;
