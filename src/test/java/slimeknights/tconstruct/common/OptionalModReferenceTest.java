@@ -46,10 +46,32 @@ class OptionalModReferenceTest {
   /** Annotations of classes FML loads unconditionally */
   private static final Set<String> ALWAYS_LOADED = Set.of("Lnet/neoforged/fml/common/EventBusSubscriber;", "Lnet/neoforged/fml/common/Mod;");
   /**
-   * Packages of the mods Tinkers compiles against but does not require: JEI ({@code type="optional"} in neoforge.mods.toml), and the
-   * compat mods with no dependency entry at all (Crafting Tweaks with Balm and kuma-api, JSON Things)
+   * A mod Tinkers supports but does not require: JEI ({@code type="optional"} in neoforge.mods.toml), and the compat mods with no
+   * dependency entry at all (Crafting Tweaks with Balm and kuma-api, JSON Things, Immersive Engineering).
+   * @param marker       a class of the mod, on the test classpath whenever the build compiles against the mod
+   * @param packages     packages of the mod (and the libraries it brings)
+   * @param tinkersCode  Tinkers classes or packages that exist only for this mod
    */
-  private static final List<String> OPTIONAL_PACKAGES = List.of("mezz/", "net/blay09/mods/", "dev/gigaherz/jsonthings/");
+  private record OptionalMod(String name, String marker, List<String> packages, List<String> tinkersCode) {
+    /** The build excludes the mod (no dependency, plugin sources excluded) when its marker class is not on the classpath */
+    boolean excluded() {
+      return OptionalModReferenceTest.class.getClassLoader().getResource(marker + ".class") == null;
+    }
+  }
+  /**
+   * Every optional mod. A mod with no build for the current Minecraft version is excluded (Immersive Engineering since 1.21.4; the M9
+   * plan excludes JSON Things on 26.3): its dependency is commented out in {@code build.gradle}, so its marker class disappears from
+   * the classpath and {@link #excludedMods_leaveNoTrace()} checks that no Tinkers code for it is left behind.
+   */
+  private static final List<OptionalMod> OPTIONAL_MODS = List.of(
+    new OptionalMod("JEI", "mezz/jei/api/IModPlugin", List.of("mezz/"), List.of("slimeknights/tconstruct/plugin/jei/")),
+    new OptionalMod("Crafting Tweaks", "net/blay09/mods/craftingtweaks/CraftingTweaks", List.of("net/blay09/mods/"), List.of("slimeknights/tconstruct/plugin/craftingtweaks/")),
+    new OptionalMod("JSON Things", "dev/gigaherz/jsonthings/JsonThings", List.of("dev/gigaherz/jsonthings/"),
+                    List.of("slimeknights/tconstruct/plugin/jsonthings/", "slimeknights/tconstruct/gametest/JsonThingsGameTests")),
+    new OptionalMod("Immersive Engineering", "blusunrize/immersiveengineering/ImmersiveEngineering", List.of("blusunrize/immersiveengineering/"),
+                    List.of("slimeknights/tconstruct/plugin/ImmersiveEngineeringPlugin")));
+  /** Packages of all optional mods */
+  private static final List<String> OPTIONAL_PACKAGES = OPTIONAL_MODS.stream().flatMap(mod -> mod.packages().stream()).toList();
   /** Internal name of the generated fixture class */
   private static final String FIXTURE = "slimeknights/tconstruct/common/OptionalModReferenceFixture";
   /** Optional mod supertype found for each class looked up, empty when there is none */
@@ -222,5 +244,116 @@ class OptionalModReferenceTest {
     // control: the scan found the subscriber classes at all (TConstruct is @Mod, the uitest scenarios are a client subscriber)
     assertThat(checked).as("always loaded classes found").isGreaterThan(10);
     assertThat(failures).as("always loaded classes referencing optional mods").isEmpty();
+  }
+
+
+  /* Excluded mods (M9 plan R1 guard S14) */
+
+  /**
+   * Names the class uses from the given packages or classes (internal names, prefix match): types anywhere in the class, and string
+   * constants naming them in internal or binary form ({@code Class.forName}, a service name). Any class of an excluded mod is reported,
+   * whether or not it carries an always loaded annotation.
+   */
+  private static Set<String> traces(ClassReader reader, List<String> names) {
+    Set<String> found = new TreeSet<>();
+    Remapper remapper = new Remapper() {
+      @Override
+      public String map(String internalName) {
+        if (names.stream().anyMatch(internalName::startsWith)) {
+          found.add(internalName);
+        }
+        return internalName;
+      }
+
+      @Override
+      public Object mapValue(Object value) {
+        if (value instanceof String string) {
+          for (String name : names) {
+            if (string.contains(name) || string.contains(name.replace('/', '.'))) {
+              found.add("\"" + string + "\"");
+            }
+          }
+        }
+        return super.mapValue(value);
+      }
+    };
+    reader.accept(new ClassRemapper(new ClassWriter(0), remapper), 0);
+    return found;
+  }
+
+  /** Names an excluded mod leaves behind: its own packages and the Tinkers code for it */
+  private static List<String> traceNames(OptionalMod mod) {
+    return Stream.concat(mod.packages().stream(), mod.tinkersCode().stream()).toList();
+  }
+
+  /** Builds a class whose only method loads the given string constant */
+  private static ClassReader stringFixture(String constant) {
+    ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+    writer.visit(Opcodes.V21, Opcodes.ACC_PUBLIC | Opcodes.ACC_SUPER, FIXTURE, null, "java/lang/Object", null);
+    MethodVisitor method = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "run", "()V", null, null);
+    method.visitCode();
+    method.visitLdcInsn(constant);
+    method.visitInsn(Opcodes.POP);
+    method.visitInsn(Opcodes.RETURN);
+    method.visitMaxs(0, 0);
+    method.visitEnd();
+    writer.visitEnd();
+    return new ClassReader(writer.toByteArray());
+  }
+
+  private static OptionalMod mod(String name) {
+    return OPTIONAL_MODS.stream().filter(mod -> mod.name().equals(name)).findFirst().orElseThrow();
+  }
+
+  @Test
+  void excludedMods_detection_reportsTypesAndStrings() {
+    List<String> ie = traceNames(mod("Immersive Engineering"));
+    assertThat(traces(fixture(false, "blusunrize/immersiveengineering/api/Lib"), ie)).as("traces of a class casting to an IE type")
+      .containsExactly("blusunrize/immersiveengineering/api/Lib");
+    assertThat(traces(stringFixture("blusunrize.immersiveengineering.common.register.IEItems"), ie)).as("traces of a class naming an IE class")
+      .containsExactly("\"blusunrize.immersiveengineering.common.register.IEItems\"");
+    assertThat(traces(stringFixture("slimeknights.tconstruct.plugin.ImmersiveEngineeringPlugin"), ie)).as("traces of a class naming the IE plugin")
+      .containsExactly("\"slimeknights.tconstruct.plugin.ImmersiveEngineeringPlugin\"");
+    assertThat(traces(fixture(false, "slimeknights/tconstruct/gametest/JsonThingsGameTests"), traceNames(mod("JSON Things"))))
+      .as("traces of a class casting to the JSON Things gametests").containsExactly("slimeknights/tconstruct/gametest/JsonThingsGameTests");
+    assertThat(traces(stringFixture("immersiveengineering"), ie)).as("traces of the bare mod id").isEmpty();
+    assertThat(traces(fixture(false, "java/lang/String"), ie)).as("traces of a class using no optional mod").isEmpty();
+  }
+
+  @Test
+  void excludedMods_classification() {
+    // control for the marker classes: Immersive Engineering has no build since 1.21.4, JEI is always compiled against
+    assertThat(mod("Immersive Engineering").excluded()).as("Immersive Engineering excluded").isTrue();
+    assertThat(mod("JEI").excluded()).as("JEI excluded").isFalse();
+  }
+
+  /**
+   * A mod the build excludes leaves nothing behind: no compiled Tinkers code for it (a plugin still compiled against a jar of another
+   * game version, or a plugin source that was not excluded) and no class naming it, by type or by string. A stale reference would only
+   * fail when it runs, with the mod absent everywhere.
+   */
+  @Test
+  void excludedMods_leaveNoTrace() throws IOException, URISyntaxException {
+    Path root = mainClasses();
+    List<OptionalMod> excluded = OPTIONAL_MODS.stream().filter(OptionalMod::excluded).toList();
+    assertThat(excluded).as("excluded mods").isNotEmpty();
+    List<String> failures = new ArrayList<>();
+    int checked = 0;
+    try (Stream<Path> files = Files.walk(root)) {
+      for (Path file : files.filter(path -> path.toString().endsWith(".class")).toList()) {
+        ClassReader reader = new ClassReader(Files.readAllBytes(file));
+        checked++;
+        for (OptionalMod mod : excluded) {
+          if (mod.tinkersCode().stream().anyMatch(reader.getClassName()::startsWith)) {
+            failures.add(root.relativize(file) + ": compiled code for the excluded " + mod.name());
+          }
+          for (String trace : traces(reader, traceNames(mod))) {
+            failures.add(root.relativize(file) + ": names " + trace + " of the excluded " + mod.name());
+          }
+        }
+      }
+    }
+    assertThat(checked).as("main classes scanned").isGreaterThan(1000);
+    assertThat(failures).as("traces of excluded mods").isEmpty();
   }
 }
