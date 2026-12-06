@@ -1,5 +1,7 @@
 package slimeknights.tconstruct.library.client;
 
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.LayeringTransform;
@@ -44,9 +46,12 @@ public class TinkerRenderTypes {
     /**
      * Pipeline for the error block, vanilla lines without depth testing so it shows through everything.
      * 26.1: {@code DepthTestFunction.NO_DEPTH_TEST} is gone; no depth stencil state = no depth test (as vanilla's GUI text snippet).
+     * 26.3: the lines snippet no longer carries a color target (26.2 had translucent blending in it) and a pipeline only gets the targets it
+     * declares, so the translucent target is set here, as vanilla's {@code LINES_TRANSLUCENT}.
      */
     public static final RenderPipeline ERROR_BLOCK = RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
       .withLocation(TConstruct.getResource("pipeline/error_block"))
+      .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
       .withDepthStencilState(Optional.empty())
       .build();
 

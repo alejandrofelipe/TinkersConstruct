@@ -149,9 +149,10 @@ public class HeatingStructureBlockEntityRenderer implements BlockEntityRenderer<
       // 1.21.11: line width moved from the render type to the vertices; both types used the window scaled width
       float lineWidth = Minecraft.getInstance().getWindow().getAppropriateLineWidth();
       // 26.2: ShapeRenderer is gone, outlines go through the collector
+      // 26.3: plain lines lost their blending, the half transparent color needs the translucent lines (as vanilla's translucent outlines)
       matrices.pushPose();
       matrices.translate(x, y, z);
-      collector.submitShapeOutline(matrices, Shapes.block(), state.highlightError ? TinkerRenderTypes.ERROR_BLOCK : RenderTypes.lines(), color, lineWidth, false);
+      collector.submitShapeOutline(matrices, Shapes.block(), state.highlightError ? TinkerRenderTypes.ERROR_BLOCK : RenderTypes.linesTranslucent(), color, lineWidth, false);
       matrices.popPose();
     }
 
