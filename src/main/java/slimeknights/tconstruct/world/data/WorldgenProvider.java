@@ -1,12 +1,14 @@
 package slimeknights.tconstruct.world.data;
 
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderOwner;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.RegistrySetBuilder;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.data.worldgen.BlockStateProviders;
 import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.data.worldgen.features.TreeFeatures;
 import net.minecraft.data.worldgen.placement.PlacementUtils;
@@ -35,13 +37,10 @@ import net.minecraft.world.level.levelgen.GeodeCrackSettings;
 import net.minecraft.world.level.levelgen.GeodeLayerSettings;
 import net.minecraft.world.level.levelgen.VerticalAnchor;
 import net.minecraft.world.level.levelgen.blockpredicates.BlockPredicate;
-import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
 import net.minecraft.world.level.levelgen.feature.Feature;
-import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration;
-import net.minecraft.world.level.levelgen.feature.configurations.GeodeConfiguration;
-import net.minecraft.world.level.levelgen.feature.configurations.OreConfiguration;
-import net.minecraft.world.level.levelgen.feature.configurations.TreeConfiguration.TreeConfigurationBuilder;
-import net.minecraft.world.level.levelgen.feature.configurations.TreeConfiguration;
+import net.minecraft.world.level.levelgen.feature.GeodeFeature;
+import net.minecraft.world.level.levelgen.feature.OreFeature;
+import net.minecraft.world.level.levelgen.feature.TreeFeature;
 import net.minecraft.world.level.levelgen.feature.featuresize.TwoLayersFeatureSize;
 import net.minecraft.world.level.levelgen.feature.foliageplacers.RandomSpreadFoliagePlacer;
 import net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProvider;
@@ -87,6 +86,8 @@ import slimeknights.tconstruct.world.worldgen.trees.ExtraRootVariantPlacer;
 import slimeknights.tconstruct.world.worldgen.trees.LeaveVineDecorator;
 import slimeknights.tconstruct.world.worldgen.trees.config.SlimeFungusConfig;
 import slimeknights.tconstruct.world.worldgen.trees.config.SlimeTreeConfig;
+import slimeknights.tconstruct.world.worldgen.trees.feature.SlimeFungusFeature;
+import slimeknights.tconstruct.world.worldgen.trees.feature.SlimeTreeFeature;
 
 import org.jspecify.annotations.Nullable;
 import java.util.Arrays;
@@ -117,8 +118,6 @@ import static slimeknights.tconstruct.world.TinkerStructures.overworldSkyIsland;
 import static slimeknights.tconstruct.world.TinkerStructures.skySlimeIsland;
 import static slimeknights.tconstruct.world.TinkerStructures.skySlimeIslandTree;
 import static slimeknights.tconstruct.world.TinkerStructures.skySlimeTree;
-import static slimeknights.tconstruct.world.TinkerStructures.slimeFungus;
-import static slimeknights.tconstruct.world.TinkerStructures.slimeTree;
 import static slimeknights.tconstruct.world.TinkerWorld.configuredEarthGeode;
 import static slimeknights.tconstruct.world.TinkerWorld.configuredEnderGeode;
 import static slimeknights.tconstruct.world.TinkerWorld.configuredIchorGeode;
@@ -151,51 +150,53 @@ public class WorldgenProvider {
 
   /** Registers this provider with the data generator */
   public static void register(RegistrySetBuilder builder) {
-    builder.add(Registries.FEATURE_TYPE, WorldgenProvider::registerConfiguredFeatures);
+    builder.add(Registries.FEATURE, WorldgenProvider::registerConfiguredFeatures);
     builder.add(Registries.PLACED_FEATURE, WorldgenProvider::registerPlacedFeatures);
     builder.add(Registries.STRUCTURE, WorldgenProvider::registerStructures);
     builder.add(Registries.STRUCTURE_SET, WorldgenProvider::registerStructureSets);
     builder.add(NeoForgeRegistries.Keys.BIOME_MODIFIERS, WorldgenProvider::registerBiomeModifiers);
   }
 
-  /** Registers all configured features */
+  /** Registers all configured features (26.3: features, the configured feature registry {@code worldgen/feature}) */
   @SuppressWarnings("deprecation")
-  private static void registerConfiguredFeatures(BootstrapContext<ConfiguredFeature<?,?>> context) {
+  private static void registerConfiguredFeatures(BootstrapContext<Feature> context) {
     // 1.21.4: resolve block tags through the bootstrap lookup, which returns a lazy tag HolderSet. BuiltInRegistries
     // is unbound for tags at datagen, so getOrThrow there fails with "Missing tag".
     HolderGetter<Block> blocks = context.lookup(Registries.BLOCK);
+    // 26.3: the vanilla default below-trunk provider is a registered block state provider (was TreeConfiguration#defaultPlaceBelowTreeTrunkProvider)
+    Holder<BlockStateProvider> belowTrunkProvider = context.lookup(Registries.BLOCK_STATE_PROVIDER).getOrThrow(BlockStateProviders.SOIL_BENEATH_TREE);
     // sapling trees
-    register(context, earthSlimeTree, slimeTree,
+    register(context, earthSlimeTree, new SlimeTreeFeature(
              new SlimeTreeConfig.Builder()
                .planted()
                .trunk(TinkerWorld.greenheart.getLog())
                .leaves(TinkerWorld.slimeLeaves.get(FoliageType.EARTH))
                .baseHeight(4).randomHeight(3)
-               .build());
-    register(context, skySlimeTree, slimeTree,
+               .build()));
+    register(context, skySlimeTree, new SlimeTreeFeature(
              new SlimeTreeConfig.Builder()
                .planted().canDoubleHeight()
                .trunk(TinkerWorld.skyroot.getLog())
                .leaves(TinkerWorld.slimeLeaves.get(FoliageType.SKY))
-               .build());
+               .build()));
     // island trees
-    register(context, earthSlimeIslandTree, slimeTree,
+    register(context, earthSlimeIslandTree, new SlimeTreeFeature(
              new SlimeTreeConfig.Builder()
                .trunk(TinkerWorld.greenheart.getLog())
                .leaves(TinkerWorld.slimeLeaves.get(FoliageType.EARTH))
                .baseHeight(4).randomHeight(3)
-               .build());
-    register(context, skySlimeIslandTree, slimeTree,
+               .build()));
+    register(context, skySlimeIslandTree, new SlimeTreeFeature(
              new SlimeTreeConfig.Builder()
                .canDoubleHeight()
                .trunk(TinkerWorld.skyroot.getLog())
                .leaves(TinkerWorld.slimeLeaves.get(FoliageType.SKY))
                .vines(TinkerWorld.skySlimeVine.get().defaultBlockState().setValue(SlimeVineBlock.STAGE, VineStage.MIDDLE))
-               .build());
+               .build()));
 
     // mangrove style
-    register(context, enderSlimeTree, Feature.TREE,
-             new TreeConfigurationBuilder(BlockStateProvider.of(TinkerWorld.enderbark.getLog()),
+    register(context, enderSlimeTree,
+             new TreeFeature.Builder(BlockStateProvider.of(TinkerWorld.enderbark.getLog()),
                                           new UpwardsBranchingTrunkPlacer(2, 1, 4, UniformInt.of(1, 4), 0.5F, UniformInt.of(0, 1), blocks.getOrThrow(TinkerTags.Blocks.ENDERBARK_LOGS_CAN_GROW_THROUGH)),
                                           BlockStateProvider.of(TinkerWorld.slimeLeaves.get(FoliageType.ENDER)),
                                           new RandomSpreadFoliagePlacer(ConstantInt.of(3), ConstantInt.of(0), ConstantInt.of(2), 70),
@@ -206,13 +207,12 @@ public class WorldgenProvider {
                                                                 .slimyRoots(TinkerWorld.slimyEnderbarkRoots)
                                                                 .buildOptional(),
                                           new TwoLayersFeatureSize(2, 0, 2),
-                                          // 26.2: the vanilla default below-trunk provider (same dirt rule as 26.1's PLACE_BELOW_OVERWORLD_TRUNKS)
-                                          TreeConfiguration.defaultPlaceBelowTreeTrunkProvider(context.lookup(Registries.BIOME)))
-               .decorators(List.of(new LeaveVineDecorator(TinkerWorld.enderSlimeVine.get(), 0.125F), new AttachedToLeavesDecorator(0.14F, 1, 0, new RandomizedIntStateProvider(BlockStateProvider.of(TinkerWorld.slimeSapling.get(FoliageType.ENDER).defaultBlockState().setValue(BlockStateProperties.HANGING, true)), MangrovePropaguleBlock.AGE, UniformInt.of(0, 4)), 2, List.of(Direction.DOWN))))
+                                          belowTrunkProvider)
+               .decorators(List.of(new LeaveVineDecorator(TinkerWorld.enderSlimeVine.get(), 0.125F), new AttachedToLeavesDecorator(0.14F, 1, 0, Holder.direct(new RandomizedIntStateProvider(BlockStateProvider.of(TinkerWorld.slimeSapling.get(FoliageType.ENDER).defaultBlockState().setValue(BlockStateProperties.HANGING, true)), MangrovePropaguleBlock.AGE, UniformInt.of(0, 4))), 2, List.of(Direction.DOWN))))
                .ignoreVines()
                .build());
-    register(context, enderSlimeTreeTall, Feature.TREE,
-             new TreeConfigurationBuilder(BlockStateProvider.of(TinkerWorld.enderbark.getLog()),
+    register(context, enderSlimeTreeTall,
+             new TreeFeature.Builder(BlockStateProvider.of(TinkerWorld.enderbark.getLog()),
                                           new UpwardsBranchingTrunkPlacer(4, 1, 9, UniformInt.of(1, 6), 0.5F, UniformInt.of(0, 1), blocks.getOrThrow(TinkerTags.Blocks.ENDERBARK_LOGS_CAN_GROW_THROUGH)),
                                           BlockStateProvider.of(TinkerWorld.slimeLeaves.get(FoliageType.ENDER)),
                                           new RandomSpreadFoliagePlacer(ConstantInt.of(3), ConstantInt.of(0), ConstantInt.of(2), 70),
@@ -223,44 +223,40 @@ public class WorldgenProvider {
                                                                 .slimyRoots(TinkerWorld.slimyEnderbarkRoots)
                                                                 .buildOptional(),
                                           new TwoLayersFeatureSize(3, 0, 2),
-                                          // 26.2: the vanilla default below-trunk provider (same dirt rule as 26.1's PLACE_BELOW_OVERWORLD_TRUNKS)
-                                          TreeConfiguration.defaultPlaceBelowTreeTrunkProvider(context.lookup(Registries.BIOME)))
-               .decorators(List.of(new LeaveVineDecorator(TinkerWorld.enderSlimeVine.get(), 0.125F), new AttachedToLeavesDecorator(0.14F, 1, 0, new RandomizedIntStateProvider(BlockStateProvider.of(TinkerWorld.slimeSapling.get(FoliageType.ENDER).defaultBlockState().setValue(BlockStateProperties.HANGING, true)), MangrovePropaguleBlock.AGE, UniformInt.of(0, 4)), 2, List.of(Direction.DOWN))))
+                                          belowTrunkProvider)
+               .decorators(List.of(new LeaveVineDecorator(TinkerWorld.enderSlimeVine.get(), 0.125F), new AttachedToLeavesDecorator(0.14F, 1, 0, Holder.direct(new RandomizedIntStateProvider(BlockStateProvider.of(TinkerWorld.slimeSapling.get(FoliageType.ENDER).defaultBlockState().setValue(BlockStateProperties.HANGING, true)), MangrovePropaguleBlock.AGE, UniformInt.of(0, 4))), 2, List.of(Direction.DOWN))))
                .ignoreVines()
                .build());
 
     // fungus style
     BlockPredicate slimyFungusGrowThrough = BlockPredicate.matchesTag(TinkerTags.Blocks.SLIMY_FUNGUS_CAN_GROW_THROUGH);
-    register(context, bloodSlimeFungus, slimeFungus,
-             new SlimeFungusConfig(
+    register(context, bloodSlimeFungus, new SlimeFungusFeature(new SlimeFungusConfig(
                TinkerTags.Blocks.SLIMY_SOIL,
                TinkerWorld.bloodshroom.getLog().defaultBlockState(),
                TinkerWorld.slimeLeaves.get(FoliageType.BLOOD).defaultBlockState(),
                TinkerWorld.congealedSlime.get(SlimeType.ICHOR).defaultBlockState(),
                slimyFungusGrowThrough,
-               true));
-    register(context, bloodSlimeIslandFungus, slimeFungus,
-             new SlimeFungusConfig(
+               true)));
+    register(context, bloodSlimeIslandFungus, new SlimeFungusFeature(new SlimeFungusConfig(
                TinkerTags.Blocks.SLIMY_NYLIUM,
                TinkerWorld.bloodshroom.getLog().defaultBlockState(),
                TinkerWorld.slimeLeaves.get(FoliageType.BLOOD).defaultBlockState(),
                TinkerWorld.congealedSlime.get(SlimeType.ICHOR).defaultBlockState(),
                slimyFungusGrowThrough,
-               false));
-    register(context, ichorSlimeFungus, slimeFungus,
-             new SlimeFungusConfig(
+               false)));
+    register(context, ichorSlimeFungus, new SlimeFungusFeature(new SlimeFungusConfig(
                TinkerTags.Blocks.SLIMY_SOIL,
                TinkerWorld.bloodshroom.getLog().defaultBlockState(),
                TinkerWorld.slimeLeaves.get(FoliageType.ICHOR).defaultBlockState(),
                TinkerWorld.congealedSlime.get(SlimeType.ICHOR).defaultBlockState(),
                slimyFungusGrowThrough,
-               false));
+               false)));
 
     // ores
     RuleTest netherrack = new BlockMatchTest(Blocks.NETHERRACK);
     BlockState cobaltOre = TinkerWorld.cobaltOre.get().defaultBlockState();
-    register(context, configuredSmallCobaltOre, Feature.ORE, new OreConfiguration(netherrack, cobaltOre, 4));
-    register(context, configuredLargeCobaltOre, Feature.ORE, new OreConfiguration(netherrack, cobaltOre, 6));
+    register(context, configuredSmallCobaltOre, new OreFeature(netherrack, cobaltOre, 4));
+    register(context, configuredLargeCobaltOre, new OreFeature(netherrack, cobaltOre, 6));
 
     // geodes
     configureGeode(context, configuredEarthGeode, earthGeode, BlockStateProvider.of(Blocks.CALCITE), BlockStateProvider.of(Blocks.CLAY), TinkerWorld.steelCluster,
@@ -289,7 +285,7 @@ public class WorldgenProvider {
   /** Registers all structures */
   private static void registerStructures(BootstrapContext<Structure> context) {
     HolderGetter<Biome> biomes = context.lookup(Registries.BIOME);
-    HolderGetter<ConfiguredFeature<?,?>> configured = context.lookup(Registries.FEATURE_TYPE);
+    HolderGetter<Feature> configured = context.lookup(Registries.FEATURE);
     // earthslime island
     context.register(earthSlimeIsland, IslandStructure.seaBuilder()
       .addDefaultTemplates(getResource("islands/earth/"))
@@ -360,9 +356,9 @@ public class WorldgenProvider {
     context.register(spawnIchorGeode, new AddFeaturesBiomeModifier(nether, direct(placed.getOrThrow(TinkerWorld.placedIchorGeode)), Decoration.LOCAL_MODIFICATIONS));
     context.register(spawnEnderGeode, new AddFeaturesBiomeModifier(and(end, not(direct(biomes.getOrThrow(Biomes.THE_END)))), direct(placed.getOrThrow(TinkerWorld.placedEnderGeode)), Decoration.LOCAL_MODIFICATIONS));
     // spawns
-    context.register(spawnOverworldSlime, AddSpawnsBiomeModifier.singleSpawn(overworld, new Weighted<>(new SpawnerData(TinkerWorld.skySlimeEntity.get(), 2, 4), 100)));
-    context.register(spawnTerracube,      AddSpawnsBiomeModifier.singleSpawn(and(overworld, not(biomes.getOrThrow(TinkerTags.Biomes.NO_DEFAULT_MONSTERS))), new Weighted<>(new SpawnerData(TinkerWorld.terracubeEntity.get(), 2, 4), 10)));
-    context.register(spawnEndSlime,       AddSpawnsBiomeModifier.singleSpawn(end,       new Weighted<>(new SpawnerData(TinkerWorld.enderSlimeEntity.get(), 2, 4), 10)));
+    context.register(spawnOverworldSlime, AddSpawnsBiomeModifier.singleSpawn(overworld, new Weighted<>(new SpawnerData(TinkerWorld.skySlimeEntity.get(), UniformInt.of(2, 4)), 100)));
+    context.register(spawnTerracube,      AddSpawnsBiomeModifier.singleSpawn(and(overworld, not(biomes.getOrThrow(TinkerTags.Biomes.NO_DEFAULT_MONSTERS))), new Weighted<>(new SpawnerData(TinkerWorld.terracubeEntity.get(), UniformInt.of(2, 4)), 10)));
+    context.register(spawnEndSlime,       AddSpawnsBiomeModifier.singleSpawn(end,       new Weighted<>(new SpawnerData(TinkerWorld.enderSlimeEntity.get(), UniformInt.of(2, 4)), 10)));
   }
 
 
@@ -400,18 +396,13 @@ public class WorldgenProvider {
 
   /* Configured features */
 
-  /** Registers a configured feature */
-  private static <FC extends FeatureConfiguration, F extends Feature<FC>> void register(BootstrapContext<ConfiguredFeature<?,?>> context, ResourceKey<ConfiguredFeature<?,?>> key, F feature, FC config) {
-    context.register(key, new ConfiguredFeature<>(feature, config));
-  }
-
-  /** Registers a configured feature */
-  private static <FC extends FeatureConfiguration, F extends Feature<FC>> void register(BootstrapContext<ConfiguredFeature<?,?>> context, ResourceKey<ConfiguredFeature<?,?>> key, Supplier<F> feature, FC config) {
-    register(context, key, feature.get(), config);
+  /** Registers a configured feature (26.3: the feature itself) */
+  private static void register(BootstrapContext<Feature> context, ResourceKey<Feature> key, Feature feature) {
+    context.register(key, feature);
   }
 
   /** Configures a geode feature */
-  private static void configureGeode(BootstrapContext<ConfiguredFeature<?,?>> context, ResourceKey<ConfiguredFeature<?,?>> key, GeodeItemObject geode,
+  private static void configureGeode(BootstrapContext<Feature> context, ResourceKey<Feature> key, GeodeItemObject geode,
                                      BlockStateProvider middleLayer, BlockStateProvider outerLayer, @Nullable Supplier<? extends Block> extraCluster, GeodeLayerSettings layerSettings, GeodeCrackSettings crackSettings,
                                      IntProvider outerWall, IntProvider distributionPoints, IntProvider pointOffset, int genOffset, int invalidBlocks) {
     // 26.2: the replace/invalid block lists are holder sets
@@ -421,11 +412,12 @@ public class WorldgenProvider {
     if (extraCluster != null) {
       buds = Stream.concat(buds, Stream.of(extraCluster.get().defaultBlockState()));
     }
-    register(context, key, Feature.GEODE, new GeodeConfiguration(
-      new GeodeBlockSettings(BlockStateProvider.of(Blocks.AIR),
-                             BlockStateProvider.of(geode.getBlock()),
-                             BlockStateProvider.of(geode.getBudding()),
-                             middleLayer, outerLayer,
+    // 26.3: the block settings take block state provider holders
+    register(context, key, new GeodeFeature(
+      new GeodeBlockSettings(BlockStateProvider.holderOf(Blocks.AIR),
+                             BlockStateProvider.holderOf(geode.getBlock()),
+                             BlockStateProvider.holderOf(geode.getBudding()),
+                             Holder.direct(middleLayer), Holder.direct(outerLayer),
                              buds.toList(),
                              blocks.getOrThrow(BlockTags.FEATURES_CANNOT_REPLACE), blocks.getOrThrow(BlockTags.GEODE_INVALID_BLOCKS)),
       layerSettings, crackSettings, 0.335, 0.083, true, outerWall, distributionPoints, pointOffset, -genOffset, genOffset, 0.05D, invalidBlocks)
@@ -436,12 +428,12 @@ public class WorldgenProvider {
   /* Placed features */
 
   /** Registers a placed feature */
-  private static void register(BootstrapContext<PlacedFeature> context, ResourceKey<PlacedFeature> key, ResourceKey<ConfiguredFeature<?,?>> configured, PlacementModifier... placement) {
-    context.register(key, new PlacedFeature(context.lookup(Registries.FEATURE_TYPE).getOrThrow(configured), List.of(placement)));
+  private static void register(BootstrapContext<PlacedFeature> context, ResourceKey<PlacedFeature> key, ResourceKey<Feature> configured, PlacementModifier... placement) {
+    context.register(key, new PlacedFeature(context.lookup(Registries.FEATURE).getOrThrow(configured), List.of(placement)));
   }
 
   /** Registers a placed feature */
-  private static void placeGeode(BootstrapContext<PlacedFeature> context, ResourceKey<PlacedFeature> key, ResourceKey<ConfiguredFeature<?,?>> configured, RarityFilter rarity, HeightRangePlacement height) {
+  private static void placeGeode(BootstrapContext<PlacedFeature> context, ResourceKey<PlacedFeature> key, ResourceKey<Feature> configured, RarityFilter rarity, HeightRangePlacement height) {
     register(context, key, configured, rarity, InSquarePlacement.spread(), height, BiomeFilter.biome());
   }
 
@@ -462,6 +454,6 @@ public class WorldgenProvider {
 
   /** Creates a spawn override for a single mob */
   private static Map<MobCategory,StructureSpawnOverride> monsterOverride(EntityType<?> entity, int min, int max) {
-    return Map.of(MobCategory.MONSTER, new StructureSpawnOverride(BoundingBoxType.STRUCTURE, WeightedList.<MobSpawnSettings.SpawnerData>builder().add(new MobSpawnSettings.SpawnerData(entity, min, max), 1).build()));
+    return Map.of(MobCategory.MONSTER, new StructureSpawnOverride(BoundingBoxType.STRUCTURE, WeightedList.<MobSpawnSettings.SpawnerData>builder().add(new MobSpawnSettings.SpawnerData(entity, UniformInt.of(min, max)), 1).build()));
   }
 }

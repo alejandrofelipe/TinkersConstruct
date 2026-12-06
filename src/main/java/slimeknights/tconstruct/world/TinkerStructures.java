@@ -1,10 +1,10 @@
 package slimeknights.tconstruct.world;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.rootplacers.RootPlacerType;
 import net.minecraft.world.level.levelgen.feature.treedecorators.TreeDecoratorType;
@@ -12,7 +12,6 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
@@ -29,8 +28,6 @@ import slimeknights.tconstruct.world.worldgen.islands.IslandPiece;
 import slimeknights.tconstruct.world.worldgen.islands.IslandStructure;
 import slimeknights.tconstruct.world.worldgen.trees.ExtraRootVariantPlacer;
 import slimeknights.tconstruct.world.worldgen.trees.LeaveVineDecorator;
-import slimeknights.tconstruct.world.worldgen.trees.config.SlimeFungusConfig;
-import slimeknights.tconstruct.world.worldgen.trees.config.SlimeTreeConfig;
 import slimeknights.tconstruct.world.worldgen.trees.feature.SlimeFungusFeature;
 import slimeknights.tconstruct.world.worldgen.trees.feature.SlimeTreeFeature;
 
@@ -40,7 +37,8 @@ import slimeknights.tconstruct.world.worldgen.trees.feature.SlimeTreeFeature;
 @SuppressWarnings("unused")
 public final class TinkerStructures extends TinkerModule {
   static final Logger log = Util.getLogger("tinker_structures");
-  private static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(BuiltInRegistries.FEATURE_TYPE, TConstruct.MOD_ID);
+  /** 26.3: feature types are codecs (configured features merged into {@link Feature}, registry {@code worldgen/feature_type}) */
+  private static final DeferredRegister<MapCodec<? extends Feature>> FEATURES = DeferredRegister.create(Registries.FEATURE_TYPE, TConstruct.MOD_ID);
   private static final DeferredRegister<StructureType<?>> STRUCTURE_TYPE = DeferredRegister.create(Registries.STRUCTURE_TYPE, TConstruct.MOD_ID);
   private static final DeferredRegister<StructurePieceType> STRUCTURE_PIECE = DeferredRegister.create(Registries.STRUCTURE_PIECE, TConstruct.MOD_ID);
   private static final DeferredRegister<TreeDecoratorType<?>> TREE_DECORATORS = DeferredRegister.create(Registries.TREE_DECORATOR_TYPE, TConstruct.MOD_ID);
@@ -67,27 +65,27 @@ public final class TinkerStructures extends TinkerModule {
    * Features
    */
   /** Overworld variant of slimy trees */
-  public static final DeferredHolder<Feature<?>, SlimeTreeFeature> slimeTree = FEATURES.register("slime_tree", () -> new SlimeTreeFeature(SlimeTreeConfig.CODEC));
+  public static final DeferredHolder<MapCodec<? extends Feature>, MapCodec<SlimeTreeFeature>> slimeTree = FEATURES.register("slime_tree", () -> SlimeTreeFeature.CODEC);
   /** Nether variant of slimy trees */
-  public static final DeferredHolder<Feature<?>, SlimeFungusFeature> slimeFungus = FEATURES.register("slime_fungus", () -> new SlimeFungusFeature(SlimeFungusConfig.CODEC));
+  public static final DeferredHolder<MapCodec<? extends Feature>, MapCodec<SlimeFungusFeature>> slimeFungus = FEATURES.register("slime_fungus", () -> SlimeFungusFeature.CODEC);
 
   /* Greenheart trees */
-  public static final ResourceKey<ConfiguredFeature<?,?>> earthSlimeTree = key(Registries.FEATURE_TYPE, "earth_slime_tree");
-  public static final ResourceKey<ConfiguredFeature<?,?>> earthSlimeIslandTree = key(Registries.FEATURE_TYPE, "earth_slime_island_tree");
+  public static final ResourceKey<Feature> earthSlimeTree = key(Registries.FEATURE, "earth_slime_tree");
+  public static final ResourceKey<Feature> earthSlimeIslandTree = key(Registries.FEATURE, "earth_slime_island_tree");
   /* Skyroot trees */
-  public static final ResourceKey<ConfiguredFeature<?,?>> skySlimeTree = key(Registries.FEATURE_TYPE, "sky_slime_tree");
-  public static final ResourceKey<ConfiguredFeature<?,?>> skySlimeIslandTree = key(Registries.FEATURE_TYPE, "sky_slime_island_tree");
+  public static final ResourceKey<Feature> skySlimeTree = key(Registries.FEATURE, "sky_slime_tree");
+  public static final ResourceKey<Feature> skySlimeIslandTree = key(Registries.FEATURE, "sky_slime_island_tree");
 
   /* Enderslime trees */
-  public static final ResourceKey<ConfiguredFeature<?,?>> enderSlimeTree = key(Registries.FEATURE_TYPE, "ender_slime_tree");
-  public static final ResourceKey<ConfiguredFeature<?,?>> enderSlimeTreeTall = key(Registries.FEATURE_TYPE, "ender_slime_tree_tall");
+  public static final ResourceKey<Feature> enderSlimeTree = key(Registries.FEATURE, "ender_slime_tree");
+  public static final ResourceKey<Feature> enderSlimeTreeTall = key(Registries.FEATURE, "ender_slime_tree_tall");
 
   /* Bloodshroom trees */
-  public static final ResourceKey<ConfiguredFeature<?,?>> bloodSlimeFungus = key(Registries.FEATURE_TYPE, "blood_slime_fungus");
-  public static final ResourceKey<ConfiguredFeature<?,?>> bloodSlimeIslandFungus = key(Registries.FEATURE_TYPE, "blood_slime_island_fungus");
+  public static final ResourceKey<Feature> bloodSlimeFungus = key(Registries.FEATURE, "blood_slime_fungus");
+  public static final ResourceKey<Feature> bloodSlimeIslandFungus = key(Registries.FEATURE, "blood_slime_island_fungus");
 
   /* Deprecated ichor tree */
-  public static final ResourceKey<ConfiguredFeature<?,?>> ichorSlimeFungus = key(Registries.FEATURE_TYPE, "ichor_slime_fungus");
+  public static final ResourceKey<Feature> ichorSlimeFungus = key(Registries.FEATURE, "ichor_slime_fungus");
 
   /*
    * Structures
