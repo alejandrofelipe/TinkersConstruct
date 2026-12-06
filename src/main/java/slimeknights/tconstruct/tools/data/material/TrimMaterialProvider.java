@@ -7,7 +7,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.item.equipment.trim.MaterialAssetGroup;
 import net.minecraft.world.item.equipment.trim.TrimMaterial;
 import net.minecraft.world.level.ItemLike;
 import net.neoforged.neoforge.event.ModifyDefaultComponentsEvent;
@@ -32,7 +31,8 @@ public class TrimMaterialProvider {
       key(material),
       // PORT 1.21.5: trim materials no longer store their ingredient (the item provides the material through a component,
       // see addIngredientComponents), only the asset group and description; modelIndex no longer feeds the material
-      new TrimMaterial(MaterialAssetGroup.create(material.getSuffix()),
+      // 26.3: the asset group became a palette id, textures/palettes/<path>.png (TrimMaterialPaletteGenerator writes tconstruct:trim/<material>)
+      new TrimMaterial(material.getLocation().withPrefix("trim/"),
         Component.translatable(TRIM_FORMAT, Component.translatable(Util.makeDescriptionId("material", material.getLocation()))).withStyle(style -> style.withColor(color)))
     ));
   }

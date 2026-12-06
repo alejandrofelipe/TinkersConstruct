@@ -5,13 +5,11 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.Model;
-import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.data.AtlasIds;
+import net.minecraft.client.resources.palette.Palette;
+import net.minecraft.client.resources.palette.PalettedTextureManager;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.TextColor;
@@ -45,7 +43,6 @@ public record TrimArmorTextureSupplier(ModifierId modifier, Identifier patternKe
   public static final ResourceManagerReloadListener CACHE_INVALIDATOR = manager -> {
     ARMOR_CACHE.clear();
     LEGGING_CACHE.clear();
-    TrimArmorTexture.armorTrimAtlas = null;
   };
 
   /** @apiNote use {@link #TrimArmorTextureSupplier(ModifierId)} */
@@ -88,45 +85,41 @@ public record TrimArmorTextureSupplier(ModifierId modifier, Identifier patternKe
     return LOADER;
   }
 
-  /** Implementation of an armor texture for armor trims */
+  /**
+   * Implementation of an armor texture for armor trims.
+   * 26.3: the armor trims atlas is gone; worn trims are the pattern texture recoloured at runtime from the material's palette
+   * ({@link PalettedTextureManager}), drawn like vanilla's {@code EquipmentLayerRenderer} with the handle as UV mapping.
+   */
   @RequiredArgsConstructor
   public static class TrimArmorTexture implements ArmorTexture {
-    private static TextureAtlas armorTrimAtlas = null;
+    /** Paletted copy of the pattern texture for the material */
     @Getter
-    private final TextureAtlasSprite trimSprite;
+    private final PalettedTextureManager.Handle trimTexture;
     /** If true, the trim pattern is a decal, drawn with vanilla's decal trim render type */
     private final boolean decal;
 
-    /** Gets the texture atlas for trim */
-    private static TextureAtlas getTrimAtlas() {
-      if (armorTrimAtlas == null) {
-        armorTrimAtlas = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.ARMOR_TRIMS);
-      }
-      return armorTrimAtlas;
-    }
-
     /** Creates the trim texture for the given root texture and material */
     private static ArmorTexture create(Identifier root, TrimMaterial material, boolean decal) {
-      // start by trying and finding the material specific sprite
-      Identifier withMaterial = root.withSuffix('_' + material.assets().base().suffix());
-      TextureAtlasSprite sprite = getTrimAtlas().getSprite(withMaterial);
-      if (!MissingTextureAtlasSprite.getLocation().equals(sprite.contents().name())) {
-        return new TrimArmorTexture(sprite, decal);
+      // start by trying and finding the material palette
+      Identifier palette = material.paletteId();
+      Minecraft minecraft = Minecraft.getInstance();
+      if (minecraft.getResourceManager().getResource(Palette.ID_CONVERTER.idToFile(palette)).isPresent()) {
+        return new TrimArmorTexture(minecraft.getPalettedTextureManager().getOrPrepare(root, palette), decal);
       }
-      // failed to find the unique sprite, go for tinting the base
+      // failed to find the palette, go for tinting the base (the palette manager would draw the uncoloured base palette)
       int color = -1;
       TextColor textColor = material.description().getStyle().getColor();
       if (textColor != null) {
         color = textColor.getValue() | 0xFF000000;
       }
-      TConstruct.LOG.error("Missing material specific texture {}, defaulting to tinting base texture #{}", withMaterial, ColorLoadable.NO_ALPHA.getString(color));
+      TConstruct.LOG.error("Missing trim palette {} for {}, defaulting to tinting base texture #{}", palette, root, ColorLoadable.NO_ALPHA.getString(color));
       return new TintedArmorTexture(root.withPath("textures/" + root.getPath() + ".png"), color);
     }
 
     @Override
     public <S> int submit(Model<? super S> model, S state, PoseStack matrices, SubmitNodeCollector collector, int order, int packedLight, int outlineColor, boolean hasGlint) {
       // ignoring glint as odds are very low trim texture is the first one
-      collector.order(order).submitModel(model, state, matrices, Sheets.armorTrimsSheet(decal), packedLight, OverlayTexture.NO_OVERLAY, -1, trimSprite, outlineColor, null);
+      collector.order(order).submitModel(model, state, matrices, RenderTypes.armorTrim(trimTexture.textureLocation(), decal), packedLight, OverlayTexture.NO_OVERLAY, -1, trimTexture, outlineColor);
       return order + 1;
     }
   }

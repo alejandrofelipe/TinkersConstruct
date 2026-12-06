@@ -21,8 +21,10 @@ import java.util.stream.Stream;
 
 /** Generator transforming the trim palette using our material generators */
 public class TrimMaterialPaletteGenerator extends GenericTextureGenerator {
-  private static final String PALETTE_FOLDER = "trims/color_palettes";
-  private static final String PALETTE_TEXTURES = "textures/" + PALETTE_FOLDER;
+  /** 26.3: palettes moved to textures/palettes (palette ids are paths under it); vanilla's trim palettes are minecraft:trim/<name> */
+  private static final String PALETTE_ROOT = "textures/palettes";
+  private static final String PALETTE_FOLDER = "trim";
+  private static final String PALETTE_TEXTURES = PALETTE_ROOT + "/" + PALETTE_FOLDER;
 
   private final String name;
   private final MaterialId[] materials;
@@ -47,7 +49,7 @@ public class TrimMaterialPaletteGenerator extends GenericTextureGenerator {
   @Override
   public CompletableFuture<?> run(CachedOutput cache) {
     assert resourceManager != null;
-    DataGenSpriteReader spriteReader = new DataGenSpriteReader(resourceManager, PALETTE_TEXTURES);
+    DataGenSpriteReader spriteReader = new DataGenSpriteReader(resourceManager, PALETTE_ROOT);
     try {
       // create JSON of all materials for compat with trimmed
       JsonObject trimmedJson = new JsonObject();
@@ -57,7 +59,8 @@ public class TrimMaterialPaletteGenerator extends GenericTextureGenerator {
       }
       trimmedJson.add("pairs", values);
 
-      NativeImage original = spriteReader.read(Identifier.parse("trim_palette"));
+      // 26.3: the base palette was trims/color_palettes/trim_palette
+      NativeImage original = spriteReader.read(Identifier.parse("trim_base"));
       return allOf(Stream.concat(
         Stream.of(DataProvider.saveStable(cache, trimmedJson, trimmedPath.json(Identifier.fromNamespaceAndPath("trimmed", "custom_trim_material_permutations")))),
         Arrays.stream(materials).map(

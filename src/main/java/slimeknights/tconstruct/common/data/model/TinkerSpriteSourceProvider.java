@@ -34,15 +34,8 @@ import java.util.stream.Stream;
  * Provider to stitch textures from additional folders
  */
 public class TinkerSpriteSourceProvider extends SpriteSourceProvider {
-  /** List of trim variants supported, must all exist in vanilla */
-  private static final String[] TRIMS = {
-    "coast", "sentry", "dune", "wild", "ward", "eye", "vex", "tide", "snout",
-    "rib", "spire", "wayfinder", "shaper", "silence", "raiser", "host"
-  };
-  private static final String PALETTE_FOLDER = "trims/color_palettes/";
-  /** 1.21.4: vanilla's worn trim textures, was {@code trims/models/armor/<pattern>(_leggings)} */
-  private static final String TRIM_FOLDER = "trims/entity/humanoid/";
-  private static final String TRIM_LEGGINGS_FOLDER = "trims/entity/humanoid_leggings/";
+  /** 26.3: palette ids are paths under textures/palettes; the trim palettes are {@code <namespace>:trim/<material>} (was trims/color_palettes/) */
+  private static final String PALETTE_FOLDER = "trim/";
 
   public TinkerSpriteSourceProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider) {
     super(output, lookupProvider, TConstruct.MOD_ID);
@@ -51,7 +44,8 @@ public class TinkerSpriteSourceProvider extends SpriteSourceProvider {
   @SuppressWarnings("removal")
   @Override
   protected void gather() {
-    Identifier trimPalette = Identifier.parse(PALETTE_FOLDER + "trim_palette");
+    // 26.3: the base palette was trims/color_palettes/trim_palette
+    Identifier trimPalette = Identifier.withDefaultNamespace("trim_base");
     // map of material suffix to material paeltte for trims
     Map<String,Identifier> tinkerMaterials = Arrays.stream(MaterialIds.TRIM_MATERIALS).collect(Collectors.toMap(id -> id.getNamespace() + "_" + id.getPath(), id -> id.getLocation().withPrefix(PALETTE_FOLDER)));
     Map<String,Identifier> vanillaMaterials = new HashMap<>();
@@ -102,11 +96,7 @@ public class TinkerSpriteSourceProvider extends SpriteSourceProvider {
     // Pack sources run after vanilla's, so this filter removes the copy vanilla's directory source added.
     atlas(AtlasIds.ITEMS)
       .addSource(new SourceFilter(identifierPattern("^" + TConstruct.MOD_ID + "$", "^item/tool/")));
-    // add armor trims in our materials
-    atlas(Identifier.parse("armor_trims"))
-      .addSource(new PalettedPermutations(
-        Arrays.stream(TRIMS).flatMap(name -> Stream.of(Identifier.parse(TRIM_FOLDER + name), Identifier.parse(TRIM_LEGGINGS_FOLDER + name))).toList(),
-        trimPalette, tinkerMaterials));
+    // 26.3: no armor trims atlas any more; worn trims are recoloured at runtime from the material palette (TrimArmorTextureSupplier)
   }
 
   /** Creates a directory lister where the source matches the prefix. */

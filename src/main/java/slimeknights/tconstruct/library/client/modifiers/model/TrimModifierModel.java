@@ -43,6 +43,21 @@ public interface TrimModifierModel extends ModifierModel {
     public static final TrimTexture EMPTY = new TrimTexture(null, -1);
   }
 
+  /**
+   * Suffix of the item atlas permutation for a trim material, as the atlas sources stitch them ({@code <root>_<suffix>}).
+   * 26.3: a trim material has a palette instead of an asset group with a suffix; vanilla palettes {@code minecraft:trim/<name>} are
+   * stitched as {@code <name>}, other namespaces as {@code <namespace>_<name>} (Tinkers: {@code tconstruct:trim/<material>} gives
+   * {@code tconstruct_<material>}, the 26.2 asset suffix).
+   */
+  static String spriteSuffix(TrimMaterial material) {
+    Identifier palette = material.paletteId();
+    String path = palette.getPath();
+    if (path.startsWith("trim/")) {
+      path = path.substring("trim/".length());
+    }
+    return palette.getNamespace().equals(Identifier.DEFAULT_NAMESPACE) ? path : palette.getNamespace() + '_' + path;
+  }
+
   @Nullable
   @Override
   default Object getCacheKey(IToolStackView tool, ModifierEntry modifier) {
@@ -83,7 +98,7 @@ public interface TrimModifierModel extends ModifierModel {
               // base location is based on the armor type
               Identifier root = getRoot(isLarge);
               // specific location based on the material
-              Identifier path = root.withSuffix("_" + material.assets().base().suffix());
+              Identifier path = root.withSuffix("_" + spriteSuffix(material));
 
               // ensure the material sprite exists, if not we will tint the base sprite
               // 1.21.11: vanilla stitches the vanilla material permutations on the items atlas, while Tinkers stitches the

@@ -20,6 +20,7 @@ import mezz.jei.api.recipe.transfer.RecipeTransferResult;
 import mezz.jei.api.runtime.IClickableIngredient;
 import mezz.jei.api.runtime.IJeiRuntime;
 import mezz.jei.api.runtime.IRecipesGui;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.blay09.mods.craftingtweaks.client.GuiTweakButton;
 import net.minecraft.client.Minecraft;
@@ -43,6 +44,8 @@ import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.client.resources.palette.Palette;
+import net.minecraft.client.resources.palette.PalettedTextureManager;
 import net.minecraft.client.resources.model.cuboid.CuboidModel;
 import net.minecraft.client.resources.model.cuboid.UnbakedCuboidGeometry;
 import net.minecraft.client.resources.model.sprite.TextureSlots;
@@ -73,6 +76,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
@@ -113,6 +118,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
+import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.CeilingHangingSignBlock;
 import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.WallHangingSignBlock;
@@ -175,6 +181,7 @@ import slimeknights.tconstruct.library.client.armor.texture.TrimArmorTextureSupp
 import slimeknights.tconstruct.library.client.materials.MaterialRenderInfo;
 import slimeknights.tconstruct.library.client.materials.MaterialRenderInfoLoader;
 import slimeknights.tconstruct.library.client.modifiers.ModifierIconManager;
+import slimeknights.tconstruct.library.client.modifiers.model.TrimModifierModel;
 import slimeknights.tconstruct.library.materials.definition.MaterialId;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariant;
 import slimeknights.tconstruct.library.modifiers.Modifier;
@@ -239,7 +246,6 @@ import slimeknights.tconstruct.world.TinkerWorld;
 import slimeknights.tconstruct.world.block.FoliageType;
 import slimeknights.tconstruct.smeltery.item.TankItem;
 import org.apache.commons.io.FileUtils;
-import org.lwjgl.glfw.GLFW;
 
 import org.jspecify.annotations.Nullable;
 import java.lang.reflect.Field;
@@ -2055,7 +2061,6 @@ public class TinkerUiTestScenarios {
       Registry<TrimPattern> patterns = player.registryAccess().lookupOrThrow(Registries.TRIM_PATTERN);
       TextureAtlas blocks = ctx.mc().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
       TextureAtlas items = ctx.mc().getAtlasManager().getAtlasOrThrow(AtlasIds.ITEMS);
-      TextureAtlas armorTrims = ctx.mc().getAtlasManager().getAtlasOrThrow(AtlasIds.ARMOR_TRIMS);
       ModifierId trimModifier = TinkerModifiers.trim.getId();
       for (Trim trim : WORN) {
         // the data synced to the client
@@ -2077,7 +2082,7 @@ public class TinkerUiTestScenarios {
         if (trimMaterial == null || pattern == null) {
           throw new IllegalStateException("trimmed_armor: client registries lack trim material " + trim.trimMaterial + " or pattern " + trim.pattern);
         }
-        String suffix = trimMaterial.assets().base().suffix();
+        String suffix = TrimModifierModel.spriteSuffix(trimMaterial);
         // item icon, as TrimModifierModel looks it up: vanilla materials on the items atlas only, Tinkers materials on the blocks atlas
         Identifier icon = Identifier.withDefaultNamespace("trims/items/" + trim.type.getName() + "_trim_" + suffix);
         if (Identifier.parse(trim.trimMaterial).getNamespace().equals("minecraft")) {
@@ -2086,10 +2091,10 @@ public class TinkerUiTestScenarios {
         } else {
           assertSprite(blocks, icon);
         }
-        // the worn texture, as TrimArmorTextureSupplier looks it up
+        // the worn texture, as TrimArmorTextureSupplier looks it up (26.3: the pattern texture recoloured from the material palette)
         Identifier patternAsset = pattern.assetId();
         String armorPath = "trims/entity/" + (trim.type == ArmorType.LEGGINGS ? "humanoid_leggings/" : "humanoid/") + patternAsset.getPath();
-        assertSprite(armorTrims, patternAsset.withPath(armorPath + "_" + suffix));
+        assertPalette(ctx, trimMaterial.paletteId(), patternAsset.withPath(armorPath));
         assertWornRenderer(worn, trim, player.registryAccess());
       }
       for (String palette : EXTRA_PALETTES) {
@@ -2127,6 +2132,37 @@ public class TinkerUiTestScenarios {
       }
       if (textures.stream().noneMatch(texture -> texture instanceof TrimArmorTexture)) {
         throw new IllegalStateException("trimmed_armor: worn " + trim.type + " lacks a trim texture, layers give " + textures);
+      }
+    }
+
+    /**
+     * Fails unless the trim palette exists and recolours the base palette, and the paletted texture manager gives a real texture for the
+     * pattern in it: a missing palette would draw the pattern in the grey base palette, a missing pattern the missing texture (S10).
+     */
+    private static void assertPalette(UiTestContext ctx, Identifier paletteId, Identifier patternTexture) {
+      ResourceManager resources = ctx.mc().getResourceManager();
+      Palette palette = loadPalette(resources, paletteId);
+      Palette base = loadPalette(resources, Identifier.withDefaultNamespace("trim_base"));
+      boolean recoloured = palette.size() != base.size();
+      for (int i = 0; !recoloured && i < palette.size(); i++) {
+        recoloured = palette.get(i) != base.get(i);
+      }
+      if (palette.size() != base.size() || !recoloured) {
+        throw new IllegalStateException("trimmed_armor: trim palette " + paletteId + " has " + palette.size() + " colors and " + (recoloured ? "differs from" : "equals") + " the " + base.size() + " color trim_base palette");
+      }
+      PalettedTextureManager.Handle handle = ctx.mc().getPalettedTextureManager().getOrPrepare(patternTexture, paletteId);
+      if (MissingTextureAtlasSprite.getLocation().equals(handle.textureLocation())) {
+        throw new IllegalStateException("trimmed_armor: no paletted texture for " + patternTexture + " in " + paletteId);
+      }
+    }
+
+    /** Loads a palette from textures/palettes, failing when it is missing */
+    private static Palette loadPalette(ResourceManager resources, Identifier paletteId) {
+      Resource resource = resources.getResource(Palette.ID_CONVERTER.idToFile(paletteId)).orElseThrow(() -> new IllegalStateException("trimmed_armor: no trim palette " + paletteId));
+      try {
+        return Palette.load(resource);
+      } catch (IOException e) {
+        throw new IllegalStateException("trimmed_armor: cannot read trim palette " + paletteId, e);
       }
     }
 
@@ -3327,7 +3363,7 @@ public class TinkerUiTestScenarios {
             if (!(level.getBlockEntity(signs.get(kind)) instanceof SignBlockEntity sign)) {
               throw new IllegalStateException(NAME + ": no sign block entity for the " + WOODS.get(i) + " " + KINDS.get(kind) + " sign at " + signs.get(kind));
             }
-            sign.setText(new SignText().setMessage(1, Component.literal(WOODS.get(i))).setMessage(2, Component.literal(KINDS.get(kind))), true);
+            sign.setText(SignText.EMPTY.asMutable().setLine(1, Component.literal(WOODS.get(i))).setLine(2, Component.literal(KINDS.get(kind))).asImmutable(), SignTextSlot.FRONT);
             level.sendBlockUpdated(signs.get(kind), sign.getBlockState(), sign.getBlockState(), 3);
           }
         }
@@ -3453,7 +3489,7 @@ public class TinkerUiTestScenarios {
       if (!(Objects.requireNonNull(ctx.mc().level).getBlockEntity(SIGN) instanceof SignBlockEntity sign)) {
         throw new IllegalStateException("sign_edit_screen: no " + wood() + " sign on the client at " + SIGN);
       }
-      ctx.setScreen(new SignEditScreen(sign, true, false));
+      ctx.setScreen(new SignEditScreen(sign, SignTextSlot.FRONT, false));
     }
 
     @Override
@@ -4235,7 +4271,7 @@ public class TinkerUiTestScenarios {
       }
       new UiTestContext(mc).moveMouse(point[0] + 0.5, point[1] + 0.5);
       // as KeyboardHandler would: screen key events go Pre, the screen, then Post (where JEI handles its hotkeys)
-      KeyEvent key = new KeyEvent(GLFW.GLFW_KEY_U, 0, 0);
+      KeyEvent key = new KeyEvent(InputConstants.KEY_U, 0, 0);
       if (!NeoForge.EVENT_BUS.post(new ScreenEvent.KeyPressed.Pre(screen, key)).isCanceled() && !screen.keyPressed(key)) {
         NeoForge.EVENT_BUS.post(new ScreenEvent.KeyPressed.Post(screen, key));
       }
@@ -4964,7 +5000,7 @@ public class TinkerUiTestScenarios {
     private final BlockPos pos = SITE.offset(156, 0, 0);
 
     JeiCraftingStationSlotScenario() {
-      super("jei_crafting_station_slot", GLFW.GLFW_KEY_R);
+      super("jei_crafting_station_slot", InputConstants.KEY_R);
     }
 
     @Override
@@ -5037,7 +5073,7 @@ public class TinkerUiTestScenarios {
     private final AtomicReference<BlockPos> controller = new AtomicReference<>();
 
     JeiSmelterySlotScenario() {
-      super("jei_smeltery_slot", GLFW.GLFW_KEY_U);
+      super("jei_smeltery_slot", InputConstants.KEY_U);
     }
 
     @Override
@@ -5091,7 +5127,7 @@ public class TinkerUiTestScenarios {
     private final AtomicReference<BlockPos> controller = new AtomicReference<>();
 
     JeiSmelteryTankScenario() {
-      super("jei_smeltery_tank_clickable", GLFW.GLFW_KEY_U);
+      super("jei_smeltery_tank_clickable", InputConstants.KEY_U);
     }
 
     @Override
