@@ -1,6 +1,7 @@
 package slimeknights.tconstruct.fluids.item;
 
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.util.Prediction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -88,7 +89,7 @@ public class ContainerFoodItem extends Item {
       }
       if (player != null) {
         if (!player.getInventory().add(container)) {
-          player.drop(container, false);
+          player.drop(container, false, Prediction.PREDICTED);
         }
       }
     }

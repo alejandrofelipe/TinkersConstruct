@@ -1,6 +1,7 @@
 package slimeknights.tconstruct.tables.menu;
 
 import net.minecraft.world.item.equipment.ArmorType;
+import net.minecraft.util.Prediction;
 
 import slimeknights.tconstruct.library.tools.definition.ModifiableArmorMaterial;
 import lombok.Getter;
@@ -138,7 +139,7 @@ public class TinkerStationContainerMenu extends TabbedContainerMenu<TinkerStatio
         // if successfully added to an inventory, update
         if (!nothingDone) {
           if (!result.isEmpty()) {
-            player.drop(result, false);
+            player.drop(result, false, Prediction.PREDICTED);
           }
           tile.getCraftingResult().clearContent();
           return original;

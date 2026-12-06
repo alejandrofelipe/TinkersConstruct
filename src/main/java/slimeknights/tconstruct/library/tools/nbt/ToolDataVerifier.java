@@ -6,7 +6,6 @@ import net.minecraft.world.item.component.CustomData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
-import net.neoforged.neoforge.event.TagsUpdatedEvent.UpdateCause;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.VisibleForTesting;
 import slimeknights.tconstruct.TConstruct;
@@ -51,10 +50,9 @@ public final class ToolDataVerifier {
 
   /** Starts a new generation once the server finished loading its data, after the material and tool definition loaders */
   @SubscribeEvent
-  static void onTagsUpdated(TagsUpdatedEvent event) {
-    if (event.getUpdateCause() == UpdateCause.SERVER_DATA_LOAD) {
-      startGeneration();
-    }
+  static void onTagsUpdated(TagsUpdatedEvent.ServerDataLoad event) {
+    // 26.3: the update cause became the event subclass
+    startGeneration();
   }
 
   /** Starts a new generation, so every stack is verified again on its next server read. Called on server data load; exposed for tests. */

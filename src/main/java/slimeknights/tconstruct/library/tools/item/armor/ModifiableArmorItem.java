@@ -18,7 +18,7 @@ import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.Slot;
@@ -165,7 +165,7 @@ public class ModifiableArmorItem extends Item implements IModifiableDisplay {
 
   // PORT 1.21.4: IItemExtension#isEnderMask was removed; enderman aggro is now data-driven. Kept as a plain helper
   // until that is rewired.
-  public boolean isEnderMask(ItemStack stack, Player player, EnderMan endermanEntity) {
+  public boolean isEnderMask(ItemStack stack, Player player, Enderman endermanEntity) {
     return type == ArmorType.HELMET && ModifierUtil.checkVolatileFlag(stack, ENDERMASK);
   }
 
@@ -292,12 +292,12 @@ public class ModifiableArmorItem extends Item implements IModifiableDisplay {
   }
 
   @Override
-  public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, T damager, Consumer<Item> onBroken) {
+  public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, T damager, Consumer<ItemStack> onBroken) {
     // We basically emulate Itemstack.damageItem here. We always return 0 to skip the handling in ItemStack.
     // If we don't tools ignore our damage logic
     // 1.21: the vanilla broken callback now receives the broken Item, not the entity
     if (canBeDepleted() && ToolDamageUtil.damage(ToolStack.from(stack), amount, damager, stack)) {
-      onBroken.accept(stack.getItem());
+      onBroken.accept(stack);
     }
 
     return 0;

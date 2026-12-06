@@ -265,7 +265,7 @@ public enum HarvestModule implements ModifierModule, BlockInteractionModifierHoo
             ToolAttackUtil.spawnSweepParticle(player);
           }
           if (broken) {
-            player.onEquippedItemBroken(stack.getItem(), context.getHand() == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+            player.onEquippedItemBroken(stack, context.getHand() == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
           }
         }
       }

@@ -152,7 +152,7 @@ public class ToolDamageUtil {
    */
   public static boolean damageAnimated(IToolStackView tool, int amount, LivingEntity entity, EquipmentSlot slot, ModifierId cause) {
     if (damage(tool, amount, entity, entity.getItemBySlot(slot), cause)) {
-      entity.onEquippedItemBroken(tool.getItem(), slot);
+      entity.onEquippedItemBroken(entity.getItemBySlot(slot), slot);
       return true;
     }
     return false;
@@ -182,7 +182,7 @@ public class ToolDamageUtil {
    */
   public static boolean damageAnimated(IToolStackView tool, int amount, LivingEntity entity, InteractionHand hand, ModifierId cause) {
     if (damage(tool, amount, entity, entity.getItemInHand(hand), cause)) {
-      entity.onEquippedItemBroken(tool.getItem(), hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+      entity.onEquippedItemBroken(entity.getItemInHand(hand), hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
       // TODO: why don't we fire ForgeEventFactory.onPlayerDestroyItem here?
       return true;
     }
@@ -216,7 +216,7 @@ public class ToolDamageUtil {
         ItemStack stack = entity.getItemBySlot(slot);
         if (tool.isSameStack(stack)) {
           if (damage(tool, amount, entity, stack, cause)) {
-            entity.onEquippedItemBroken(tool.getItem(), slot);
+            entity.onEquippedItemBroken(stack, slot);
             return true;
           }
           return false;
@@ -258,12 +258,13 @@ public class ToolDamageUtil {
   /**
    * Implements {@link net.neoforged.neoforge.common.extensions.IItemExtension#damageItem(ItemStack, int, LivingEntity, Consumer)} for a modifiable item.
    * 1.21: the vanilla broken callback is now {@code Consumer<Item>} (it receives the broken item), not {@code Consumer<entity>}.
+   * 26.3: it receives the broken stack ({@code Consumer<ItemStack>}); a broken tool stays in its slot, so the stack itself is passed.
    */
-  public static <T extends LivingEntity> void handleDamageItem(ItemStack stack, int amount, T damager, Consumer<Item> onBroken) {
+  public static <T extends LivingEntity> void handleDamageItem(ItemStack stack, int amount, T damager, Consumer<ItemStack> onBroken) {
     // We basically emulate Itemstack.damageItem here. We always return 0 to skip the handling in ItemStack.
     // If we don't tools ignore our damage logic
     if (stack.isDamageableItem() && ToolDamageUtil.damage(ToolStack.from(stack), amount, damager, stack)) {
-      onBroken.accept(stack.getItem());
+      onBroken.accept(stack);
     }
   }
 

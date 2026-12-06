@@ -10,6 +10,7 @@ import net.neoforged.neoforge.common.ModConfigSpec.IntValue;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.ModConfig;
 import org.apache.commons.lang3.tuple.Pair;
+import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.library.recipe.melting.IMeltingContainer.IOreRate;
 import slimeknights.tconstruct.library.recipe.melting.IMeltingContainer.OreRateType;
 import slimeknights.tconstruct.library.utils.Orientation2D;
@@ -413,7 +414,8 @@ public class Config {
    * @param container  Mod container, injected into the {@code @Mod} constructor in 1.21.1
    */
   public static void init(ModContainer container) {
-    container.registerConfig(ModConfig.Type.COMMON, Config.commonSpec);
+    // 26.3: COMMON became LOCAL, whose default file is <modid>-local.toml; keep the existing file name so player settings carry over
+    container.registerConfig(ModConfig.Type.LOCAL, Config.commonSpec, TConstruct.MOD_ID + "-common.toml");
     container.registerConfig(ModConfig.Type.CLIENT, Config.clientSpec);
   }
 

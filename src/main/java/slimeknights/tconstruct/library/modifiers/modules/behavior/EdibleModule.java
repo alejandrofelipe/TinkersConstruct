@@ -105,7 +105,7 @@ public record EdibleModule(ItemOutput representativeItem, LevelingInt duration, 
       // 15 damage for a bite per level, does not process reinforced/overslime, your teeth are tough
       int damage = this.durabilityUsage.compute(modifier.getEffectiveLevel());
       if (damage > 0 && ToolDamageUtil.directDamage(tool, damage, player, player.getUseItem())) {
-        player.onEquippedItemBroken(player.getUseItem().getItem(), player.getEquipmentSlotForItem(player.getUseItem()));
+        player.onEquippedItemBroken(player.getUseItem(), player.getEquipmentSlotForItem(player.getUseItem()));
       }
     }
   }

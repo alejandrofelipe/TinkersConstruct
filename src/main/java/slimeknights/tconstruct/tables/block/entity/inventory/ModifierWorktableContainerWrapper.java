@@ -3,6 +3,7 @@ package slimeknights.tconstruct.tables.block.entity.inventory;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.item.ItemStack;
 import slimeknights.tconstruct.library.recipe.ITinkerableContainer;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
@@ -64,7 +65,7 @@ public class ModifierWorktableContainerWrapper implements ITinkerableContainer.M
   @Override
   public void giveItem(ItemStack stack) {
     if (player != null) {
-      player.getInventory().placeItemBackInInventory(stack);
+      player.getInventory().placeItemBackInInventory(stack, Prediction.PREDICTED);
     }
   }
 }

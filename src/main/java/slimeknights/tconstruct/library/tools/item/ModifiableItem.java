@@ -223,8 +223,8 @@ public class ModifiableItem extends Item implements IModifiableDisplay {
   }
 
   @Override
-  public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, T damager, Consumer<Item> onBroken) {
-    ToolDamageUtil.handleDamageItem(stack, amount, damager, broken -> onBroken.accept(this));
+  public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, T damager, Consumer<ItemStack> onBroken) {
+    ToolDamageUtil.handleDamageItem(stack, amount, damager, onBroken);
     return 0;
   }
 
