@@ -10,6 +10,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import slimeknights.mantle.network.packet.IThreadsafePacket;
@@ -49,21 +50,26 @@ public enum InteractWithAirPacket implements IThreadsafePacket {
         ItemStack held = player.getItemInHand(hand);
         if (held.is(TinkerTags.Items.INTERACTABLE_LEFT)) {
           InteractionResult result = InteractionHandler.onLeftClickInteraction(player, held, hand);
-          // PORT 1.21.4: InteractionResult#shouldSwing was removed; on the server swing when the Success swing source is SERVER
-          if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.SERVER_ONLY) {
-            player.swing(hand, player.getItemInHand(hand).getInteractAnimation(), true);
-          }
+          swing(player, hand, result, held.getAttackAnimation());
         }
       } else {
         ItemStack chestplate = player.getItemBySlot(EquipmentSlot.CHEST);
         if (chestplate.is(TinkerTags.Items.INTERACTABLE_ARMOR) && player.getItemInHand(hand).isEmpty()) {
           InteractionResult result = InteractionHandler.onChestplateUse(player, chestplate, hand);
-          // PORT 1.21.4: InteractionResult#shouldSwing was removed; on the server swing when the Success swing source is SERVER
-          if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.SERVER_ONLY) {
-            player.swing(hand, player.getItemInHand(hand).getInteractAnimation(), true);
-          }
+          swing(player, hand, result, player.getItemInHand(hand).getInteractAnimation());
         }
       }
+    }
+  }
+
+  /**
+   * Swings on the server after an interaction, as vanilla does for item use ({@code ServerGamePacketListenerImpl#handleUseItem}): 26.3 removed
+   * {@code ServerboundSwingPacket}, so a client prediction no longer reaches other players by itself. A predicted swing goes to the players
+   * tracking the swinging one (the client already swung), a server-only swing to them and the swinging player.
+   */
+  public static void swing(ServerPlayer player, InteractionHand hand, InteractionResult result, SwingAnimation animation) {
+    if (result instanceof InteractionResult.Success success && success.shouldSwing()) {
+      player.swing(hand, animation, success.swingSource() != InteractionResult.SwingSource.PREDICTED);
     }
   }
 }

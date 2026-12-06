@@ -11,6 +11,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
@@ -25,6 +26,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.item.equipment.ArmorMaterials;
 import net.minecraft.world.item.equipment.EquipmentAsset;
 import net.minecraft.world.item.equipment.Equippable;
@@ -67,6 +69,7 @@ import slimeknights.tconstruct.tools.TinkerTools;
 import slimeknights.tconstruct.tools.data.ModifierIds;
 import slimeknights.tconstruct.tools.data.material.MaterialIds;
 import slimeknights.tconstruct.tools.menu.ToolContainerMenu;
+import slimeknights.tconstruct.tools.network.InteractWithAirPacket;
 import slimeknights.tconstruct.tools.recipe.EnchantmentConvertingRecipe;
 import slimeknights.tconstruct.common.recipe.RecipeCacheInvalidator;
 
@@ -74,6 +77,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -769,5 +773,26 @@ public class ToolGameTests {
       throw new IllegalStateException("Part " + BuiltInRegistries.ITEM.getKey(part.asItem()) + " rejected material " + material);
     }
     return stack;
+  }
+
+  /**
+   * Server swing after an air interaction (Phase 2D review, fix D): 26.3 removed {@code ServerboundSwingPacket}, so the server must swing for
+   * other players to see it, as vanilla does after item use. A predicted or server-only success swings with the given animation, a
+   * success without a swing source and a pass do not.
+   */
+  @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 20)
+  public static void interact_with_air_swings_on_server(GameTestHelper helper) {
+    Map<String, String> results = new TreeMap<>();
+    Map<String, InteractionResult> cases = Map.of(
+      "success", InteractionResult.SUCCESS, "success_server", InteractionResult.SUCCESS_SERVER, "consume", InteractionResult.CONSUME, "pass", InteractionResult.PASS);
+    cases.forEach((name, result) -> {
+      ServerPlayer player = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
+      InteractWithAirPacket.swing(player, InteractionHand.OFF_HAND, result, SwingAnimation.DEFAULT);
+      LivingEntity.SwingDescription swing = player.getCurrentSwing();
+      results.put(name, swing == null ? "none" : swing.hand() + " " + (swing.animation() == SwingAnimation.DEFAULT));
+    });
+    Map<String, String> expected = new TreeMap<>(Map.of("success", "OFF_HAND true", "success_server", "OFF_HAND true", "consume", "none", "pass", "none"));
+    helper.assertTrue(results.equals(expected), Component.literal("server swings " + results + ", expected " + expected));
+    helper.succeed();
   }
 }
