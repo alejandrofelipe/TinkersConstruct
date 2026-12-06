@@ -14,6 +14,9 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ToolMaterial;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.StandingSignBlock;
+import net.minecraft.world.level.block.WallSignBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.data.BlockTagsProvider;
 import slimeknights.mantle.datagen.MantleTags;
@@ -42,6 +45,8 @@ import slimeknights.tconstruct.world.TinkerWorld;
 import slimeknights.tconstruct.world.block.DirtType;
 import slimeknights.tconstruct.world.block.FoliageType;
 
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -103,6 +108,29 @@ public class BlockTagProvider extends BlockTagsProvider {
     this.addSmeltery();
     this.addFluids();
     this.addHarvest();
+    this.addBlocksMotion();
+  }
+
+  /**
+   * 26.3: {@code blocksMotion()} is the {@code #minecraft:blocks_motion} tag and NeoForge does not tag modded blocks, so Tinkers blocks that
+   * blocked motion before (any state solid, the same test as the 26.2 {@code blocksMotion()}) join {@code #minecraft:blocks_motion_no_leaves};
+   * overworld slime leaves are in through {@code #minecraft:leaves}. Standing and wall signs stay out like the vanilla 26.3 signs (M9 decision S15).
+   */
+  private void addBlocksMotion() {
+    IntrinsicTagAppender<Block> blocksMotion = this.tag(BlockTags.BLOCKS_MOTION_NO_LEAVES);
+    Set<Block> leaves = new HashSet<>();
+    for (FoliageType type : FoliageType.values()) {
+      if (!type.isNether()) {
+        leaves.add(TinkerWorld.slimeLeaves.get(type));
+      }
+    }
+    for (Block block : BuiltInRegistries.BLOCK) {
+      if (TConstruct.MOD_ID.equals(BuiltInRegistries.BLOCK.getKey(block).getNamespace())
+          && !(block instanceof StandingSignBlock) && !(block instanceof WallSignBlock) && !leaves.contains(block)
+          && block.getStateDefinition().getPossibleStates().stream().anyMatch(BlockState::isSolid)) {
+        blocksMotion.add(block);
+      }
+    }
   }
 
   private void addCommon() {
