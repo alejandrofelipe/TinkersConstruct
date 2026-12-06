@@ -18,9 +18,12 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.flag.FeatureFlagSet;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -30,9 +33,11 @@ import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
 import net.neoforged.neoforge.common.loot.LootModifierManager;
 import net.neoforged.neoforge.resource.NeoForgeReloadListeners;
 import slimeknights.mantle.Mantle;
+import slimeknights.mantle.util.DataLoadedConditionContext;
 import org.jspecify.annotations.Nullable;
 import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.fluids.TinkerFluids;
+import slimeknights.tconstruct.library.json.condition.TagIntersectionPresentCondition;
 import slimeknights.tconstruct.library.materials.IMaterialRegistry;
 import slimeknights.tconstruct.library.materials.MaterialRegistry;
 import slimeknights.tconstruct.library.materials.definition.IMaterial;
@@ -75,6 +80,21 @@ public class DatapackCompletenessGameTests {
   /** How many missing or unexpected ids to name in a failure message */
   private static final int SHOWN = 20;
 
+  /**
+   * Mantle's {@link DataLoadedConditionContext} (book pages and sections, Tinkers' material tier transformer and {@code Util#testConditions})
+   * reads the loaded tags: on 26.3 tag conditions take the tag contents from {@code IContext#getTag}, whose default is an empty list,
+   * so without Mantle's override a tag intersection condition in a book is always false.
+   */
+  @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 200)
+  public static void data_loaded_condition_context_reads_tags(GameTestHelper helper) {
+    ICondition.IContext context = DataLoadedConditionContext.INSTANCE;
+    Collection<Holder<Item>> logs = context.getTag(ItemTags.LOGS);
+    helper.assertTrue(logs.stream().anyMatch(holder -> holder.is(Items.OAK_LOG.builtInRegistryHolder().key())), Component.literal("DataLoadedConditionContext#getTag(#logs) lacks oak logs: " + logs.size() + " entries"));
+    helper.assertTrue(TagIntersectionPresentCondition.ofKeys(ItemTags.LOGS, ItemTags.LOGS_THAT_BURN).test(context), Component.literal("#logs and #logs_that_burn share no item in DataLoadedConditionContext"));
+    // control: disjoint tags have no intersection
+    helper.assertFalse(TagIntersectionPresentCondition.ofKeys(ItemTags.LOGS, ItemTags.WOOL).test(context), Component.literal("#logs and #wool intersect in DataLoadedConditionContext"));
+    helper.succeed();
+  }
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 200)
   public static void datapack_recipes_complete(GameTestHelper helper) {
     MinecraftServer server = helper.getLevel().getServer();
