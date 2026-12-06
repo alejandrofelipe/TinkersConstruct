@@ -74,7 +74,7 @@ class KeyMappingDefaultsTest extends BaseMcTest {
       KeyMapping mapping = (KeyMapping) field.get(null);
       InputConstants.Key key = mapping.getDefaultKey();
       actual.put(entry.getKey(), mapping.getName() + " = " + key.getType() + " " + key.getName());
-      expected.put(entry.getKey(), entry.getValue()[0] + " = " + InputConstants.Type.KEYSYM + " " + entry.getValue()[1]);
+      expected.put(entry.getKey(), entry.getValue()[0] + " = " + InputConstants.Type.KEYBOARD + " " + entry.getValue()[1]);
       // the name must resolve to a real key, and resolve back to the same key
       assertThat(key).as(entry.getKey() + " default key").isNotEqualTo(InputConstants.UNKNOWN);
       assertThat(InputConstants.getKey(entry.getValue()[1])).as("key named " + entry.getValue()[1]).isEqualTo(key);

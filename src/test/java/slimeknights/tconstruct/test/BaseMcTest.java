@@ -75,12 +75,13 @@ public class BaseMcTest {
    * D-TESTBOOT (26.1): items get their default data components only when the server (or client) binds them from the loaded
    * registries; until then {@code new ItemStack(item)} fails with "Components not bound yet". Binds them like
    * {@code ReloadableServerResources} does: runs every component initializer against a lookup of the built-in registries plus
-   * the vanilla datapack registries ({@link VanillaRegistries#createLookup()}). Tags are not loaded in unit tests, so a tag lookup
+   * the vanilla datapack registries ({@link VanillaRegistries#createWorldLookup()} and {@link VanillaRegistries#createReloadableLookup}). Tags are not loaded in unit tests, so a tag lookup
    * an initializer makes (e.g. {@code DamageTypeTags.IS_FIRE}) resolves to an empty tag. Call it again after registering test
    * items (their initializers are added by the {@code Item} constructor); rebinding is allowed.
    */
   public static void bindDefaultComponents() {
-    HolderLookup.Provider datapack = VanillaRegistries.createLookup();
+    // 26.3: the datapack registries are split into the world layer and the reloadable layer (recipes, loot, number providers)
+    HolderLookup.Provider datapack = VanillaRegistries.createReloadableLookup(VanillaRegistries.createWorldLookup());
     Set<ResourceKey<? extends Registry<?>>> datapackKeys = datapack.listRegistryKeys().collect(Collectors.toSet());
     Stream<HolderLookup.RegistryLookup<?>> builtIn = BuiltInRegistries.REGISTRY.stream()
       .filter(registry -> !datapackKeys.contains(registry.key()))

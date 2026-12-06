@@ -8,7 +8,6 @@ import net.neoforged.fml.ModLoadingIssue;
 import net.neoforged.neoforgespi.language.IModInfo;
 import net.neoforged.neoforgespi.locating.IModFile;
 import org.junit.jupiter.api.Test;
-import org.lwjgl.glfw.GLFW;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
@@ -94,14 +93,19 @@ class UiTestSuiteTest {
     assertThat(UiTestSuite.BACKUP_PROCEED.get().getType()).isEqualTo(BackupConfirmScreen.Listener.class);
   }
 
-  /** The uitest window must not take the focus: GLFW_FOCUS_ON_SHOW off, set while the window was still hidden (before vanilla shows it) */
+  /**
+   * The uitest window must not take the focus: 26.3 (SDL) {@code SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN} set to {@code "0"} before the game
+   * creates its window (the GLFW version checked {@code GLFW_FOCUS_ON_SHOW} off before the show)
+   */
   @Test
-  void windowFocusProblemNeedsFocusOnShowOffBeforeTheShow() {
-    assertThat(UiTestWindow.focusProblem(GLFW.GLFW_FALSE, true)).isNull();
-    // never set (the hook did not run), set too late (early loading window, already shown and focused), or set but still on
-    assertThat(UiTestWindow.focusProblem(GLFW.GLFW_TRUE, null)).contains("never turned off");
-    assertThat(UiTestWindow.focusProblem(GLFW.GLFW_FALSE, false)).contains("after the window was shown");
-    assertThat(UiTestWindow.focusProblem(GLFW.GLFW_TRUE, true)).contains("expected GLFW_FALSE");
+  void windowFocusProblemNeedsActivateWhenShownOffBeforeTheWindow() {
+    assertThat(UiTestWindow.focusProblem("0", true)).isNull();
+    // never set (the hook did not run), set too late (early loading window, already created and focused), or set but still on
+    assertThat(UiTestWindow.focusProblem("1", null)).contains("never set");
+    assertThat(UiTestWindow.focusProblem(null, null)).contains("never set");
+    assertThat(UiTestWindow.focusProblem("0", false)).contains("after the game window was created");
+    assertThat(UiTestWindow.focusProblem("1", true)).contains("expected 0");
+    assertThat(UiTestWindow.focusProblem(null, true)).contains("expected 0");
   }
 
   /** A forced backend that fails to start makes vanilla fall back to the other one ({@code Minecraft} catches {@code BackendCreationException}) */

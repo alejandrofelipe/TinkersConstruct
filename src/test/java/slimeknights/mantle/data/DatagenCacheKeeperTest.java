@@ -6,8 +6,8 @@ import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.DataProvider;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.neoforge.data.event.DataGeneratorConfig;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
-import net.neoforged.neoforge.data.event.GatherDataEvent.DataGeneratorConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import slimeknights.tconstruct.test.BaseMcTest;
@@ -86,7 +86,8 @@ class DatagenCacheKeeperTest extends BaseMcTest {
     DataGeneratorConfig config = mock(DataGeneratorConfig.class);
     when(config.getMods()).thenReturn(Set.of(mods));
     when(config.isFlat()).thenReturn(flat || mods.length == 1);
-    return new GatherDataEvent.Server(mock(ModContainer.class), generator, config);
+    // 26.3: DataGeneratorConfig is a top-level class; the registry sets are unused here
+    return new GatherDataEvent.Server(mock(ModContainer.class), generator, config, null);
   }
 
   @Test
