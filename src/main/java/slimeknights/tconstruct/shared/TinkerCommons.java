@@ -53,6 +53,7 @@ import slimeknights.tconstruct.common.data.model.TinkerItemModelProvider;
 import slimeknights.tconstruct.common.data.model.TinkerSpriteSourceProvider;
 import slimeknights.tconstruct.common.data.render.RenderFluidProvider;
 import slimeknights.tconstruct.common.data.render.RenderItemProvider;
+import slimeknights.tconstruct.common.data.TransformableDataMapProvider;
 import slimeknights.tconstruct.common.json.BlockOrEntityCondition;
 import slimeknights.tconstruct.common.json.ConfigEnabledCondition;
 import slimeknights.tconstruct.common.recipe.RecipeCacheInvalidator;
@@ -113,7 +114,7 @@ public final class TinkerCommons extends TinkerModule {
   /*
    * Blocks
    */
-  public static final ItemObject<GlowBlock> glowBlock = BLOCKS.register("glow", GlowBlock::new, builder(MapColor.NONE, SoundType.WOOL).noCollision().pushReaction(PushReaction.DESTROY).replaceable().strength(0.0F).lightLevel(s -> 14).noOcclusion(), BLOCK_ITEM);
+  public static final ItemObject<GlowBlock> glowBlock = BLOCKS.register("glow", GlowBlock::new, builder(MapColor.NONE, SoundType.WOOL).noCollision().pushReaction(PushReaction.POPPED).replaceable().strength(0.0F).lightLevel(s -> 14).noOcclusion(), BLOCK_ITEM);
   /**
    * @deprecated Use {@link #glowBlock}
    */
@@ -121,11 +122,11 @@ public final class TinkerCommons extends TinkerModule {
   public static final DeferredHolder<Block,GlowBlock> glow = DeferredHolder.create(Registries.BLOCK, glowBlock.getId());
   // glass
   public static final ItemObject<TransparentBlock> clearGlass = BLOCKS.register("clear_glass", TransparentBlock::new, glassBuilder(MapColor.NONE), BLOCK_ITEM);
-  public static final ItemObject<TintedGlassBlock> clearTintedGlass = BLOCKS.register("clear_tinted_glass", TintedGlassBlock::new, glassBuilder(MapColor.COLOR_GRAY).noOcclusion().isValidSpawn(Blocks::never).isRedstoneConductor(Blocks::never).isSuffocating(Blocks::never).isViewBlocking(Blocks::never), BLOCK_ITEM);
+  public static final ItemObject<TintedGlassBlock> clearTintedGlass = BLOCKS.register("clear_tinted_glass", TintedGlassBlock::new, glassBuilder(MapColor.COLOR_GRAY).noOcclusion().isValidSpawn(Blocks::never).isRedstoneConductor(Blocks::never).isSuffocating(Blocks::never).isViewBlocking((state, level, pos, nearPlane) -> false), BLOCK_ITEM);
   public static final ItemObject<ClearGlassPaneBlock> clearGlassPane = BLOCKS.register("clear_glass_pane", ClearGlassPaneBlock::new, glassBuilder(MapColor.NONE), BLOCK_ITEM);
   public static final EnumObject<GlassColor,ClearStainedGlassBlock> clearStainedGlass = BLOCKS.registerEnum(GlassColor.values(), "clear_stained_glass", (key, color) -> new ClearStainedGlassBlock(glassBuilder(color.getDye().getMapColor()).setId(key), color), BLOCK_ITEM);
   public static final EnumObject<GlassColor,ClearStainedGlassPaneBlock> clearStainedGlassPane = BLOCKS.registerEnum(GlassColor.values(), "clear_stained_glass_pane", (key, color) -> new ClearStainedGlassPaneBlock(glassBuilder(color.getDye().getMapColor()).setId(key), color), BLOCK_ITEM);
-  public static final ItemObject<SoulGlassBlock> soulGlass = BLOCKS.register("soul_glass", SoulGlassBlock::new, glassBuilder(MapColor.COLOR_BROWN).speedFactor(0.2F).noCollision().isViewBlocking((state, getter, pos) -> true), TOOLTIP_BLOCK_ITEM);
+  public static final ItemObject<SoulGlassBlock> soulGlass = BLOCKS.register("soul_glass", SoulGlassBlock::new, glassBuilder(MapColor.COLOR_BROWN).speedFactor(0.2F).noCollision().isViewBlocking((state, getter, pos, nearPlane) -> true), TOOLTIP_BLOCK_ITEM);
   public static final ItemObject<ClearGlassPaneBlock> soulGlassPane = BLOCKS.register("soul_glass_pane", SoulGlassPaneBlock::new, glassBuilder(MapColor.COLOR_BROWN).speedFactor(0.2F), TOOLTIP_BLOCK_ITEM);
   // panes
   public static final ItemObject<IronBarsBlock> goldBars = BLOCKS.register("gold_bars", IronBarsBlock::new, builder(MapColor.NONE, SoundType.METAL).requiresCorrectToolForDrops().strength(3.0F, 6.0F).noOcclusion(), TOOLTIP_BLOCK_ITEM);
@@ -210,6 +211,12 @@ public final class TinkerCommons extends TinkerModule {
   @SubscribeEvent
   void commonSetupEvent(FMLCommonSetupEvent event) {
     SlimeBounceHandler.init();
+  }
+
+  /** 26.3: vanilla tools transform Tinkers blocks through the {@code neoforge:transformables} data map */
+  @SubscribeEvent
+  void gatherTransformables(final GatherDataEvent.Server event) {
+    event.createProvider(TransformableDataMapProvider::new);
   }
 
   @SuppressWarnings("removal")

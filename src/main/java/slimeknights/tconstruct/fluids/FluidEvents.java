@@ -1,31 +1,21 @@
 package slimeknights.tconstruct.fluids;
 
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.event.furnace.FurnaceFuelBurnTimeEvent;
-import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.fml.common.EventBusSubscriber;
-import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.fluids.util.ConstantFluidContainerWrapper;
 
 /**
- * Event subscriber for fluid game events.
+ * Fluid helpers formerly registered as game event listeners.
  */
 @SuppressWarnings("unused")
-@EventBusSubscriber(modid = TConstruct.MOD_ID)
 public class FluidEvents {
-  @SubscribeEvent
-  static void onFurnaceFuel(FurnaceFuelBurnTimeEvent event) {
-    if (event.getItemStack().getItem() == TinkerFluids.blazingBlood.asItem()) {
-      // 150% efficiency compared to lava bucket, compare to casting blaze rods, which cast into 120%
-      event.setBurnTime(30000);
-    }
-  }
+  // 26.3: the blazing blood bucket burn time (FurnaceFuelBurnTimeEvent, removed) is its cooking fuel component, see TinkerFluids; with no
+  // listener left this class is no longer an event bus subscriber (registering a class without listeners throws)
 
   /**
    * Creates the fluid handler for the vanilla powder snow bucket.

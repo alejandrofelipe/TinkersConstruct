@@ -114,7 +114,7 @@ public final class TinkerTables extends TinkerModule {
 
   public static final ItemObject<TableBlock> tinkersAnvil, scorchedAnvil;
   static {
-    Block.Properties METAL_TABLE = builder(MapColor.COLOR_GRAY, SoundType.ANVIL).pushReaction(PushReaction.BLOCK).requiresCorrectToolForDrops().strength(5.0F, 1200.0F).noOcclusion();
+    Block.Properties METAL_TABLE = builder(MapColor.COLOR_GRAY, SoundType.ANVIL).pushReaction(PushReaction.IMMOVEABLE).requiresCorrectToolForDrops().strength(5.0F, 1200.0F).noOcclusion();
     Function<Block, BlockItem> blockItem = block -> new AnvilBlockItem(block, ITEM_PROPS.setId(blockItemKey(block)), TinkerToolParts.fakeStorageBlockItem, TinkerTags.Materials.COMPATABILITY_ALLOYS);
     tinkersAnvil = BLOCKS.register("tinkers_anvil", p -> new TinkersAnvilBlock(p, 6), METAL_TABLE, blockItem);
     scorchedAnvil = BLOCKS.register("scorched_anvil", p -> new ScorchedAnvilBlock(p, 6), METAL_TABLE, blockItem);

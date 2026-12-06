@@ -289,7 +289,7 @@ public class CustomExplosion extends ServerExplosion {
     for (ServerPlayer player : level.players()) {
       if (player.distanceToSqr(position) < 4096.0D) {
         // 1.21.9: block count 0 + no block particles keeps the pre-1.21.9 look (vanilla now also sprays block debris particles)
-        player.connection.send(new ClientboundExplodePacket(position, radius, 0, Optional.ofNullable(getHitPlayers().get(player)), isSmall() ? ParticleTypes.EXPLOSION : ParticleTypes.EXPLOSION_EMITTER, SoundEvents.GENERIC_EXPLODE, WeightedList.of()));
+        player.connection.send(new ClientboundExplodePacket(position, radius, 0, Optional.ofNullable(getHitPlayers().get(player)), isSmall() ? ParticleTypes.EXPLOSION : ParticleTypes.EXPLOSION_EMITTER, SoundEvents.GENERIC_EXPLODE, WeightedList.of(), true));
       }
     }
   }

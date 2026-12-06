@@ -369,7 +369,7 @@ public class InteractionHandler {
     if (result.consumesAction()) {
       // success means swing hand
       if (result == InteractionResult.SUCCESS) {
-        event.getEntity().swing(event.getHand());
+        event.getEntity().swing(event.getHand(), event.getEntity().getItemInHand(event.getHand()).getInteractAnimation(), false);
       }
       // PORT M3: LeftClickBlock no longer carries a cancellation result in 1.21.1; cancellation alone conveys the consumed action
       // don't cancel the result in survival as it does not actually prevent breaking the block, just causes really weird desyncs

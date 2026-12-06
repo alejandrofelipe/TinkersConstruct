@@ -326,8 +326,9 @@ public class ToolAttackUtil {
     // hurt resistance adjustment for high speed weapons
     float speed = tool.getStats().get(ToolStats.ATTACK_SPEED);
     int time = Math.round(20f / speed);
-    if (time < targetEntity.damageCooldownTime) {
-      targetEntity.damageCooldownTime = (targetEntity.damageCooldownTime + time) / 2;
+    // 26.3: the damage cooldown is LivingEntity#damageCooldownTime (Entity#invulnerableTime is now a separate full invulnerability timer)
+    if (targetLiving != null && time < targetLiving.damageCooldownTime) {
+      targetLiving.damageCooldownTime = (targetLiving.damageCooldownTime + time) / 2;
     }
 
     // final attack hooks
@@ -436,11 +437,16 @@ public class ToolAttackUtil {
     float oldLastDamage = living == null ? 0 : living.lastHurt;
 
     // set hurt resistance time to 0 because we always want to deal damage in traits
-    int lastInvulnerableTime = target.damageCooldownTime;
-    target.damageCooldownTime = 0;
+    // 26.3: only living entities have a damage cooldown (LivingEntity#damageCooldownTime)
+    int lastInvulnerableTime = living == null ? 0 : living.damageCooldownTime;
+    if (living != null) {
+      living.damageCooldownTime = 0;
+    }
     boolean hit = target.hurtOrSimulate(source, damage);
     // reset to the old time so bows work right
-    target.damageCooldownTime = lastInvulnerableTime;
+    if (living != null) {
+      living.damageCooldownTime = lastInvulnerableTime;
+    }
     // set total received damage, important for AI and stuff
     if (living != null) {
       living.lastHurt += oldLastDamage;

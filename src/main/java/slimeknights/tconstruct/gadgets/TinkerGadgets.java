@@ -1,5 +1,6 @@
 package slimeknights.tconstruct.gadgets;
 
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.EntityType;
@@ -9,14 +10,16 @@ import net.minecraft.world.item.CreativeModeTab.ItemDisplayParameters;
 import net.minecraft.world.item.CreativeModeTab.Output;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Item.Properties;
+import net.minecraft.world.item.component.Compostable;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.ComposterBlock;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProviders;
 import net.neoforged.neoforge.data.event.GatherDataRegistryEntriesEvent;
+import net.neoforged.neoforge.event.ModifyDefaultComponentsEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
@@ -61,7 +64,7 @@ public final class TinkerGadgets extends TinkerModule {
   /*
    * Blocks
    */
-  public static final ItemObject<PunjiBlock> punji = BLOCKS.register("punji", PunjiBlock::new, builder(MapColor.PLANT, SoundType.GRASS).strength(3.0F).speedFactor(0.4F).noOcclusion().pushReaction(PushReaction.DESTROY), TOOLTIP_BLOCK_ITEM);
+  public static final ItemObject<PunjiBlock> punji = BLOCKS.register("punji", PunjiBlock::new, builder(MapColor.PLANT, SoundType.GRASS).strength(3.0F).speedFactor(0.4F).noOcclusion().pushReaction(PushReaction.POPPED), TOOLTIP_BLOCK_ITEM);
 
   /*
    * Items
@@ -89,7 +92,7 @@ public final class TinkerGadgets extends TinkerModule {
   public static final EnumObject<FoliageType,FoodCakeBlock> cake;
   public static final ItemObject<FoodCakeBlock> magmaCake;
   static {
-    BlockBehaviour.Properties CAKE = builder(SoundType.WOOL).forceSolidOn().strength(0.5F).sound(SoundType.WOOL).pushReaction(PushReaction.DESTROY);
+    BlockBehaviour.Properties CAKE = builder(SoundType.WOOL).forceSolidOn().strength(0.5F).sound(SoundType.WOOL).pushReaction(PushReaction.POPPED);
     // 1.21.5: Block#appendHoverText was removed, the cake effect tooltip comes from the item
     Function<Block,BlockItem> cakeItem = b -> new FoodCakeBlockItem(b, UNSTACKABLE_PROPS.setId(blockItemKey(b)));
     cake = BLOCKS.registerEnum(FoliageType.values(), "cake", (key, type) -> {
@@ -155,12 +158,17 @@ public final class TinkerGadgets extends TinkerModule {
     event.registerEntity(PiggybackCapability.PIGGYBACK, EntityTypes.PLAYER, PiggybackCapability::provider);
   }
 
+  /** 26.3: compost chances are the compostable item component, {@code ComposterBlock#add} is gone; cakes always add a layer */
+  @SubscribeEvent
+  void modifyDefaultComponents(ModifyDefaultComponentsEvent event) {
+    Compostable always = new Compostable(ContextIntProviders.COMPOSTABLE_ALWAYS_ADD_ONE);
+    cake.forEach(block -> event.modify(block, (builder, registries, item) -> builder.set(DataComponents.COMPOSTABLE, always)));
+    event.modify(magmaCake, (builder, registries, item) -> builder.set(DataComponents.COMPOSTABLE, always));
+  }
+
   @SubscribeEvent
   void commonSetup(final FMLCommonSetupEvent event) {
     event.enqueueWork(() -> {
-      cake.forEach(block -> ComposterBlock.add(1.0f, block));
-      ComposterBlock.add(1.0f, magmaCake.get());
-
       DispenserBlock.registerBehavior(glowBall, new ShootProjectileDispenserBehavior(glowBallEntity.get()));
       DispenserBlock.registerBehavior(efln, new ShootProjectileDispenserBehavior(eflnEntity.get()));
       DispenserBlock.registerBehavior(flintShuriken, new ShootProjectileDispenserBehavior(flintShurikenEntity.get()));

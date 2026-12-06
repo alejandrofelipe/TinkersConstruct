@@ -225,11 +225,11 @@ public final class TinkerSmeltery extends TinkerModule {
   public static final ItemObject<SearedSoulGlassBlock> searedSoulGlass, scorchedSoulGlass;
   public static final ItemObject<SoulGlassPaneBlock> searedSoulGlassPane, scorchedSoulGlassPane;
   static {
-    Properties seared = searedNonSolidProps(SoundType.GLASS).noCollision().speedFactor(0.1f).isViewBlocking((state, getter, pos) -> true);
+    Properties seared = searedNonSolidProps(SoundType.GLASS).noCollision().speedFactor(0.1f).isViewBlocking((state, getter, pos, nearPlane) -> true);
     searedSoulGlass = BLOCKS.register("seared_soul_glass", SearedSoulGlassBlock::new, seared, TOOLTIP_BLOCK_ITEM);
     searedSoulGlassPane = BLOCKS.register("seared_soul_glass_pane", SoulGlassPaneBlock::new, seared, TOOLTIP_BLOCK_ITEM);
 
-    Properties scorched = scorchedNonSolidProps(SoundType.GLASS).noCollision().speedFactor(0.1f).isViewBlocking((state, getter, pos) -> true);
+    Properties scorched = scorchedNonSolidProps(SoundType.GLASS).noCollision().speedFactor(0.1f).isViewBlocking((state, getter, pos, nearPlane) -> true);
     scorchedSoulGlass = BLOCKS.register("scorched_soul_glass", SearedSoulGlassBlock::new, scorched, TOOLTIP_BLOCK_ITEM);
     scorchedSoulGlassPane = BLOCKS.register("scorched_soul_glass_pane", SoulGlassPaneBlock::new, scorched, TOOLTIP_BLOCK_ITEM);
   }
@@ -283,13 +283,13 @@ public final class TinkerSmeltery extends TinkerModule {
     Function<Block, BlockItem> lanternItem = b -> new TankItem(b, ITEM_PROPS.setId(blockItemKey(b)), false);
     // seared
     Properties seared = searedNonSolidProps(SoundType.METAL).lightLevel(SearedTankBlock.LIGHT_GETTER);
-    searedTank = BLOCKS.registerEnum("seared", SearedTankBlock.TankType.values(), (key, type) -> new SearedTankBlock(seared.setId(key), type.getCapacity(), PushReaction.DESTROY), tankItem);
+    searedTank = BLOCKS.registerEnum("seared", SearedTankBlock.TankType.values(), (key, type) -> new SearedTankBlock(seared.setId(key), type.getCapacity(), PushReaction.POPPED), tankItem);
     searedCastingTank = BLOCKS.register("seared_casting_tank", CastingTankBlock::new, seared, b -> new TankItem(b, ITEM_PROPS.setId(blockItemKey(b)), true));
     searedFluidCannon = BLOCKS.register("seared_fluid_cannon", p -> new FluidCannonBlock(p, FluidType.BUCKET_VOLUME * 2, 1.0f, 1.1f, 6.0f), seared, tankItem);
     searedLantern = BLOCKS.register("seared_lantern", p -> new SearedLanternBlock(p, FluidValues.LANTERN_CAPACITY), searedNonSolidProps(SoundType.LANTERN).lightLevel(SearedTankBlock.LIGHT_GETTER), lanternItem);
     // scorched
     Properties scorched = scorchedNonSolidProps(SoundType.BASALT).lightLevel(SearedTankBlock.LIGHT_GETTER);
-    scorchedTank = BLOCKS.registerEnum("scorched", SearedTankBlock.TankType.values(), (key, type) -> new SearedTankBlock(scorched.setId(key), type.getCapacity(), PushReaction.DESTROY), tankItem);
+    scorchedTank = BLOCKS.registerEnum("scorched", SearedTankBlock.TankType.values(), (key, type) -> new SearedTankBlock(scorched.setId(key), type.getCapacity(), PushReaction.POPPED), tankItem);
     scorchedFluidCannon = BLOCKS.register("scorched_fluid_cannon", p -> new FluidCannonBlock(p, FluidType.BUCKET_VOLUME * 2, 2.0f, 1.5f, 7.0f), scorched, tankItem);
     scorchedLantern = BLOCKS.register("scorched_lantern", p -> new SearedLanternBlock(p, FluidValues.LANTERN_CAPACITY), scorchedNonSolidProps(SoundType.LANTERN).lightLevel(SearedTankBlock.LIGHT_GETTER), lanternItem);
     // end
@@ -299,7 +299,7 @@ public final class TinkerSmeltery extends TinkerModule {
   // utility
   public static final ItemObject<GaugeBlock> copperGauge, obsidianGauge;
   static {
-    Properties gaugeProperties = Properties.of().mapColor(MapColor.NONE).pushReaction(PushReaction.DESTROY).noCollision().strength(0.5F).noOcclusion().requiresCorrectToolForDrops();
+    Properties gaugeProperties = Properties.of().mapColor(MapColor.NONE).pushReaction(PushReaction.POPPED).noCollision().strength(0.5F).noOcclusion().requiresCorrectToolForDrops();
     copperGauge = BLOCKS.register("copper_gauge", GaugeBlock::new, gaugeProperties, TOOLTIP_BLOCK_ITEM);
     obsidianGauge = BLOCKS.register("obsidian_gauge", RenderingGaugeBlock::new, gaugeProperties, TOOLTIP_BLOCK_ITEM);
   }
@@ -709,7 +709,7 @@ public final class TinkerSmeltery extends TinkerModule {
 
   /** Properties for transparent smeltery or foundry blocks, such as glass. */
   private static Properties structureNonSolid(MapColor color, SoundType sound) {
-    return structureProps(color, sound).isValidSpawn(Blocks::never).isRedstoneConductor(NEVER).isSuffocating(NEVER).isViewBlocking(NEVER).noOcclusion().forceSolidOn();
+    return structureProps(color, sound).isValidSpawn(Blocks::never).isRedstoneConductor(NEVER).isSuffocating(NEVER).isViewBlocking((state, level, pos, nearPlane) -> false).noOcclusion().forceSolidOn();
   }
 
   /** Properties for an opaque seared block, such as bricks. */

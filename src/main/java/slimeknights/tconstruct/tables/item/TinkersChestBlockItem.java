@@ -5,6 +5,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -25,13 +26,12 @@ public class TinkersChestBlockItem extends BlockItem {
     return DyedItemColor.getOrDefault(stack, TinkersChestBlockEntity.DEFAULT_COLOR);
   }
 
+  /** 26.3: {@code BlockItem#updateCustomBlockEntityTag} became static; NeoForge's post placement callback sets the color instead */
   @Override
-  protected boolean updateCustomBlockEntityTag(BlockPos pos, Level worldIn, @Nullable Player player, ItemStack stack, BlockState state) {
-    boolean result = super.updateCustomBlockEntityTag(pos, worldIn, player, stack, state);
+  public void onBlockPlacedBy(BlockPlaceContext context, Level worldIn, BlockPos pos, BlockState state, @Nullable Player player, ItemStack stack) {
     if (stack.has(DataComponents.DYED_COLOR)) {
       int color = getColor(stack);
       BlockEntityHelper.get(TinkersChestBlockEntity.class, worldIn, pos).ifPresent(te -> te.setColor(color));
     }
-    return result;
   }
 }

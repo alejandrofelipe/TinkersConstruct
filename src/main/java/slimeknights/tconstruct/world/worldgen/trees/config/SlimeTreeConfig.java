@@ -1,6 +1,7 @@
 package slimeknights.tconstruct.world.worldgen.trees.config;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -8,15 +9,15 @@ import lombok.experimental.Accessors;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration;
 import net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProvider;
 
-public class SlimeTreeConfig implements FeatureConfiguration {
+/** Settings of a {@link slimeknights.tconstruct.world.worldgen.trees.feature.SlimeTreeFeature}; 26.3: plain settings, the feature holds them (feature configurations merged into features) */
+public class SlimeTreeConfig {
 
-  public static final Codec<SlimeTreeConfig> CODEC = RecordCodecBuilder.create((treeConfig) -> treeConfig.group(
-    BlockStateProvider.CODEC.fieldOf("trunk_provider").forGetter(instance -> instance.trunkProvider),
-    BlockStateProvider.CODEC.fieldOf("leaves_provider").forGetter(instance -> instance.leavesProvider),
-    BlockStateProvider.CODEC.fieldOf("vines_provider").forGetter(instance -> instance.vinesProvider),
+  public static final MapCodec<SlimeTreeConfig> CODEC = RecordCodecBuilder.mapCodec((treeConfig) -> treeConfig.group(
+    BlockStateProvider.DIRECT_CODEC.fieldOf("trunk_provider").forGetter(instance -> instance.trunkProvider),
+    BlockStateProvider.DIRECT_CODEC.fieldOf("leaves_provider").forGetter(instance -> instance.leavesProvider),
+    BlockStateProvider.DIRECT_CODEC.fieldOf("vines_provider").forGetter(instance -> instance.vinesProvider),
     Codec.INT.fieldOf("base_height").orElse(0).forGetter(instance -> instance.baseHeight),
     Codec.INT.fieldOf("random_height").orElse(0).forGetter(instance -> instance.randomHeight),
     Codec.BOOL.fieldOf("can_double_height").orElse(false).forGetter(instance -> instance.canDoubleHeight),

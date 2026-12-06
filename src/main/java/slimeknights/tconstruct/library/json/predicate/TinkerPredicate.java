@@ -9,6 +9,7 @@ import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.MapItem;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.VegetationBlock;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.state.BlockBehaviour.BlockStateBase;
 import net.minecraft.world.phys.HitResult.Type;
 import slimeknights.mantle.client.TooltipKey;
@@ -54,7 +55,7 @@ public class TinkerPredicate {
 
   /** @deprecated use {@link BlockPredicate#BLOCKS_MOTION} */
   @Deprecated
-  public static BlockPredicate BLOCKS_MOTION = BlockPredicate.simple(BlockStateBase::blocksMotion);
+  public static BlockPredicate BLOCKS_MOTION = BlockPredicate.simple(state -> state.is(BlockTags.BLOCKS_MOTION)); // 26.3: blocksMotion() is gone, the tag decides
   /** @deprecated use {@link BlockPredicate#CAN_BE_REPLACED} */
   @Deprecated
   public static BlockPredicate CAN_BE_REPLACED = BlockPredicate.simple(BlockStateBase::canBeReplaced);

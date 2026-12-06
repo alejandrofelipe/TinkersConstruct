@@ -51,7 +51,7 @@ public enum InteractWithAirPacket implements IThreadsafePacket {
           InteractionResult result = InteractionHandler.onLeftClickInteraction(player, held, hand);
           // PORT 1.21.4: InteractionResult#shouldSwing was removed; on the server swing when the Success swing source is SERVER
           if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.SERVER_ONLY) {
-            player.swing(hand, true);
+            player.swing(hand, player.getItemInHand(hand).getInteractAnimation(), true);
           }
         }
       } else {
@@ -60,7 +60,7 @@ public enum InteractWithAirPacket implements IThreadsafePacket {
           InteractionResult result = InteractionHandler.onChestplateUse(player, chestplate, hand);
           // PORT 1.21.4: InteractionResult#shouldSwing was removed; on the server swing when the Success swing source is SERVER
           if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.SERVER_ONLY) {
-            player.swing(hand, true);
+            player.swing(hand, player.getItemInHand(hand).getInteractAnimation(), true);
           }
         }
       }

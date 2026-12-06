@@ -11,6 +11,7 @@ import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -23,11 +24,16 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.StandingAndWallBlockItem;
+import net.minecraft.world.item.component.Compostable;
+import net.minecraft.world.item.component.CookingFuel;
 import net.minecraft.world.item.component.FireworkExplosion;
+import net.minecraft.world.level.ItemLike;
+import net.minecraft.world.level.storage.loot.providers.number.floats.ContextFloatProviders;
+import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProvider;
+import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProviders;
 import net.minecraft.world.item.crafting.FireworkStarRecipe;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.ComposterBlock;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.FireBlock;
 import net.minecraft.world.level.block.FlowerPotBlock;
@@ -42,13 +48,14 @@ import net.minecraft.world.level.block.state.BlockBehaviour.OffsetType;
 import net.minecraft.world.level.block.state.BlockBehaviour.Properties;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
+import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.neoforge.common.world.BiomeModifier;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
 import net.neoforged.neoforge.data.event.GatherDataRegistryEntriesEvent;
+import net.neoforged.neoforge.event.ModifyDefaultComponentsEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent.Operation;
@@ -66,6 +73,7 @@ import slimeknights.mantle.registration.object.WoodBlockObject;
 import slimeknights.mantle.registration.object.WoodBlockObject.WoodVariant;
 import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.common.Sounds;
+import slimeknights.tconstruct.common.TinkerHookValues;
 import slimeknights.tconstruct.common.TinkerModule;
 import slimeknights.tconstruct.common.TinkerTags;
 import slimeknights.tconstruct.common.registration.GeodeItemObject;
@@ -110,6 +118,7 @@ import slimeknights.tconstruct.world.item.SlimeGrassSeedItem;
 import slimeknights.tconstruct.world.worldgen.trees.SlimeTree;
 
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
@@ -213,7 +222,7 @@ public final class TinkerWorld extends TinkerModule {
   public static final WoodBlockObject skyroot     = BLOCKS.registerWood("skyroot",     createSlimewood(MapColor.COLOR_CYAN,        MapColor.TERRACOTTA_CYAN), false);
   public static final WoodBlockObject bloodshroom = BLOCKS.registerWood("bloodshroom", createSlimewood(MapColor.COLOR_RED,         MapColor.COLOR_ORANGE),    false);
   public static final WoodBlockObject enderbark   = BLOCKS.registerWood("enderbark",   createSlimewood(MapColor.COLOR_BLACK,       MapColor.COLOR_BLACK),     false);
-  public static final ItemObject<Block> enderbarkRoots = BLOCKS.register("enderbark_roots", SlimeRootsBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).instrument(NoteBlockInstrument.BASS).strength(0.7F).randomTicks().sound(SoundType.MANGROVE_ROOTS).noOcclusion().isSuffocating(Blocks::never).isViewBlocking(Blocks::never).noOcclusion(), BLOCK_ITEM);
+  public static final ItemObject<Block> enderbarkRoots = BLOCKS.register("enderbark_roots", SlimeRootsBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).instrument(NoteBlockInstrument.BASS).strength(0.7F).randomTicks().sound(SoundType.MANGROVE_ROOTS).noOcclusion().isSuffocating(Blocks::never).isViewBlocking((state, level, pos, nearPlane) -> false).noOcclusion(), BLOCK_ITEM);
   public static final EnumObject<SlimeType,Block> slimyEnderbarkRoots = BLOCKS.registerEnum(SlimeType.values(), "enderbark_roots", (key, type) -> new SlimeDirtBlock(BlockBehaviour.Properties.of().mapColor(type.getMapColor()).strength(0.7F).sound(SoundType.MUDDY_MANGROVE_ROOTS).lightLevel(s -> type.getLightLevel()).setId(key)), BLOCK_ITEM);
 
   // plants
@@ -226,7 +235,7 @@ public final class TinkerWorld extends TinkerModule {
       } else {
         properties.sound(SoundType.GRASS).offsetType(OffsetType.XYZ);
       }
-      return properties.replaceable().instabreak().noCollision().pushReaction(PushReaction.DESTROY);
+      return properties.replaceable().instabreak().noCollision().pushReaction(PushReaction.POPPED);
     };
     slimeFern = BLOCKS.registerEnum(FoliageType.values(), "slime_fern", (key, type) -> new SlimeTallGrassBlock(props.apply(type).setId(key), type), BLOCK_ITEM);
     slimeTallGrass = BLOCKS.registerEnum(FoliageType.values(), "slime_tall_grass", (key, type) -> new SlimeTallGrassBlock(props.apply(type).setId(key), type), BLOCK_ITEM);
@@ -235,7 +244,7 @@ public final class TinkerWorld extends TinkerModule {
 
   // trees
   public static final EnumObject<FoliageType, Block> slimeSapling = Util.make(() -> {
-    Function<FoliageType,BlockBehaviour.Properties> props = type -> builder(type.getMapColor(), type.isNether() ? SoundType.FUNGUS : SoundType.GRASS).instabreak().noCollision().pushReaction(PushReaction.DESTROY);
+    Function<FoliageType,BlockBehaviour.Properties> props = type -> builder(type.getMapColor(), type.isNether() ? SoundType.FUNGUS : SoundType.GRASS).instabreak().noCollision().pushReaction(PushReaction.POPPED);
     return new EnumObject.Builder<FoliageType,Block>(FoliageType.class)
       .putAll(BLOCKS.registerEnum(FoliageType.OVERWORLD, "slime_sapling", (key, type) -> new SlimeSaplingBlock(SlimeTree.create(type), type, props.apply(type).randomTicks().setId(key)), TOOLTIP_BLOCK_ITEM))
       .put(FoliageType.BLOOD, BLOCKS.register("blood_slime_sapling", p -> new SlimeFungusBlock(p, TinkerStructures.bloodSlimeFungus), props.apply(FoliageType.BLOOD), TOOLTIP_BLOCK_ITEM))
@@ -245,15 +254,15 @@ public final class TinkerWorld extends TinkerModule {
   });
   public static final EnumObject<FoliageType,FlowerPotBlock> pottedSlimeSapling = BLOCKS.registerPottedEnum(FoliageType.values(), "slime_sapling", slimeSapling);
   public static final EnumObject<FoliageType, Block> slimeLeaves = new EnumObject.Builder<FoliageType, Block>(FoliageType.class)
-    .putAll(BLOCKS.registerEnum(FoliageType.OVERWORLD, "slime_leaves", (key, type) -> new SlimeLeavesBlock(builder(type.getMapColor(), SoundType.GRASS).strength(1.0f).randomTicks().noOcclusion().isValidSpawn(Blocks::never).isSuffocating(Blocks::never).isViewBlocking(Blocks::never).pushReaction(PushReaction.DESTROY).isRedstoneConductor(Blocks::never).setId(key), type), BLOCK_ITEM))
+    .putAll(BLOCKS.registerEnum(FoliageType.OVERWORLD, "slime_leaves", (key, type) -> new SlimeLeavesBlock(builder(type.getMapColor(), SoundType.GRASS).strength(1.0f).randomTicks().noOcclusion().isValidSpawn(Blocks::never).isSuffocating(Blocks::never).isViewBlocking((state, level, pos, nearPlane) -> false).pushReaction(PushReaction.POPPED).isRedstoneConductor(Blocks::never).setId(key), type), BLOCK_ITEM))
     .putAll(BLOCKS.registerEnum(FoliageType.NETHER, "slime_leaves", (key, type) -> new Block(builder(type.getMapColor(), SoundType.WART_BLOCK).strength(1.5F).isValidSpawn((s, w, p, e) -> false).setId(key)), BLOCK_ITEM))
-    .put(FoliageType.ENDER, BLOCKS.register("ender_slime_leaves", p -> new SlimePropaguleLeavesBlock(p, FoliageType.ENDER), builder(FoliageType.ENDER.getMapColor(), SoundType.GRASS).strength(1.0f).randomTicks().noOcclusion().isValidSpawn(Blocks::never).isSuffocating(Blocks::never).isViewBlocking(Blocks::never).pushReaction(PushReaction.DESTROY).isRedstoneConductor(Blocks::never), BLOCK_ITEM))
+    .put(FoliageType.ENDER, BLOCKS.register("ender_slime_leaves", p -> new SlimePropaguleLeavesBlock(p, FoliageType.ENDER), builder(FoliageType.ENDER.getMapColor(), SoundType.GRASS).strength(1.0f).randomTicks().noOcclusion().isValidSpawn(Blocks::never).isSuffocating(Blocks::never).isViewBlocking((state, level, pos, nearPlane) -> false).pushReaction(PushReaction.POPPED).isRedstoneConductor(Blocks::never), BLOCK_ITEM))
     .build();
 
   // slime vines
   public static final ItemObject<SlimeVineBlock> skySlimeVine, enderSlimeVine;
   static {
-    Function<SlimeType,BlockBehaviour.Properties> props = type -> builder(type.getMapColor(), SoundType.GRASS).replaceable().strength(0.75F).noCollision().randomTicks().pushReaction(PushReaction.DESTROY);
+    Function<SlimeType,BlockBehaviour.Properties> props = type -> builder(type.getMapColor(), SoundType.GRASS).replaceable().strength(0.75F).noCollision().randomTicks().pushReaction(PushReaction.POPPED);
     skySlimeVine = BLOCKS.register("sky_slime_vine", p -> new SlimeVineBlock(p, SlimeType.SKY), props.apply(SlimeType.SKY), BLOCK_ITEM);
     enderSlimeVine = BLOCKS.register("ender_slime_vine", p -> new SlimeVineBlock(p, SlimeType.ENDER), props.apply(SlimeType.ENDER), BLOCK_ITEM);
   }
@@ -261,19 +270,19 @@ public final class TinkerWorld extends TinkerModule {
   // geodes
   // earth
   public static final GeodeItemObject earthGeode = BLOCKS.registerGeode("earth_slime_crystal", MapColor.COLOR_LIGHT_GREEN, Sounds.EARTH_CRYSTAL, Sounds.EARTH_CRYSTAL_CHIME.getSound(), Sounds.EARTH_CRYSTAL_CLUSTER, 3, ITEM_PROPS);
-  public static final ResourceKey<ConfiguredFeature<?,?>> configuredEarthGeode = key(Registries.FEATURE_TYPE, "earth_geode");
+  public static final ResourceKey<Feature> configuredEarthGeode = key(Registries.FEATURE, "earth_geode");
   public static final ResourceKey<PlacedFeature> placedEarthGeode = key(Registries.PLACED_FEATURE, "earth_geode");
   // sky
   public static final GeodeItemObject skyGeode   = BLOCKS.registerGeode("sky_slime_crystal", MapColor.COLOR_BLUE, Sounds.SKY_CRYSTAL, Sounds.SKY_CRYSTAL_CHIME.getSound(), Sounds.SKY_CRYSTAL_CLUSTER, 0, ITEM_PROPS);
-  public static final ResourceKey<ConfiguredFeature<?,?>> configuredSkyGeode = key(Registries.FEATURE_TYPE, "sky_geode");
+  public static final ResourceKey<Feature> configuredSkyGeode = key(Registries.FEATURE, "sky_geode");
   public static final ResourceKey<PlacedFeature> placedSkyGeode = key(Registries.PLACED_FEATURE, "sky_geode");
   // ichor
   public static final GeodeItemObject ichorGeode = BLOCKS.registerGeode("ichor_slime_crystal", MapColor.COLOR_ORANGE, Sounds.ICHOR_CRYSTAL, Sounds.ICHOR_CRYSTAL_CHIME.getSound(), Sounds.ICHOR_CRYSTAL_CLUSTER, 10, ITEM_PROPS);
-  public static final ResourceKey<ConfiguredFeature<?,?>> configuredIchorGeode = key(Registries.FEATURE_TYPE, "ichor_geode");
+  public static final ResourceKey<Feature> configuredIchorGeode = key(Registries.FEATURE, "ichor_geode");
   public static final ResourceKey<PlacedFeature> placedIchorGeode = key(Registries.PLACED_FEATURE, "ichor_geode");
   // ender
   public static final GeodeItemObject enderGeode = BLOCKS.registerGeode("ender_slime_crystal", MapColor.COLOR_PURPLE, Sounds.ENDER_CRYSTAL, Sounds.ENDER_CRYSTAL_CHIME.getSound(), Sounds.ENDER_CRYSTAL_CLUSTER, 7, ITEM_PROPS);
-  public static final ResourceKey<ConfiguredFeature<?,?>> configuredEnderGeode = key(Registries.FEATURE_TYPE, "ender_geode");
+  public static final ResourceKey<Feature> configuredEnderGeode = key(Registries.FEATURE, "ender_geode");
   public static final ResourceKey<PlacedFeature> placedEnderGeode = key(Registries.PLACED_FEATURE, "ender_geode");
 
   public static final ResourceKey<BiomeModifier> spawnEarthGeode = key(NeoForgeRegistries.Keys.BIOME_MODIFIERS, "earth_geode");
@@ -330,10 +339,10 @@ public final class TinkerWorld extends TinkerModule {
    */
   public static ResourceKey<BiomeModifier> spawnCobaltOre = key(NeoForgeRegistries.Keys.BIOME_MODIFIERS, "cobalt_ore");
   // small veins, standard distribution
-  public static ResourceKey<ConfiguredFeature<?,?>> configuredSmallCobaltOre = key(Registries.FEATURE_TYPE, "cobalt_ore_small");
+  public static ResourceKey<Feature> configuredSmallCobaltOre = key(Registries.FEATURE, "cobalt_ore_small");
   public static ResourceKey<PlacedFeature> placedSmallCobaltOre = key(Registries.PLACED_FEATURE, "cobalt_ore_small");
   // large veins, around y=16, up to 48
-  public static ResourceKey<ConfiguredFeature<?,?>> configuredLargeCobaltOre = key(Registries.FEATURE_TYPE, "cobalt_ore_large");
+  public static ResourceKey<Feature> configuredLargeCobaltOre = key(Registries.FEATURE, "cobalt_ore_large");
   public static ResourceKey<PlacedFeature> placedLargeCobaltOre = key(Registries.PLACED_FEATURE, "cobalt_ore_large");
 
 
@@ -372,19 +381,38 @@ public final class TinkerWorld extends TinkerModule {
 
   }
 
+  /**
+   * 26.3: compost chances and furnace fuel are item components ({@code ComposterBlock#add} and the vanilla item tag fuel values are gone).
+   * Compost uses the chances Tinkers registered before 26.3 (which NeoForge 26.2 ignored, it read only its data map); fuel keeps the 26.2 burn
+   * times, which came from the vanilla sign, hanging sign and sapling item tags.
+   */
+  @SubscribeEvent
+  void modifyDefaultComponents(ModifyDefaultComponentsEvent event) {
+    BiConsumer<ItemLike, ResourceKey<ContextIntProvider>> compost = (item, chance) -> event.modify(item, (builder, registries, i) -> builder.set(DataComponents.COMPOSTABLE, new Compostable(chance)));
+    slimeLeaves.forEach((type, block) -> compost.accept(block, type.isNether() ? ContextIntProviders.COMPOSTABLE_MEDIUM_HIGH : TinkerHookValues.COMPOSTABLE_SLIMY));
+    slimeSapling.forEach(block -> compost.accept(block, TinkerHookValues.COMPOSTABLE_SLIMY));
+    slimeTallGrass.forEach(block -> compost.accept(block, TinkerHookValues.COMPOSTABLE_SLIMY));
+    slimeFern.forEach(block -> compost.accept(block, ContextIntProviders.COMPOSTABLE_MEDIUM));
+    slimeGrassSeeds.forEach(item -> compost.accept(item, TinkerHookValues.COMPOSTABLE_SLIMY));
+    compost.accept(skySlimeVine, ContextIntProviders.COMPOSTABLE_LOW_MEDIUM);
+    compost.accept(enderSlimeVine, ContextIntProviders.COMPOSTABLE_LOW_MEDIUM);
+    compost.accept(enderbarkRoots, TinkerHookValues.COMPOSTABLE_ROOTS);
+
+    BiConsumer<ItemLike, ResourceKey<ContextIntProvider>> fuel = (item, time) -> event.modify(item, (builder, registries, i) -> builder.set(DataComponents.COOKING_FUEL, new CookingFuel(time, ContextFloatProviders.COOKING_DEFAULT_SPEED_MULTIPLIER)));
+    slimeSapling.forEach((type, block) -> {
+      if (!type.isNether()) {
+        fuel.accept(block, ContextIntProviders.COOKING_TIME_DRY_PLANTS);
+      }
+    });
+    for (WoodBlockObject wood : List.of(greenheart, skyroot, bloodshroom, enderbark)) {
+      fuel.accept(wood.getSign(), ContextIntProviders.COOKING_TIME_WOOD_ITEMS_LARGE);
+      fuel.accept(wood.getHangingSign(), ContextIntProviders.COOKING_TIME_HANGING_SIGNS);
+    }
+  }
+
   @SubscribeEvent
   void commonSetup(final FMLCommonSetupEvent event) {
-    // compostables
     event.enqueueWork(() -> {
-      slimeLeaves.forEach((type, block) -> ComposterBlock.add(type.isNether() ? 0.85f : 0.35f, block));
-      slimeSapling.forEach(block -> ComposterBlock.add(0.35f, block));
-      slimeTallGrass.forEach(block -> ComposterBlock.add(0.35f, block));
-      slimeFern.forEach(block -> ComposterBlock.add(0.65f, block));
-      slimeGrassSeeds.forEach(block -> ComposterBlock.add(0.35F, block));
-      ComposterBlock.add(0.5f, skySlimeVine);
-      ComposterBlock.add(0.5f, enderSlimeVine);
-      ComposterBlock.add(0.4f, enderbarkRoots);
-
       // head equipping
       DispenseItemBehavior dispenseArmor = new OptionalDispenseItemBehavior() {
         @Override
@@ -430,10 +458,14 @@ public final class TinkerWorld extends TinkerModule {
     event.addProvider(new SpawnEggTextureProvider(event.getGenerator().getPackOutput()));
   }
 
-  /** 26.3: recipes are datapack registry entries, generated through the recipe and advancement bootstraps */
+  /**
+   * 26.3: recipes are datapack registry entries, generated through the recipe and advancement bootstraps.
+   * Also the number providers behind the Tinkers compost chances and fuel times.
+   */
   @SubscribeEvent
   void gatherDataRegistryEntries(final GatherDataRegistryEntriesEvent event) {
     event.recipe(WorldRecipeProvider::new);
+    event.add(Registries.CONTEXT_INT_PROVIDER, TinkerHookValues::bootstrap);
   }
 
   @SubscribeEvent
@@ -534,7 +566,7 @@ public final class TinkerWorld extends TinkerModule {
   /** Creates a skull block for the given head type */
   private static SkullBlock makeHead(ResourceKey<Block> key, TinkerHeadType type) {
     // TODO: find a way for Forge to give me new instruments
-    BlockBehaviour.Properties props = BlockBehaviour.Properties.of().strength(1.0F).pushReaction(PushReaction.DESTROY).setId(key);
+    BlockBehaviour.Properties props = BlockBehaviour.Properties.of().strength(1.0F).pushReaction(PushReaction.POPPED).setId(key);
     if (type.isPiglin()) {
       return new PiglinHeadBlock(type, props);
     }
@@ -561,6 +593,6 @@ public final class TinkerWorld extends TinkerModule {
 
   /** Properties for a cluster of shards. */
   private static Properties clusterProps() {
-    return BlockBehaviour.Properties.of().forceSolidOn().noOcclusion().randomTicks().strength(2.5f).requiresCorrectToolForDrops().pushReaction(PushReaction.DESTROY);
+    return BlockBehaviour.Properties.of().forceSolidOn().noOcclusion().randomTicks().strength(2.5f).requiresCorrectToolForDrops().pushReaction(PushReaction.POPPED);
   }
 }

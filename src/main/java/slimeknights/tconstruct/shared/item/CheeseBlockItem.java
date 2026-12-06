@@ -1,6 +1,7 @@
 package slimeknights.tconstruct.shared.item;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
@@ -31,7 +32,7 @@ public class CheeseBlockItem extends BlockItem {
         return cheese;
       } else if (living instanceof Player player) {
         if (!player.addItem(cheese)) {
-          player.drop(cheese, false);
+          player.drop(cheese, false, Prediction.PREDICTED);
         }
       } else {
         living.spawnAtLocation((net.minecraft.server.level.ServerLevel) level, cheese);
