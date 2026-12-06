@@ -61,7 +61,8 @@ public class IncrementalFluidCuboid extends FluidCuboid {
 
     // create the part with the fluid
     // PORT 1.21.4: CuboidModelElement gained a lightEmission arg (0 = none)
-    return new CuboidModelElement(from, to, faces, null, false, 0);
+    // 26.3: shade became a shade direction override; the old shade = false lit the faces like UP (as Mantle's ModelHelper maps it)
+    return new CuboidModelElement(from, to, faces, null, Direction.UP, 0);
   }
 
   /**

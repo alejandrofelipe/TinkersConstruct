@@ -4,7 +4,9 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.geometry.ItemQuads;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 
@@ -16,7 +18,7 @@ import java.util.List;
  * 1.21.9: replaces {@code CastingItemRenderTypeBuffer}, which wrapped the {@link net.minecraft.client.renderer.MultiBufferSource}
  * to swap render types and tint vertices. Items are now drawn by the feature dispatcher from the {@link ItemStackRenderState},
  * so instead the resolved layers are edited: every quad gets a tint index whose color includes the fade, and the render type
- * becomes translucent while the item is not fully opaque.
+ * becomes translucent while the item is not fully opaque (26.3: the layer's quads are re-split, so faded quads draw in the translucent phase).
  * Layers are tracked through {@link #newLayer()}, which every item model uses to add its layers.
  * Layers drawn by a special model renderer (no quads) cannot be tinted and draw normally.
  */
@@ -60,7 +62,8 @@ public class TintedItemRenderState extends ItemStackRenderState {
   public void tint(int color) {
     boolean translucent = ARGB.alpha(color) < 0xFF;
     for (LayerRenderState layer : trackedLayers) {
-      List<BakedQuad> quads = layer.prepareQuadList();
+      // 26.3: the layer holds an immutable ItemQuads (read through the access transformer), replaced as a whole below
+      List<BakedQuad> quads = layer.quads.all();
       // special model renderers have no quads
       if (quads.isEmpty()) {
         continue;
@@ -83,23 +86,35 @@ public class TintedItemRenderState extends ItemStackRenderState {
         }
       }
       tints.add(color);
-      // quad list belongs to this state, so it is safe to swap in quads using the new tint index
-      for (int i = 0; i < quads.size(); i++) {
-        BakedQuad quad = quads.get(i);
+      // swap in quads using the new tint index
+      List<BakedQuad> tinted = new ArrayList<>(quads.size());
+      for (BakedQuad quad : quads) {
         BakedQuad.MaterialInfo material = quad.materialInfo();
         // fade requires a translucent render type, solid and cutout ignore vertex alpha
         // 26.1: the render type is per quad (was the layer's), 1.21.11's itemEntityTranslucentCull is now itemTranslucent
-        RenderType renderType = translucent ? RenderTypes.itemTranslucent(material.sprite().atlasLocation()) : material.itemRenderType();
+        // 26.3: the material carries the glint render types too, swapped with it (as BakedQuad.MaterialInfo#of picks them)
+        RenderType renderType = material.itemRenderType();
+        RenderType glintType = material.itemGlintRenderType();
+        RenderType glintSpecialType = material.itemGlintSpecialRenderType();
+        if (translucent) {
+          Identifier atlas = material.sprite().atlasLocation();
+          renderType = RenderTypes.itemTranslucent(atlas);
+          glintType = RenderTypes.itemTranslucentGlint(atlas);
+          glintSpecialType = RenderTypes.itemTranslucentGlintSpecial(atlas);
+        }
         int tintIndex = material.isTinted() ? material.tintIndex() : untinted;
         if (renderType != material.itemRenderType() || tintIndex != material.tintIndex()) {
-          // copy every field but the material info, which gets the new tint index and render type
-          quads.set(i, new BakedQuad(quad.position0(), quad.position1(), quad.position2(), quad.position3(),
-                                     quad.packedUV0(), quad.packedUV1(), quad.packedUV2(), quad.packedUV3(), quad.direction(),
-                                     new BakedQuad.MaterialInfo(material.sprite(), material.layer(), renderType, tintIndex, material.shade(),
-                                                                material.lightEmission(), material.ambientOcclusion()),
-                                     quad.bakedNormals(), quad.bakedColors()));
+          // copy every field but the material info, which gets the new tint index and render types
+          quad = new BakedQuad(quad.position0(), quad.position1(), quad.position2(), quad.position3(),
+                               quad.packedUV0(), quad.packedUV1(), quad.packedUV2(), quad.packedUV3(), quad.direction(),
+                               new BakedQuad.MaterialInfo(material.sprite(), material.layer(), renderType, glintType, glintSpecialType, tintIndex,
+                                                          material.shadeDirectionOverride(), material.lightEmission(), material.ambientOcclusion()),
+                               quad.bakedNormals(), quad.bakedColors());
         }
+        tinted.add(quad);
       }
+      // 26.3: items draw their solid and translucent quads in separate phases; split again so faded quads move to the translucent one (S9)
+      layer.setQuads(ItemQuads.split(tinted));
     }
   }
 }

@@ -24,7 +24,7 @@ public class ModifiableCrossbowClientExtension extends ModifiableItemClientExten
   @Nullable
   @Override
   public ArmPose getArmPose(LivingEntity living, InteractionHand hand, ItemStack stack) {
-    if (!living.swinging && !stack.isComponentsPatchEmpty()) {
+    if (!living.isSwinging() &&!stack.isComponentsPatchEmpty()) {
       // must have ammo in persistent data
       if (ToolStack.from(stack).getPersistentData().contains(ModifiableCrossbowItem.KEY_CROSSBOW_AMMO, Tag.TAG_COMPOUND)) {
         return ArmPose.CROSSBOW_HOLD;

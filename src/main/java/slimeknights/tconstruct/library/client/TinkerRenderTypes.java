@@ -3,7 +3,6 @@ package slimeknights.tconstruct.library.client;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.LayeringTransform;
-import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.neoforged.api.distmarker.Dist;
@@ -26,12 +25,12 @@ public class TinkerRenderTypes {
   /**
    * Render type for the error block that is seen through everything, mostly based on {@link net.minecraft.client.renderer.rendertype.RenderTypes#LINES}.
    * 1.21.11: the line width (window scaled) is set per vertex by the caller.
+   * 26.3: render setups lost their output target (vanilla's lines dropped {@code ITEM_ENTITY_TARGET} the same way).
    */
   public static final RenderType ERROR_BLOCK = RenderType.create(
     TConstruct.resourceString("lines"),
     RenderSetup.builder(Pipelines.ERROR_BLOCK)
                .setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
-               .setOutputTarget(OutputTarget.ITEM_ENTITY_TARGET)
                .createRenderSetup());
 
   /**

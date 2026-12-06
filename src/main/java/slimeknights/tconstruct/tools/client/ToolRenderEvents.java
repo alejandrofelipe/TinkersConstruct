@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.util.RandomSource;
@@ -118,7 +119,10 @@ public class ToolRenderEvents {
       if (highContrast) {
         submitOutlines(outlines, matrices, collector, RenderTypes.secondaryBlockOutline(), camera, 0xFF000000, 7.0F, afterTerrain);
       }
-      submitOutlines(outlines, matrices, collector, RenderTypes.lines(), camera, highContrast ? HIGH_CONTRAST_OUTLINE : ARGB.color(102, 0xFF000000), Minecraft.getInstance().getWindow().getAppropriateLineWidth(), afterTerrain);
+      // 26.3: vanilla's outline moved from lines to depth biased lines (high contrast) or translucent lines, without depth write under improved transparency
+      RenderType outlineType = highContrast ? RenderTypes.linesDepthBias()
+        : Minecraft.getInstance().gameRenderer.useImprovedTransparency() ? RenderTypes.linesTranslucentNoDepthWrite() : RenderTypes.linesTranslucent();
+      submitOutlines(outlines, matrices, collector, outlineType, camera, highContrast ? HIGH_CONTRAST_OUTLINE : ARGB.color(102, 0xFF000000), Minecraft.getInstance().getWindow().getAppropriateLineWidth(), afterTerrain);
       return false;
     });
   }
@@ -214,8 +218,10 @@ public class ToolRenderEvents {
         matrices.translate(pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z);
         // 26.2: breaking models are submitted as parts, collected like vanilla LevelRenderer#submitBlockDestroyAnimation
         random.setSeed(extraState.getSeed(pos));
-        models.get(extraState).collectParts(BlockAndTintGetter.EMPTY, BlockPos.ZERO, extraState, random, parts);
-        collector.submitBreakingBlockModel(matrices, List.copyOf(parts), progressStage);
+        BlockStateModel model = models.get(extraState);
+        model.collectParts(BlockAndTintGetter.EMPTY, BlockPos.ZERO, extraState, random, parts);
+        // 26.3: the crumbling overlay of a translucent block goes in its own phase, flagged as vanilla does (material flag 1)
+        collector.submitBreakingBlockModel(matrices, List.copyOf(parts), progressStage, model.hasMaterialFlag(BlockAndTintGetter.EMPTY, BlockPos.ZERO, extraState, 1));
         parts.clear();
         matrices.popPose();
       }

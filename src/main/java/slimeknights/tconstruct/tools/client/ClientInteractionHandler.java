@@ -1,6 +1,6 @@
 package slimeknights.tconstruct.tools.client;
 
-import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -44,10 +44,14 @@ public class ClientInteractionHandler {
       InteractionResult result = InteractionHandler.onChestplateUse(player, chestplate, hand);
       if (result.consumesAction()) {
         // PORT 1.21.4: InteractionResult#shouldSwing was removed; a Success carries a SwingSource, swing on the client source
-        if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.CLIENT) {
-          player.swing(hand);
+        // 26.3: the client source is PREDICTED, the swing takes the item's interact animation (as Minecraft#startUseItem)
+        if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.PREDICTED) {
+          player.swing(hand, player.getItemInHand(hand).getInteractAnimation(), false);
         }
-        Minecraft.getInstance().gameRenderer.firstPersonHandsAndItemsRenderer.itemUsed(hand);
+        // 26.3: the first person equip reset moved from ItemInHandRenderer to LocalPlayer
+        if (player instanceof LocalPlayer localPlayer) {
+          localPlayer.itemUsed(hand);
+        }
         if (hand == InteractionHand.MAIN_HAND) {
           cancelNextOffhand = true;
         }
@@ -81,10 +85,13 @@ public class ClientInteractionHandler {
       InteractionResult result = InteractionHandler.onLeftClickInteraction(player, tool, hand);
       if (result.consumesAction()) {
         // PORT 1.21.4: InteractionResult#shouldSwing was removed; a Success carries a SwingSource, swing on the client source
-        if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.CLIENT) {
-          player.swing(hand);
+        // 26.3: the client source is PREDICTED; a left click swings with the item's attack animation (as Minecraft#startAttack)
+        if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.PREDICTED) {
+          player.swing(hand, tool.getAttackAnimation(), false);
         }
-        Minecraft.getInstance().gameRenderer.firstPersonHandsAndItemsRenderer.itemUsed(hand);
+        if (player instanceof LocalPlayer localPlayer) {
+          localPlayer.itemUsed(hand);
+        }
       }
     }
   }

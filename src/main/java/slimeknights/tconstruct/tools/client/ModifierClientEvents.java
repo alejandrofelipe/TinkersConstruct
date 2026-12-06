@@ -105,7 +105,8 @@ public class ModifierClientEvents {
       if (!player.isInvisible() && player.getMainHandItem().getItem() != Items.FILLED_MAP && ArmorLevelModule.getLevel(player, TinkerDataKeys.SHOW_EMPTY_OFFHAND) > 0) {
         PoseStack matrices = event.getPoseStack();
         matrices.pushPose();
-        Minecraft.getInstance().getEntityRenderDispatcher().getItemInHandRenderer().renderPlayerArm(matrices, event.getSubmitNodeCollector(), event.getPackedLight(), event.getEquipProgress(), event.getSwingProgress(), player.getMainArm().getOpposite());
+        // 26.3: ItemInHandRenderer became the game renderer's FirstPersonHandsAndItemsRenderer; the arm reads the skin from the player render state
+        Minecraft.getInstance().gameRenderer.firstPersonHandsAndItemsRenderer.renderPlayerArm(matrices, event.getSubmitNodeCollector(), event.getPackedLight(), event.getEquipProgress(), event.getSwingProgress(), player.getMainArm().getOpposite(), event.getPlayerState());
         matrices.popPose();
         event.setCanceled(true);
       }

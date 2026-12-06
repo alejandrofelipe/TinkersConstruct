@@ -2,6 +2,7 @@ package slimeknights.tconstruct.shared;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Lightmap;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
@@ -112,12 +113,12 @@ public class TinkerClient {
 
   @SubscribeEvent
   static void renderBlockOverlay(ExtractBlockScreenEffectEvent event) {
-    BlockState state = event.getBlockState();
+    BlockState state = event.getState();
     if (state.is(TinkerTags.Blocks.TRANSPARENT_OVERLAY)) {
       Minecraft minecraft = Minecraft.getInstance();
       assert minecraft.level != null;
       assert minecraft.player != null;
-      BlockPos pos = event.getBlockPos();
+      BlockPos pos = event.getPos();
       float width = minecraft.player.getBbWidth() * 0.8F;
       // check collision of the block again, for non-full blocks
       if (Shapes.joinIsNotEmpty(state.getShape(minecraft.level, pos).move(pos.getX(), pos.getY(), pos.getZ()), Shapes.create(AABB.ofSize(minecraft.player.getEyePosition(), width, 1.0E-6D, width)), BooleanOp.AND)) {
@@ -133,16 +134,21 @@ public class TinkerClient {
 
         // draw the quad
         // 26.2: the buffer source is gone; submit the quad like vanilla ScreenEffectRenderer#submitBlockSprite (blended block screen effect)
+        // 26.3: the event only extracts; the quad is submitted by a custom renderer on the player render state, which replaces vanilla's
         float u0 = texture.getU0();
         float u1 = texture.getU1();
         float v0 = texture.getV0();
         float v1 = texture.getV1();
-        event.getSubmitNodeCollector().submitCustomGeometry(event.getPoseStack(), RenderTypes.blockScreenEffect(texture.atlasLocation()), (pose, builder) -> {
-          Matrix4f matrix4f = pose.pose();
-          builder.addVertex(matrix4f, -1, -1, -0.5f).setUv(u1, v1).setColor(color);
-          builder.addVertex(matrix4f, 1, -1, -0.5f).setUv(u0, v1).setColor(color);
-          builder.addVertex(matrix4f, 1, 1, -0.5f).setUv(u0, v0).setColor(color);
-          builder.addVertex(matrix4f, -1, 1, -0.5f).setUv(u1, v0).setColor(color);
+        RenderType renderType = RenderTypes.blockScreenEffect(texture.atlasLocation());
+        event.setCustomRenderer((playerState, cameraState, collector, poseStack, sprites, partialTicks, hideGui) -> {
+          collector.submitCustomGeometry(poseStack, renderType, (pose, builder) -> {
+            Matrix4f matrix4f = pose.pose();
+            builder.addVertex(matrix4f, -1, -1, -0.5f).setUv(u1, v1).setColor(color);
+            builder.addVertex(matrix4f, 1, -1, -0.5f).setUv(u0, v1).setColor(color);
+            builder.addVertex(matrix4f, 1, 1, -0.5f).setUv(u0, v0).setColor(color);
+            builder.addVertex(matrix4f, -1, 1, -0.5f).setUv(u1, v0).setColor(color);
+          });
+          return true;
         });
       }
       event.setCanceled(true);

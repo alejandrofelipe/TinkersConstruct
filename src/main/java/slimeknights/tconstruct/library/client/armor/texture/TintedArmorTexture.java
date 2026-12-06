@@ -50,9 +50,10 @@ public class TintedArmorTexture implements ArmorTexture {
       packedLight = applyLuminosity(packedLight, luminosity);
     }
     // same nodes as vanilla's EquipmentLayerRenderer submits for a dyed layer
-    collector.order(order++).submitModel(model, state, matrices, RenderTypes.armorCutoutNoCull(texture), packedLight, OverlayTexture.NO_OVERLAY, color, null, outlineColor, null);
+    collector.order(order++).submitModel(model, state, matrices, RenderTypes.armorCutoutNoCull(texture), packedLight, OverlayTexture.NO_OVERLAY, color, null, outlineColor);
     if (hasGlint) {
-      collector.order(order++).submitModel(model, state, matrices, RenderTypes.trimmedArmorGlint(), packedLight, OverlayTexture.NO_OVERLAY, color, null, outlineColor, null);
+      // 26.3: trimmedArmorGlint is 26.2's armorEntityGlint setup (vanilla now draws an untrimmed glint layer in one node, armorCutoutNoCullGlint)
+      collector.order(order++).submitModel(model, state, matrices, RenderTypes.trimmedArmorGlint(), packedLight, OverlayTexture.NO_OVERLAY, color, null, outlineColor);
     }
     return order;
   }

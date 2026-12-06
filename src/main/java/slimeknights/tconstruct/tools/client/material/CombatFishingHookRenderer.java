@@ -92,8 +92,9 @@ public class CombatFishingHookRenderer extends EntityRenderer<CombatFishingHook,
   }
 
   @Override
-  public boolean shouldRender(CombatFishingHook hook, Frustum frustum, double camX, double camY, double camZ) {
-    return super.shouldRender(hook, frustum, camX, camY, camZ) && hook.getPlayerOwner() != null;
+  public boolean shouldRender(CombatFishingHook hook, Frustum frustum, double camX, double camY, double camZ, float partialTicks) {
+    // 26.3: gained the partial ticks, as vanilla FishingHookRenderer#shouldRender
+    return super.shouldRender(hook, frustum, camX, camY, camZ, partialTicks) && hook.getPlayerOwner() != null;
   }
 
   /** Computes the player hand position the fishing line originates from, matching vanilla {@link FishingHookRenderer} */

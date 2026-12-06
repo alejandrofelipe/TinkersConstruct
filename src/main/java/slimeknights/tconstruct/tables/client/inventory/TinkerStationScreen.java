@@ -1,6 +1,7 @@
 package slimeknights.tconstruct.tables.client.inventory;
 
 import com.google.common.collect.Lists;
+import com.mojang.blaze3d.platform.InputConstants;
 import lombok.Getter;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -17,7 +18,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix3x2fStack;
-import org.lwjgl.glfw.GLFW;
 import slimeknights.mantle.client.screen.ElementScreen;
 import slimeknights.mantle.client.screen.ModuleScreen;
 import slimeknights.mantle.client.screen.ScalableElementScreen;
@@ -609,19 +609,19 @@ public class TinkerStationScreen extends ToolTableScreen<TinkerStationBlockEntit
 
   /** Returns true if a key changed that requires a display update */
   static boolean needsDisplayUpdate(int keyCode) {
-    if (keyCode == GLFW.GLFW_KEY_LEFT_SHIFT || keyCode == GLFW.GLFW_KEY_RIGHT_SHIFT) {
+    if (keyCode == InputConstants.KEY_LSHIFT || keyCode == InputConstants.KEY_RSHIFT) {
       return true;
     }
     if (InputQuirks.ON_OSX) {
-      return keyCode == GLFW.GLFW_KEY_LEFT_SUPER || keyCode == GLFW.GLFW_KEY_RIGHT_SUPER;
+      return keyCode == InputConstants.KEY_LGUI || keyCode == InputConstants.KEY_RGUI;
     }
-    return keyCode == GLFW.GLFW_KEY_LEFT_CONTROL || keyCode == GLFW.GLFW_KEY_RIGHT_CONTROL;
+    return keyCode == InputConstants.KEY_LCONTROL || keyCode == InputConstants.KEY_RCONTROL;
   }
 
   @Override
   public boolean keyPressed(KeyEvent event) {
     int keyCode = event.key();
-    if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+    if (keyCode == InputConstants.KEY_ESCAPE) {
       this.onClose();
       return true;
     }
