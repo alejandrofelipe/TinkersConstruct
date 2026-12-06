@@ -23,6 +23,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.storage.loot.LootContext;
@@ -101,7 +102,8 @@ public class EntityPredicateGameTests {
       Holder.Reference<Structure> structure = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(island.getValue());
       ChunkPos chunk = new ChunkPos(ISLAND_CHUNK_X + 8 * index++, 0);
       StructureStart start = structure.value().generate(
-        structure, level.dimension(), level.registryAccess(), generator, generator.getBiomeSource(), level.getChunkSource().randomState(),
+        structure, level.dimension(), level.registryAccess(), generator, generator.getBiomeSource(),
+        level.getChunkSource().randomState().createClimateSampler(SamplerContext.EMPTY_UNCACHED), level.getChunkSource().randomState(),
         level.getStructureTemplateManager(), level.getSeed(), chunk, 0, level, biome -> true);
       if (!start.isValid()) {
         problems.add(island.getValue().identifier() + " generated no pieces");

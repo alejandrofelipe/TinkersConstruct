@@ -20,7 +20,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FlowerPotBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
-import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
+import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
+import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -36,7 +37,7 @@ import slimeknights.tconstruct.world.TinkerStructures;
 import slimeknights.tconstruct.world.TinkerWorld;
 import slimeknights.tconstruct.world.block.FoliageType;
 import slimeknights.tconstruct.world.worldgen.islands.IslandStructure;
-import slimeknights.tconstruct.world.worldgen.trees.config.SlimeFungusConfig;
+import slimeknights.tconstruct.world.worldgen.trees.feature.SlimeFungusFeature;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -81,13 +82,13 @@ public class WorldgenGameTests {
   private static final List<ResourceKey<StructureSet>> STRUCTURE_SETS = List.of(
     TinkerStructures.overworldOceanIsland, TinkerStructures.overworldSkyIsland, TinkerStructures.netherOceanIsland, TinkerStructures.endSkyIsland);
 
-  private static final List<ResourceKey<ConfiguredFeature<?,?>>> TREES = List.of(
+  private static final List<ResourceKey<Feature>> TREES = List.of(
     TinkerStructures.earthSlimeTree, TinkerStructures.earthSlimeIslandTree, TinkerStructures.skySlimeTree, TinkerStructures.skySlimeIslandTree,
     TinkerStructures.enderSlimeTree, TinkerStructures.enderSlimeTreeTall,
     TinkerStructures.bloodSlimeFungus, TinkerStructures.bloodSlimeIslandFungus, TinkerStructures.ichorSlimeFungus);
 
   /** Geode feature to the crystal blocks it must produce */
-  private static Map<ResourceKey<ConfiguredFeature<?,?>>, GeodeItemObject> geodes() {
+  private static Map<ResourceKey<Feature>, GeodeItemObject> geodes() {
     return Map.of(
       TinkerWorld.configuredEarthGeode, TinkerWorld.earthGeode,
       TinkerWorld.configuredSkyGeode, TinkerWorld.skyGeode,
@@ -133,12 +134,12 @@ public class WorldgenGameTests {
         }
       }
     }
-    Registry<ConfiguredFeature<?,?>> configured = level.registryAccess().lookupOrThrow(Registries.FEATURE_TYPE);
-    List<ResourceKey<ConfiguredFeature<?,?>>> configuredKeys = new ArrayList<>(TREES);
+    Registry<Feature> configured = level.registryAccess().lookupOrThrow(Registries.FEATURE);
+    List<ResourceKey<Feature>> configuredKeys = new ArrayList<>(TREES);
     configuredKeys.addAll(geodes().keySet());
     configuredKeys.add(TinkerWorld.configuredSmallCobaltOre);
     configuredKeys.add(TinkerWorld.configuredLargeCobaltOre);
-    for (ResourceKey<ConfiguredFeature<?,?>> key : configuredKeys) {
+    for (ResourceKey<Feature> key : configuredKeys) {
       if (configured.getValue(key) == null) {
         failures.add("configured feature " + key.identifier() + " missing");
       }
@@ -222,7 +223,8 @@ public class WorldgenGameTests {
       }
       // same as the /place structure command
       StructureStart start = holder.get().value().generate(
-        holder.get(), level.dimension(), level.registryAccess(), generator, generator.getBiomeSource(), level.getChunkSource().randomState(),
+        holder.get(), level.dimension(), level.registryAccess(), generator, generator.getBiomeSource(),
+        level.getChunkSource().randomState().createClimateSampler(SamplerContext.EMPTY_UNCACHED), level.getChunkSource().randomState(),
         level.getStructureTemplateManager(), level.getSeed(), chunk, 0, level, biome -> true);
       if (!start.isValid()) {
         failures.add(key.identifier() + " generated no pieces");
@@ -260,14 +262,14 @@ public class WorldgenGameTests {
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 200)
   public static void geodes_place(GameTestHelper helper) {
     ServerLevel level = helper.getLevel();
-    Registry<ConfiguredFeature<?,?>> configured = level.registryAccess().lookupOrThrow(Registries.FEATURE_TYPE);
+    Registry<Feature> configured = level.registryAccess().lookupOrThrow(Registries.FEATURE);
     List<String> failures = new ArrayList<>();
     int index = 0;
-    for (Map.Entry<ResourceKey<ConfiguredFeature<?,?>>, GeodeItemObject> geode : geodes().entrySet()) {
+    for (Map.Entry<ResourceKey<Feature>, GeodeItemObject> geode : geodes().entrySet()) {
       BlockPos origin = new BlockPos(ORIGIN + 64 * index++, 40, ORIGIN + 1000);
       // geodes refuse to place when their shell touches air, so bury them in stone
       fill(level, origin.offset(-16, -16, -16), origin.offset(16, 16, 16), Blocks.STONE.defaultBlockState());
-      ConfiguredFeature<?,?> feature = configured.getValue(geode.getKey());
+      Feature feature = configured.getValue(geode.getKey());
       if (feature == null || !feature.place(level, level.getChunkSource().getGenerator(), RandomSource.create(index), origin)) {
         failures.add(geode.getKey().identifier() + " did not place");
         continue;
@@ -283,14 +285,14 @@ public class WorldgenGameTests {
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 200)
   public static void cobalt_ore_places(GameTestHelper helper) {
     ServerLevel level = helper.getLevel();
-    Registry<ConfiguredFeature<?,?>> configured = level.registryAccess().lookupOrThrow(Registries.FEATURE_TYPE);
+    Registry<Feature> configured = level.registryAccess().lookupOrThrow(Registries.FEATURE);
     List<String> failures = new ArrayList<>();
     int index = 0;
-    for (ResourceKey<ConfiguredFeature<?,?>> key : List.of(TinkerWorld.configuredSmallCobaltOre, TinkerWorld.configuredLargeCobaltOre)) {
+    for (ResourceKey<Feature> key : List.of(TinkerWorld.configuredSmallCobaltOre, TinkerWorld.configuredLargeCobaltOre)) {
       BlockPos origin = new BlockPos(ORIGIN + 64 * index++, 40, ORIGIN + 2000);
       // ore only replaces netherrack
       fill(level, origin.offset(-8, -8, -8), origin.offset(8, 8, 8), Blocks.NETHERRACK.defaultBlockState());
-      ConfiguredFeature<?,?> feature = configured.getValue(key);
+      Feature feature = configured.getValue(key);
       if (feature == null || !feature.place(level, level.getChunkSource().getGenerator(), RandomSource.create(index), origin)) {
         failures.add(key.identifier() + " did not place");
       } else if (count(level, origin.offset(-8, -8, -8), origin.offset(8, 8, 8), Set.of(TinkerWorld.cobaltOre.get())) == 0) {
@@ -303,19 +305,19 @@ public class WorldgenGameTests {
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 200)
   public static void slime_trees_place(GameTestHelper helper) {
     ServerLevel level = helper.getLevel();
-    Registry<ConfiguredFeature<?,?>> configured = level.registryAccess().lookupOrThrow(Registries.FEATURE_TYPE);
+    Registry<Feature> configured = level.registryAccess().lookupOrThrow(Registries.FEATURE);
     Registry<Block> blocks = level.registryAccess().lookupOrThrow(Registries.BLOCK);
     List<String> failures = new ArrayList<>();
     int index = 0;
-    for (ResourceKey<ConfiguredFeature<?,?>> key : TREES) {
+    for (ResourceKey<Feature> key : TREES) {
       BlockPos origin = new BlockPos(ORIGIN + 32 * index++, 41, ORIGIN + 3000);
-      ConfiguredFeature<?,?> feature = configured.getValue(key);
+      Feature feature = configured.getValue(key);
       if (feature == null) {
         failures.add(key.identifier() + " missing");
         continue;
       }
       // slime trees grow on slimy soil, fungi on their configured ground
-      TagKey<Block> ground = feature.config() instanceof SlimeFungusConfig fungus ? fungus.getGroundTag() : TinkerTags.Blocks.SLIMY_SOIL;
+      TagKey<Block> ground = feature instanceof SlimeFungusFeature fungus ? fungus.config().groundTag() : TinkerTags.Blocks.SLIMY_SOIL;
       Optional<Block> soil = blocks.get(ground).flatMap(set -> set.stream().findFirst()).map(Holder::value);
       if (soil.isEmpty()) {
         failures.add(key.identifier() + " ground tag " + ground.location() + " is empty");

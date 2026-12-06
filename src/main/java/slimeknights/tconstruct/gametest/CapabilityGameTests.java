@@ -734,7 +734,7 @@ public class CapabilityGameTests {
     TankBlockEntity tank = placeTank(helper, pos);
     Player player = helper.makeMockPlayer(GameType.SURVIVAL);
     player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.LAVA_BUCKET));
-    helper.assertTrue(FluidUtil.interactWithFluidHandler(player, InteractionHand.MAIN_HAND, helper.getLevel(), helper.absolutePos(pos), Direction.UP),
+    helper.assertTrue(FluidUtil.interactWithFluidHandler(player, InteractionHand.MAIN_HAND, helper.getLevel(), helper.absolutePos(pos), Direction.UP, null),
       Component.literal("bucket interaction with the tank failed"));
     helper.assertTrue(tank.getTank().getFluid().is(Fluids.LAVA) && tank.getTank().getFluidAmount() == FluidType.BUCKET_VOLUME,
       Component.literal("tank did not receive the bucket of lava, has " + tank.getTank().getFluid()));

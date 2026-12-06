@@ -9,6 +9,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemStackWithSlot;
@@ -18,7 +19,6 @@ import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.zombie.Husk;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -241,7 +241,8 @@ public class DropGameTests {
    */
   private static void breakAsPlayer(GameTestHelper helper, BlockPos pos, GameType mode) {
     ServerLevel level = helper.getLevel();
-    Player player = helper.makeMockPlayer(mode);
+    // 26.3: playerDestroy takes a ServerPlayer
+    ServerPlayer player = (ServerPlayer) helper.makeMockServerPlayer(mode);
     mode.updatePlayerAbilities(player.getAbilities());
     BlockState state = level.getBlockState(pos);
     BlockEntity blockEntity = level.getBlockEntity(pos);

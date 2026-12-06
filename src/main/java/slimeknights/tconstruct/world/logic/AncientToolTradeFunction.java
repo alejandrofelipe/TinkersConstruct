@@ -21,7 +21,6 @@ import slimeknights.tconstruct.library.tools.item.IModifiable;
 import slimeknights.tconstruct.library.tools.nbt.MaterialNBT;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -34,7 +33,7 @@ import java.util.Set;
 public class AncientToolTradeFunction extends LootItemConditionalFunction {
   public static final MapCodec<AncientToolTradeFunction> CODEC = RecordCodecBuilder.mapCodec(inst -> commonFields(inst).apply(inst, AncientToolTradeFunction::new));
 
-  protected AncientToolTradeFunction(List<LootItemCondition> conditions) {
+  protected AncientToolTradeFunction(Optional<Holder<LootItemCondition>> conditions) {
     super(conditions);
   }
 
