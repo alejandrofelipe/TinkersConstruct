@@ -17,6 +17,7 @@ import net.minecraft.util.random.Weighted;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -45,6 +46,7 @@ import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntPr
 import net.minecraft.world.level.storage.loot.providers.number.ints.NumberDispatcher;
 import net.minecraft.world.level.storage.loot.providers.number.ints.ResolvableInt;
 import net.minecraft.world.level.storage.loot.providers.number.ints.WeightedListValue;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ItemAbility;
@@ -482,6 +484,66 @@ public class HookParityGameTests {
     Map<String, String> expected = Map.of(
       "stripping on oak_log", "minecraft:stripped_oak_log", "tilling on dirt", "minecraft:farmland", "pathing on grass_block", "minecraft:dirt_path");
     helper.assertTrue(results.equals(new TreeMap<>(expected)), Component.literal("transform modifiers gave " + results + ", expected " + new TreeMap<>(expected)));
+    helper.succeed();
+  }
+
+
+  /** Uses the tool on the given face of the block at the absolute position, returning the block afterwards */
+  private static BlockState useOnFace(GameTestHelper helper, ItemStack tool, BlockPos pos, Direction face) {
+    Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+    player.setItemInHand(InteractionHand.MAIN_HAND, tool);
+    player.setPos(Vec3.atCenterOf(pos.relative(face)));
+    tool.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(pos), face, pos, false)));
+    return helper.getLevel().getBlockState(pos);
+  }
+
+  /**
+   * 26.2 parity of the pathing modifier (Phase 2C review, fix A): 26.2 made a path below a replaceable plant, breaking the plant; the vanilla 26.3
+   * shovel transformer needs air above. Controls: a solid block above still prevents it, and a click on the bottom face does nothing (the module's
+   * own ground rule, as on 26.2).
+   */
+  @TinkerGameTest(template = "gametest/empty_9x9x9", timeoutTicks = 100)
+  public static void path_and_till_faces_parity(GameTestHelper helper) {
+    ServerLevel level = helper.getLevel();
+    Map<String, String> results = new TreeMap<>();
+    // below short grass, clicked on top
+    BlockPos underPlant = helper.absolutePos(new BlockPos(1, 1, 1));
+    level.setBlockAndUpdate(underPlant, Blocks.GRASS_BLOCK.defaultBlockState());
+    level.setBlockAndUpdate(underPlant.above(), Blocks.SHORT_GRASS.defaultBlockState());
+    results.put("grass_block under short_grass", describe(useOnFace(helper, pickaxe(ModifierIds.pathing), underPlant, Direction.UP))
+                                                 + " / above " + describe(level.getBlockState(underPlant.above())));
+    // clicked on the bottom face, air above
+    BlockPos bottom = helper.absolutePos(new BlockPos(4, 3, 4));
+    level.setBlockAndUpdate(bottom, Blocks.DIRT.defaultBlockState());
+    results.put("dirt clicked from below", describe(useOnFace(helper, pickaxe(ModifierIds.pathing), bottom, Direction.DOWN)));
+    // tilling has no ground rule in its module: 26.2 tilled from below when air was above, the vanilla 26.3 hoe entry forbids the bottom face
+    BlockPos tillBottom = helper.absolutePos(new BlockPos(1, 3, 7));
+    level.setBlockAndUpdate(tillBottom, Blocks.DIRT.defaultBlockState());
+    results.put("dirt tilled from below", describe(useOnFace(helper, pickaxe(ModifierIds.tilling), tillBottom, Direction.DOWN)));
+    // control: a solid block above
+    BlockPos covered = helper.absolutePos(new BlockPos(7, 1, 7));
+    level.setBlockAndUpdate(covered, Blocks.GRASS_BLOCK.defaultBlockState());
+    level.setBlockAndUpdate(covered.above(), Blocks.STONE.defaultBlockState());
+    results.put("grass_block under stone", describe(useOnFace(helper, pickaxe(ModifierIds.pathing), covered, Direction.UP)));
+    Map<String, String> expected = new TreeMap<>(Map.of(
+      "grass_block under short_grass", "minecraft:dirt_path / above minecraft:air",
+      "dirt clicked from below", "minecraft:dirt",
+      "dirt tilled from below", "minecraft:farmland",
+      "grass_block under stone", "minecraft:grass_block"));
+    helper.assertTrue(results.equals(expected), Component.literal("pathing gave " + results + ", expected " + expected));
+    helper.succeed();
+  }
+
+  /** 26.2 parity of the tilling modifier on rooted dirt (Phase 2C review, fix B): it turns into dirt and drops hanging roots, as 26.2 did */
+  @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 100)
+  public static void tilling_rooted_dirt_drops_roots(GameTestHelper helper) {
+    ServerLevel level = helper.getLevel();
+    BlockPos pos = helper.absolutePos(new BlockPos(2, 1, 2));
+    level.setBlockAndUpdate(pos, Blocks.ROOTED_DIRT.defaultBlockState());
+    BlockState after = useOnFace(helper, pickaxe(ModifierIds.tilling), pos, Direction.UP);
+    int roots = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(2)).stream()
+                     .filter(item -> item.getItem().is(Items.HANGING_ROOTS)).mapToInt(item -> item.getItem().getCount()).sum();
+    helper.assertTrue(after.is(Blocks.DIRT) && roots == 1, Component.literal("tilling rooted dirt gave " + describe(after) + " and " + roots + " hanging roots"));
     helper.succeed();
   }
 
