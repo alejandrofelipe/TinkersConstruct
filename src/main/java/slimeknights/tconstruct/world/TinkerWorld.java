@@ -11,6 +11,7 @@ import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -23,11 +24,16 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.StandingAndWallBlockItem;
+import net.minecraft.world.item.component.Compostable;
+import net.minecraft.world.item.component.CookingFuel;
 import net.minecraft.world.item.component.FireworkExplosion;
+import net.minecraft.world.level.ItemLike;
+import net.minecraft.world.level.storage.loot.providers.number.floats.ContextFloatProviders;
+import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProvider;
+import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProviders;
 import net.minecraft.world.item.crafting.FireworkStarRecipe;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.ComposterBlock;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.FireBlock;
 import net.minecraft.world.level.block.FlowerPotBlock;
@@ -67,6 +73,7 @@ import slimeknights.mantle.registration.object.WoodBlockObject;
 import slimeknights.mantle.registration.object.WoodBlockObject.WoodVariant;
 import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.common.Sounds;
+import slimeknights.tconstruct.common.TinkerHookValues;
 import slimeknights.tconstruct.common.TinkerModule;
 import slimeknights.tconstruct.common.TinkerTags;
 import slimeknights.tconstruct.common.registration.GeodeItemObject;
@@ -112,6 +119,7 @@ import slimeknights.tconstruct.world.item.SlimeGrassSeedItem;
 import slimeknights.tconstruct.world.worldgen.trees.SlimeTree;
 
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
@@ -374,19 +382,44 @@ public final class TinkerWorld extends TinkerModule {
 
   }
 
+  /**
+   * 26.3: compost chances and furnace fuel are item components ({@code ComposterBlock#add} and the vanilla item tag fuel values are gone).
+   * Compost uses the chances Tinkers registered before 26.3 (which NeoForge 26.2 ignored, it read only its data map); fuel keeps the 26.2 burn
+   * times, which came from the vanilla sign, hanging sign and sapling item tags.
+   */
+  @SubscribeEvent
+  void modifyDefaultComponents(ModifyDefaultComponentsEvent event) {
+    BiConsumer<ItemLike, ResourceKey<ContextIntProvider>> compost = (item, chance) -> event.modify(item, (builder, registries, i) -> builder.set(DataComponents.COMPOSTABLE, new Compostable(chance)));
+    slimeLeaves.forEach((type, block) -> compost.accept(block, type.isNether() ? ContextIntProviders.COMPOSTABLE_MEDIUM_HIGH : TinkerHookValues.COMPOSTABLE_SLIMY));
+    slimeSapling.forEach(block -> compost.accept(block, TinkerHookValues.COMPOSTABLE_SLIMY));
+    slimeTallGrass.forEach(block -> compost.accept(block, TinkerHookValues.COMPOSTABLE_SLIMY));
+    slimeFern.forEach(block -> compost.accept(block, ContextIntProviders.COMPOSTABLE_MEDIUM));
+    slimeGrassSeeds.forEach(item -> compost.accept(item, TinkerHookValues.COMPOSTABLE_SLIMY));
+    compost.accept(skySlimeVine, ContextIntProviders.COMPOSTABLE_LOW_MEDIUM);
+    compost.accept(enderSlimeVine, ContextIntProviders.COMPOSTABLE_LOW_MEDIUM);
+    compost.accept(enderbarkRoots, TinkerHookValues.COMPOSTABLE_ROOTS);
+
+    BiConsumer<ItemLike, ResourceKey<ContextIntProvider>> fuel = (item, time) -> event.modify(item, (builder, registries, i) -> builder.set(DataComponents.COOKING_FUEL, new CookingFuel(time, ContextFloatProviders.COOKING_DEFAULT_SPEED_MULTIPLIER)));
+    slimeSapling.forEach((type, block) -> {
+      if (!type.isNether()) {
+        fuel.accept(block, ContextIntProviders.COOKING_TIME_DRY_PLANTS);
+      }
+    });
+    for (WoodBlockObject wood : List.of(greenheart, skyroot, bloodshroom, enderbark)) {
+      fuel.accept(wood.getSign(), ContextIntProviders.COOKING_TIME_WOOD_ITEMS_LARGE);
+      fuel.accept(wood.getHangingSign(), ContextIntProviders.COOKING_TIME_HANGING_SIGNS);
+    }
+  }
+
+  /** Datagen: the number providers behind the Tinkers compost chances and fuel times */
+  @SubscribeEvent
+  void gatherRegistryEntries(final GatherDataRegistryEntriesEvent event) {
+    event.add(Registries.CONTEXT_INT_PROVIDER, TinkerHookValues::bootstrap);
+  }
+
   @SubscribeEvent
   void commonSetup(final FMLCommonSetupEvent event) {
-    // compostables
     event.enqueueWork(() -> {
-      slimeLeaves.forEach((type, block) -> ComposterBlock.add(type.isNether() ? 0.85f : 0.35f, block));
-      slimeSapling.forEach(block -> ComposterBlock.add(0.35f, block));
-      slimeTallGrass.forEach(block -> ComposterBlock.add(0.35f, block));
-      slimeFern.forEach(block -> ComposterBlock.add(0.65f, block));
-      slimeGrassSeeds.forEach(block -> ComposterBlock.add(0.35F, block));
-      ComposterBlock.add(0.5f, skySlimeVine);
-      ComposterBlock.add(0.5f, enderSlimeVine);
-      ComposterBlock.add(0.4f, enderbarkRoots);
-
       // head equipping
       DispenseItemBehavior dispenseArmor = new OptionalDispenseItemBehavior() {
         @Override

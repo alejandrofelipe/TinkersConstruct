@@ -5,6 +5,8 @@ import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -17,9 +19,9 @@ import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.WeatheringCopper;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.common.ItemAbility;
 import slimeknights.tconstruct.common.TinkerTags;
+import slimeknights.tconstruct.library.tools.helper.ToolActionTransforms;
 import slimeknights.tconstruct.shared.TinkerCommons;
 
 import org.jspecify.annotations.Nullable;
@@ -76,10 +78,11 @@ public class WeatheringPlatformBlock extends PlatformBlock implements Weathering
     };
   }
 
+  /** Tinkers scraping modifiers; vanilla axes scrape through the {@code neoforge:transformables} data map entry (26.3) */
   @Nullable
   @Override
   public BlockState getToolModifiedState(BlockState state, UseOnContext context, ItemAbility itemAbility, boolean simulate) {
-    if (ItemAbilities.AXE_SCRAPE.equals(itemAbility)) {
+    if (ToolActionTransforms.AXE_SCRAPE.equals(itemAbility)) {
       WeatherState prev = getPrevious(age);
       if (prev != null) {
         return TinkerCommons.copperPlatform.get(prev).withPropertiesOf(state);
@@ -98,7 +101,9 @@ public class WeatheringPlatformBlock extends PlatformBlock implements Weathering
         stack.shrink(1);
       }
       level.setBlock(pos, TinkerCommons.waxedCopperPlatform.get(age).withPropertiesOf(state), 11);
+      // 26.3: the wax on level event no longer plays the sound, play it like HoneycombItem
       level.levelEvent(player, LevelEvent.PARTICLES_WAX_ON, pos, 0);
+      level.playSound(player, pos, SoundEvents.HONEYCOMB_WAX_ON, SoundSource.BLOCKS, 1.0F, 1.0F);
       return InteractionResult.SUCCESS;
     }
     return InteractionResult.TRY_WITH_EMPTY_HAND;

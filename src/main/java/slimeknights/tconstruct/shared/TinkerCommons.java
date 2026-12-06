@@ -52,6 +52,7 @@ import slimeknights.tconstruct.common.data.model.TinkerItemModelProvider;
 import slimeknights.tconstruct.common.data.model.TinkerSpriteSourceProvider;
 import slimeknights.tconstruct.common.data.render.RenderFluidProvider;
 import slimeknights.tconstruct.common.data.render.RenderItemProvider;
+import slimeknights.tconstruct.common.data.TransformableDataMapProvider;
 import slimeknights.tconstruct.common.json.BlockOrEntityCondition;
 import slimeknights.tconstruct.common.json.ConfigEnabledCondition;
 import slimeknights.tconstruct.common.recipe.RecipeCacheInvalidator;
@@ -210,6 +211,12 @@ public final class TinkerCommons extends TinkerModule {
   @SubscribeEvent
   void commonSetupEvent(FMLCommonSetupEvent event) {
     SlimeBounceHandler.init();
+  }
+
+  /** 26.3: vanilla tools transform Tinkers blocks through the {@code neoforge:transformables} data map */
+  @SubscribeEvent
+  void gatherTransformables(final GatherDataEvent.Server event) {
+    event.createProvider(TransformableDataMapProvider::new);
   }
 
   @SuppressWarnings("removal")
