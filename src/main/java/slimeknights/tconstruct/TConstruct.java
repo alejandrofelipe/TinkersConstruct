@@ -266,7 +266,7 @@ public class TConstruct {
     CompletableFuture<Provider> lookupProvider = event.getWorldLookupProvider();
     // 26.1 (D-DATAGEN): display stacks (tool render stacks, filled tanks) need bound default components; Tinkers items reference its own
     // datapack entries (trim materials), so bind from the full registry provider. Every data provider runs after this event (the registry
-    // bootstraps do not: AdvancementsProvider binds for itself).
+    // bootstraps do not: AdvancementsProvider and BaseRecipeProvider bind for themselves).
     DatagenComponents.bind(lookupProvider);
 
     // tags
