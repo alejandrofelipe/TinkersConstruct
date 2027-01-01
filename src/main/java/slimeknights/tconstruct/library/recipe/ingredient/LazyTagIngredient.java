@@ -1,20 +1,15 @@
 package slimeknights.tconstruct.library.recipe.ingredient;
 
-import com.mojang.datafixers.util.Either;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderOwner;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.TagKey;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.crafting.Ingredient;
 
 import org.jspecify.annotations.Nullable;
-import java.util.Iterator;
 import java.util.List;
-import java.util.Optional;
-import java.util.stream.Stream;
 
 /**
  * Helper producing a vanilla {@link Ingredient} backed by an item tag that resolves lazily.
@@ -24,17 +19,17 @@ import java.util.stream.Stream;
  * {@code BuiltInRegistries.ITEM.getOrThrow(tag)} eagerly throws "Tags not bound" when it runs in a static field or any
  * registration/datagen context (the static registry binds tags only when a world or datapack loads).
  *
- * <p>This {@link HolderSet} reports itself as the tag via {@link #unwrap()} (so the ingredient serializes as
- * {@code "#tag"}, exactly like the old behavior) and defers {@link #stream()}/{@link #size()} to the real tag holder set,
- * resolved on first use. Membership ({@link #contains(Holder)}) goes through {@link Holder#is(TagKey)}, which needs no
- * resolution. The result: no crash at class-load, identical {@code #tag} datagen output, correct runtime matching.
+ * <p>This {@link HolderSet} is a {@link HolderSet.Named} of the tag (so the ingredient serializes as {@code "#tag"}, exactly
+ * like the old behavior; since 26.3 {@code HolderSetCodec} writes a tag only for a {@code Named} set and writes the element
+ * list of any other set) and defers its contents to the real tag holder set, resolved on first use. Membership
+ * ({@link #contains(Holder)}) goes through {@link Holder#is(TagKey)}, which needs no resolution. The result: no crash at
+ * class-load, identical {@code #tag} datagen output, correct runtime matching.
  */
-public final class LazyTagIngredient implements HolderSet<Item> {
-  private final TagKey<Item> tag;
+public final class LazyTagIngredient extends HolderSet.Named<Item> {
   private HolderSet.@Nullable Named<Item> resolved;
 
   private LazyTagIngredient(TagKey<Item> tag) {
-    this.tag = tag;
+    super(BuiltInRegistries.ITEM, tag);
   }
 
   /** Creates a vanilla ingredient matching the items in the given tag, resolving the tag lazily */
@@ -46,26 +41,16 @@ public final class LazyTagIngredient implements HolderSet<Item> {
   private HolderSet.Named<Item> resolve() {
     HolderSet.Named<Item> set = this.resolved;
     if (set == null) {
-      set = BuiltInRegistries.ITEM.getOrThrow(this.tag);
+      set = BuiltInRegistries.ITEM.getOrThrow(key());
       this.resolved = set;
     }
     return set;
   }
 
   @Override
-  public Either<TagKey<Item>,List<Holder<Item>>> unwrap() {
-    return Either.left(this.tag);
-  }
-
-  @Override
-  public Optional<TagKey<Item>> unwrapKey() {
-    return Optional.of(this.tag);
-  }
-
-  @Override
-  public boolean contains(Holder<Item> holder) {
-    // tag membership resolves through the holder, so this works without binding the set
-    return holder.is(this.tag);
+  public List<Holder<Item>> contents() {
+    // stream, size, get, iterator and random element of the list backed set all read the contents
+    return resolve().contents();
   }
 
   @Override
@@ -84,42 +69,17 @@ public final class LazyTagIngredient implements HolderSet<Item> {
   }
 
   @Override
-  public Stream<Holder<Item>> stream() {
-    return resolve().stream();
-  }
-
-  @Override
-  public int size() {
-    return resolve().size();
-  }
-
-  @Override
-  public Holder<Item> get(int index) {
-    return resolve().get(index);
-  }
-
-  @Override
-  public Optional<Holder<Item>> getRandomElement(RandomSource random) {
-    return resolve().getRandomElement(random);
-  }
-
-  @Override
-  public Iterator<Holder<Item>> iterator() {
-    return resolve().iterator();
-  }
-
-  @Override
   public boolean equals(Object other) {
-    return other instanceof LazyTagIngredient lazy && this.tag.equals(lazy.tag);
+    return other instanceof LazyTagIngredient lazy && key().equals(lazy.key());
   }
 
   @Override
   public int hashCode() {
-    return this.tag.hashCode();
+    return key().hashCode();
   }
 
   @Override
   public String toString() {
-    return "LazyTagIngredient(" + this.tag.location() + ")";
+    return "LazyTagIngredient(" + key().location() + ")";
   }
 }
