@@ -44,6 +44,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -136,7 +137,8 @@ final class JeiRecipeScenarios {
     /** True for a tool part (or anvil) with a material, or a tool with materials */
     private static boolean hasMaterial(ItemStack stack) {
       return stack.getItem() instanceof IMaterialItem part ? !part.getMaterial(stack).getId().equals(IMaterial.UNKNOWN_ID)
-                                                           : ToolStack.from(stack).getMaterials().size() > 0;
+                                                           : ToolStack.from(stack).getMaterials().size() > 0
+                                                             && ToolStack.from(stack).getMaterials().getList().stream().noneMatch(material -> material.getId().equals(IMaterial.UNKNOWN_ID));
     }
 
     private static boolean isHidden(RecipeHolder<CraftingRecipe> holder, boolean compatMetal) {
@@ -157,6 +159,7 @@ final class JeiRecipeScenarios {
       }
       IJeiRuntime runtime = requireRuntime();
       IRecipeManager recipes = runtime.getRecipeManager();
+      List<String> problems = new ArrayList<>();
       for (RecipeHolder<CraftingRecipe> holder : inJei) {
         IRecipeLayoutDrawable<RecipeHolder<CraftingRecipe>> layout = recipes.createRecipeLayoutDrawable(recipes.getRecipeCategory(RecipeTypes.CRAFTING), holder, runtime.getJeiHelpers().getFocusFactory().getEmptyFocusGroup())
           .orElseThrow(() -> new IllegalStateException(NAME + ": JEI could not lay out " + holder.id().identifier()));
@@ -167,10 +170,27 @@ final class JeiRecipeScenarios {
           .flatMap(IRecipeSlotView::getItemStacks).noneMatch(stack -> stack.getItem() instanceof IMaterialItem && hasMaterial(stack))) {
           throw new IllegalStateException(NAME + ": no input of " + holder.id().identifier() + " shows a material");
         }
+        List<String> refused = layout.getRecipeSlotsView().getSlotViews(RecipeIngredientRole.INPUT).stream().flatMap(IRecipeSlotView::getItemStacks)
+          .filter(stack -> holder.value().placementInfo().ingredients().stream().noneMatch(ingredient -> ingredient.test(stack))).map(CraftingExtensions::describe).distinct().toList();
+        if (!refused.isEmpty()) {
+          problems.add(holder.id().identifier() + " shows inputs it refuses: " + refused);
+        }
+        List<String> blank = layout.getRecipeSlotsView().getSlotViews(RecipeIngredientRole.OUTPUT).stream().flatMap(IRecipeSlotView::getDisplayedIngredients)
+          .flatMap(ingredient -> ingredient.getItemStack().stream()).filter(expected.negate()).map(CraftingExtensions::describe).distinct().toList();
+        if (!blank.isEmpty()) {
+          problems.add(holder.id().identifier() + " shows outputs without " + what + ": " + blank);
+        }
         if (output.isEmpty() || !expected.test(output)) {
           throw new IllegalStateException(NAME + ": the output of " + holder.id().identifier() + " shows no " + what + ": " + output + " " + output.getComponentsPatch());
         }
       }
+      if (!problems.isEmpty()) {
+        throw new IllegalStateException(NAME + ": " + String.join("; ", problems));
+      }
+    }
+
+    private static String describe(ItemStack stack) {
+      return stack.typeHolder().getRegisteredName() + (stack.getItem() instanceof IMaterialItem part ? "/" + part.getMaterial(stack) : " " + stack.getComponentsPatch());
     }
 
     @Override
@@ -255,6 +275,7 @@ final class JeiRecipeScenarios {
       String version = "[" + format.major() + ", " + format.minor() + "]";
       Path recipes = folder.resolve("data/uitest/recipe");
       Path ingots = folder.resolve("data/c/tags/item/ingots");
+      Path materials = folder.resolve("data/tconstruct/tinkering/materials/definition");
       try {
         Files.createDirectories(recipes);
         Files.createDirectories(ingots);
@@ -262,8 +283,13 @@ final class JeiRecipeScenarios {
         Files.writeString(recipes.resolve("melting.json"), """
           {"type": "tconstruct:melting", "ingredient": "minecraft:bedrock", "result": {"amount": 1000, "fluid": "minecraft:lava"}, "temperature": 1000, "time": 100}""");
         // silver (any item does) makes electrum castable without an ingot or a block of its own, which is what the fake ones are for. Just one
-        // such metal, so the recipes have a single output
+        // such metal, so the recipe from ingots to block has a single output
         Files.writeString(ingots.resolve("silver.json"), "{\"values\": [\"minecraft:dragon_egg\"]}");
+        // bronze with an ingot but no block: only the fake block exists, which the recipe from block to ingots must not show
+        Files.writeString(ingots.resolve("bronze.json"), "{\"values\": [\"minecraft:dragon_head\"]}");
+        // lead without an ingot, as with the config option force_integration_materials: only the fake ingot exists, the other way around
+        Files.createDirectories(materials);
+        Files.writeString(materials.resolve("lead.json"), "{\"craftable\": false, \"hidden\": false, \"sortOrder\": 6, \"tier\": 2}");
       } catch (IOException e) {
         throw new UncheckedIOException(e);
       }
@@ -324,7 +350,11 @@ final class JeiRecipeScenarios {
       captureTick = ticks + 30; // settle time of the other recipe GUI scenarios
       boolean added = waitingFor == Step.ADDED;
       UiTestContext ctx = UiTestContext.current();
-      failure = added ? checkAdded(ctx, runtime) : checkRemoved(runtime);
+      try {
+        failure = added ? checkAdded(ctx, runtime) : checkRemoved(runtime);
+      } catch (RuntimeException e) {
+        failure = "JEI restarted broken, see the log: " + e; // thrown from a tick event it would crash the client
+      }
       if (failure != null) {
         return;
       }
@@ -367,7 +397,12 @@ final class JeiRecipeScenarios {
     public void cleanup(UiTestContext ctx) {
       NeoForge.EVENT_BUS.unregister(poller);
       ctx.setScreen(null);
-      FileUtils.deleteQuietly(packFolder(ctx).toFile());
+      // still there if the scenario failed on the way: take it out of the loaded data too, not only off the disk
+      Path folder = packFolder(ctx);
+      if (Files.exists(folder)) {
+        FileUtils.deleteQuietly(folder.toFile());
+        ctx.sendCommand("reload");
+      }
     }
   }
 }

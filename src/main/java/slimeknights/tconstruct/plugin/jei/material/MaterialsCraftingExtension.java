@@ -4,13 +4,15 @@ import mezz.jei.api.gui.ingredient.IRecipeSlotDrawable;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.category.extensions.vanilla.crafting.ICraftingCategoryExtension;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.display.RecipeDisplay;
 import net.minecraft.world.item.crafting.display.SlotDisplay;
-import slimeknights.tconstruct.library.recipe.ingredient.MaterialIngredient;
+import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 import slimeknights.tconstruct.library.recipe.material.MaterialRecipeCache;
 import slimeknights.tconstruct.library.recipe.material.MaterialsCraftingTableRecipe;
 import slimeknights.tconstruct.library.tools.helper.ToolBuildHandler;
@@ -18,7 +20,7 @@ import slimeknights.tconstruct.library.tools.item.IModifiableDisplay;
 import slimeknights.tconstruct.library.tools.part.IMaterialItem;
 
 import java.util.List;
-import java.util.Optional;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 /**
@@ -26,8 +28,7 @@ import java.util.stream.Stream;
  *
  * <p>JEI 20 (1.21.4) replaced the JEI 19 {@code setRecipe(RecipeHolder, IRecipeLayoutBuilder, ICraftingGridHelper,
  * IFocusGroup)} model with a {@link SlotDisplay}-based one: {@link #getIngredients(RecipeHolder)} supplies the grid
- * inputs (a material ingredient's display lists its items without a material, which JEI shows as every listed variant of
- * the item) and JEI derives the output from the recipe's {@link CraftingRecipe#display()}. The per-material output is
+ * inputs (see {@link #display(Ingredient)}) and JEI derives the output from the recipe's {@link CraftingRecipe#display()}. The per-material output is
  * restored by overriding the output slot in {@link #onDisplayedIngredientsUpdate}.
  *
  * <p>The one feature that cannot be carried over is the output&harr;material-input focus link: JEI 20 no longer hands
@@ -40,19 +41,36 @@ public class MaterialsCraftingExtension<T extends CraftingRecipe & MaterialsCraf
   public List<SlotDisplay> getIngredients(RecipeHolder<T> holder) {
     // shapeless layout: one slot display per ingredient; shaped overrides with the pattern (including empty cells)
     return holder.value().placementInfo().ingredients().stream()
-                 .map(ingredient -> Ingredient.optionalIngredientToDisplay(Optional.of(ingredient)))
+                 .map(MaterialsCraftingExtension::display)
                  .toList();
   }
 
-  /** Stacks matching the ingredient. A material ingredient only lists its items, without a material, so this gives them every material it matches */
+  /** Stacks the display of the ingredient lists: material items have no material there, and other items may be refused by the ingredient */
+  private static List<ItemStack> listed(Ingredient ingredient) {
+    return ingredient.display().resolveForStacks(SlotDisplayContext.fromLevel(Objects.requireNonNull(Minecraft.getInstance().level)));
+  }
+
+  /** Stacks the ingredient accepts out of the listed ones, with every material for the material items */
+  private static List<ItemStack> variants(List<ItemStack> listed, Ingredient ingredient) {
+    return listed.stream().flatMap(stack -> stack.getItem() instanceof IMaterialItem
+      ? MaterialRecipeCache.getAllVariants().stream().map(material -> IMaterialItem.withMaterial(stack, material)).filter(variant -> !variant.getComponentsPatch().isEmpty())
+      : Stream.of(stack)
+    ).filter(ingredient).toList();
+  }
+
   private static List<ItemStack> variants(Ingredient ingredient) {
-    Stream<ItemStack> items = ingredient.items().map(ItemStack::new);
-    if (MaterialIngredient.getMaterialIngredient(ingredient) != null) {
-      items = items.flatMap(stack -> MaterialRecipeCache.getAllVariants().stream()
-        .map(material -> IMaterialItem.withMaterial(stack, material))
-        .filter(variant -> !variant.getComponentsPatch().isEmpty() && ingredient.test(variant)));
+    return variants(listed(ingredient), ingredient);
+  }
+
+  /** Display of an input with just the stacks the recipe accepts. JEI shows a material item without a material as every listed variant of the item. */
+  static SlotDisplay display(Ingredient ingredient) {
+    List<ItemStack> listed = listed(ingredient);
+    List<ItemStack> variants = variants(listed, ingredient);
+    // nothing to fill in or leave out: keep the display, JEI names its tag
+    if (ItemStack.listMatches(listed, variants)) {
+      return ingredient.display();
     }
-    return items.toList();
+    return new SlotDisplay.Composite(variants.stream().<SlotDisplay>map(stack -> new SlotDisplay.ItemStackSlotDisplay(ItemStackTemplate.fromNonEmptyStack(stack))).toList());
   }
 
   @Override

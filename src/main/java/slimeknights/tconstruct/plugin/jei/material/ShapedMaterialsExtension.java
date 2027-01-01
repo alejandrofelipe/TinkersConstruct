@@ -1,6 +1,5 @@
 package slimeknights.tconstruct.plugin.jei.material;
 
-import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.display.SlotDisplay;
 import slimeknights.tconstruct.library.recipe.material.ShapedMaterialsRecipe;
@@ -12,7 +11,7 @@ public class ShapedMaterialsExtension extends MaterialsCraftingExtension<ShapedM
   @Override
   public List<SlotDisplay> getIngredients(RecipeHolder<ShapedMaterialsRecipe> holder) {
     // shaped layout: one slot display per pattern cell, empty cells become SlotDisplay.Empty
-    return holder.value().getIngredients().stream().map(Ingredient::optionalIngredientToDisplay).toList();
+    return holder.value().getIngredients().stream().map(ingredient -> ingredient.map(MaterialsCraftingExtension::display).orElse(SlotDisplay.Empty.INSTANCE)).toList();
   }
 
   @Override
