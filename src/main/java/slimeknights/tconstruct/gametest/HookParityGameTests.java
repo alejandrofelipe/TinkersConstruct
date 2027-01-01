@@ -38,6 +38,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComposterBlock;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSpawnOverride;
 import net.minecraft.world.level.storage.loot.providers.number.ints.ConstantValue;
@@ -424,6 +425,7 @@ public class HookParityGameTests {
    * Expected: the Tinkers entries of the {@code strip}, {@code scrape} and {@code wax_off} lines of {@link #TOOL_ACTIONS}, compared by block:
    * the vanilla transform recomputes the result from its neighbours ({@code update_from_neighbors}, default true), and the block placed here
    * is the default state, not one updated by its neighbours (a platform turns into a platform with the connections of this spot).
+   * A turned log and a waterlogged platform keep their axis and water ({@code minecraft:copy_properties} in the data map entries).
    */
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 100)
   public static void vanilla_axe_transforms_parity(GameTestHelper helper) {
@@ -440,17 +442,30 @@ public class HookParityGameTests {
                   }
                 });
     Set<String> measured = new TreeSet<>();
+    Set<String> notCopied = new TreeSet<>();
+    int turned = 0, waterlogged = 0;
     for (String entry : expected) {
       Block block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(entry.substring(0, entry.indexOf("->"))));
-      level.setBlockAndUpdate(pos, block.defaultBlockState());
+      // values that are not the default, so a transform that copies nothing shows
+      BlockState placed = block.defaultBlockState().trySetValue(BlockStateProperties.AXIS, Direction.Axis.X).trySetValue(BlockStateProperties.WATERLOGGED, true);
+      turned += placed.hasProperty(BlockStateProperties.AXIS) ? 1 : 0;
+      waterlogged += placed.hasProperty(BlockStateProperties.WATERLOGGED) ? 1 : 0;
+      level.setBlockAndUpdate(pos, placed);
       Player player = helper.makeMockPlayer(GameType.SURVIVAL);
       ItemStack axe = new ItemStack(Items.IRON_AXE);
       player.setItemInHand(InteractionHand.MAIN_HAND, axe);
       axe.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false)));
-      measured.add(BuiltInRegistries.BLOCK.getKey(block) + "->" + BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()));
+      BlockState result = level.getBlockState(pos);
+      measured.add(BuiltInRegistries.BLOCK.getKey(block) + "->" + BuiltInRegistries.BLOCK.getKey(result.getBlock()));
+      if (!result.getOptionalValue(BlockStateProperties.AXIS).equals(placed.getOptionalValue(BlockStateProperties.AXIS))
+          || !result.getOptionalValue(BlockStateProperties.WATERLOGGED).equals(placed.getOptionalValue(BlockStateProperties.WATERLOGGED))) {
+        notCopied.add(placed + " -> " + result);
+      }
     }
     level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
     helper.assertTrue(!expected.isEmpty() && measured.equals(expected), Component.literal("vanilla axe gave " + measured + ", expected " + expected));
+    helper.assertTrue(turned > 0 && waterlogged > 0, Component.literal("control: no turned log (" + turned + ") or no waterlogged platform (" + waterlogged + ") was transformed"));
+    helper.assertTrue(notCopied.isEmpty(), Component.literal("vanilla axe lost the axis or the water: " + notCopied));
     helper.succeed();
   }
 
