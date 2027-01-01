@@ -1,6 +1,7 @@
 package slimeknights.tconstruct.plugin.jei.modifiers;
 
 import mezz.jei.api.ingredients.IIngredientRenderer;
+import mezz.jei.api.ingredients.rendering.IIngredientRenderContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -27,7 +28,7 @@ public record ModifierIngredientRenderer(int width, int height) implements IIngr
   }
 
   @Override
-  public void render(GuiGraphicsExtractor graphics, @Nullable ModifierEntry entry, int x, int y) {
+  public void render(GuiGraphicsExtractor graphics, @Nullable ModifierEntry entry, int x, int y, IIngredientRenderContext context) {
     if (entry != null) {
       Component name = entry.getDisplayName();
       Font fontRenderer = getFontRenderer(Minecraft.getInstance(), entry);
@@ -35,10 +36,11 @@ public record ModifierIngredientRenderer(int width, int height) implements IIngr
     }
   }
 
-  /** JEI 30 (no render context): the abstract overload draws at the origin; the positioned one above overrides JEI's translating default */
+  /** JEI 31 still declares this overload abstract, but only calls the one with a render context above */
+  @SuppressWarnings("removal")
   @Override
   public void render(GuiGraphicsExtractor graphics, @Nullable ModifierEntry entry) {
-    render(graphics, entry, 0, 0);
+    render(graphics, entry, 0, 0, IIngredientRenderContext.INGREDIENT);
   }
 
   @Override
