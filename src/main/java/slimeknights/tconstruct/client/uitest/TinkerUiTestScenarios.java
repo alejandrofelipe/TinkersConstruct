@@ -1836,8 +1836,9 @@ public class TinkerUiTestScenarios {
         RetexturedHelper.setTexture(new ItemStack(TinkerTables.partBuilder), Blocks.CRIMSON_PLANKS),
         cobaltPickaxe,
         netheritePickaxe.createStack(),
-        TinkerTools.pickaxe.get().getRenderTool(),
-        TinkerTools.arrow.get().getRenderTool(),
+        // copies: getRenderTool is the one instance JEI and the recipes display, and clearing the inventory shrinks what is in it to air
+        TinkerTools.pickaxe.get().getRenderTool().copy(),
+        TinkerTools.arrow.get().getRenderTool().copy(),
         TinkerToolParts.pickHead.get().withMaterial(MaterialIds.iron),
         foilPickHead,
         TinkerToolParts.pickHead.get().withMaterial(MaterialIds.cobalt),
@@ -2429,6 +2430,10 @@ public class TinkerUiTestScenarios {
       ctx.sendCommand("tp @s " + (origin.getX() - 3.5) + " " + origin.getY() + " " + (origin.getZ() + 0.5));
       ctx.runOnServer(() -> {
         ServerLevel level = ctx.serverLevel();
+        // a gray wall behind the stands: the sky is the blue of two of the checks
+        for (BlockPos pos : BlockPos.betweenClosed(origin.offset(2, 0, -7), origin.offset(2, 5, 7))) {
+          level.setBlockAndUpdate(pos, Blocks.CONCRETE.pick(DyeColor.GRAY).defaultBlockState());
+        }
         spawn(level, -3, TinkerTools.plateArmor, MaterialIds.iron, MaterialIds.iron, tool -> trim(tool, "minecraft:flow", "minecraft:amethyst"));
         spawn(level, -1, TinkerTools.plateArmor, MaterialIds.iron, MaterialIds.iron, tool -> trim(tool, "minecraft:bolt", "minecraft:redstone"));
         spawn(level, 1, TinkerTools.plateArmor, MaterialIds.gold, MaterialIds.gold, tool -> {
@@ -3555,7 +3560,7 @@ public class TinkerUiTestScenarios {
         }
       }
       ctx.setHudHidden(true);
-      ctx.player().lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, new net.minecraft.world.phys.Vec3(origin.getX() + 7.5, origin.getY() + 3, origin.getZ() + 1.5));
+      ctx.lookAt(new net.minecraft.world.phys.Vec3(origin.getX() + 7.5, origin.getY() + 3, origin.getZ() + 1.5));
     }
 
     @Override

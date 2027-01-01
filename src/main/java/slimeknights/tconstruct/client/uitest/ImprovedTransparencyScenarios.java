@@ -1,5 +1,6 @@
 package slimeknights.tconstruct.client.uitest;
 
+import net.minecraft.client.GraphicsPreset;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.resources.Identifier;
 import slimeknights.mantle.client.uitest.UiTestContext;
@@ -42,6 +43,7 @@ final class ImprovedTransparencyScenarios {
   private static class ImprovedTransparencyScenario implements UiTestScenario {
     private final UiTestScenario scenario;
     private boolean previous;
+    private GraphicsPreset previousPreset = GraphicsPreset.CUSTOM;
 
     private ImprovedTransparencyScenario(UiTestScenario scenario) {
       this.scenario = scenario;
@@ -66,6 +68,7 @@ final class ImprovedTransparencyScenarios {
     @Override
     public void prepare(UiTestContext ctx) {
       previous = option(ctx).get();
+      previousPreset = ctx.mc().options.graphicsPreset().get();
       option(ctx).set(true);
       scenario.prepare(ctx);
     }
@@ -100,6 +103,8 @@ final class ImprovedTransparencyScenarios {
         scenario.cleanup(ctx);
       } finally {
         option(ctx).set(previous);
+        // changing the option made the preset custom
+        ctx.mc().options.graphicsPreset().set(previousPreset);
       }
     }
   }

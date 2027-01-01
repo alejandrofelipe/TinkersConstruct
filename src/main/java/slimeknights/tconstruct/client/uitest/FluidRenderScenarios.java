@@ -257,10 +257,11 @@ final class FluidRenderScenarios {
       spawned.add(projectile);
     }
 
-    /** Box of the projectile model, a cross of cubes half a block wide */
+    /** Box of the projectile model, a cross of cubes half a block wide, above the height of the eye: below it the grass is as green as the slime */
     private static float[] region(UiTestContext ctx, Vec3 position) {
       Vec3 center = position.add(0, 0.15, 0);
-      return RenderPathScenarios.projectedRegion(ctx.mc(), 0, center.add(0, -0.25, -0.25), center.add(0, 0.25, 0.25));
+      double horizon = ctx.player().getEyeY() + 0.02;
+      return RenderPathScenarios.projectedRegion(ctx.mc(), 0, new Vec3(center.x, horizon, center.z - 0.25), center.add(0, 0.25, 0.25));
     }
 
     @Override
