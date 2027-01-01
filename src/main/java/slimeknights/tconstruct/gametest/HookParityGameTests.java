@@ -76,6 +76,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Parity records of the gameplay hooks MC 26.3 turns into data (M9 plan R1 guard S11, decision D-HOOKS): furnace fuel ({@code FuelValues},
@@ -206,10 +207,13 @@ public class HookParityGameTests {
 
   /**
    * Chance in 100 that the compostable provider adds a layer to a non-empty composter, read from the structure the vanilla and Tinkers
-   * bootstraps build ({@code NumberDispatcher} with the empty composter case, falling back to a weighted list of 1 and 0); -1 if it has another
-   * shape
+   * bootstraps build ({@code NumberDispatcher} with the empty composter case, falling back to a weighted list of 1 and 0; a constant 1 for 100,
+   * as {@code ContextIntProviders#compostable} builds {@code compostable/always_add_one}); -1 if it has another shape
    */
   private static int layerChance(ContextIntProvider provider) {
+    if (provider instanceof ConstantValue(int value)) {
+      return value == 1 ? 100 : -1;
+    }
     if (provider instanceof NumberDispatcher dispatcher && dispatcher.defaultValue().value() instanceof WeightedListValue weighted) {
       int total = 0;
       int adding = 0;
@@ -417,7 +421,9 @@ public class HookParityGameTests {
   /**
    * Vanilla axes strip, scrape and unwax the Tinkers blocks as on 26.2 (26.2 {@code AxeItem#useOn} asked {@code getToolModifiedState}). 26.3:
    * the real axe path, {@code minecraft:block_transformer} on the item and the {@code neoforge:transformables} data map entries Tinkers ships.
-   * Expected: the Tinkers entries of the {@code strip}, {@code scrape} and {@code wax_off} lines of {@link #TOOL_ACTIONS}.
+   * Expected: the Tinkers entries of the {@code strip}, {@code scrape} and {@code wax_off} lines of {@link #TOOL_ACTIONS}, compared by block:
+   * the vanilla transform recomputes the result from its neighbours ({@code update_from_neighbors}, default true), and the block placed here
+   * is the default state, not one updated by its neighbours (a platform turns into a platform with the connections of this spot).
    */
   @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 100)
   public static void vanilla_axe_transforms_parity(GameTestHelper helper) {
@@ -441,7 +447,7 @@ public class HookParityGameTests {
       ItemStack axe = new ItemStack(Items.IRON_AXE);
       player.setItemInHand(InteractionHand.MAIN_HAND, axe);
       axe.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false)));
-      measured.add(BuiltInRegistries.BLOCK.getKey(block) + "->" + describe(level.getBlockState(pos)));
+      measured.add(BuiltInRegistries.BLOCK.getKey(block) + "->" + BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()));
     }
     level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
     helper.assertTrue(!expected.isEmpty() && measured.equals(expected), Component.literal("vanilla axe gave " + measured + ", expected " + expected));
@@ -451,7 +457,7 @@ public class HookParityGameTests {
   /** Block id of the state, with its properties when they differ from the default state */
   private static String describe(BlockState state) {
     String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
-    return state == state.getBlock().defaultBlockState() ? id : id + state.getValues().toString();
+    return state == state.getBlock().defaultBlockState() ? id : id + state.getValues().map(Object::toString).collect(Collectors.joining(",", "{", "}"));
   }
 
   /** Rock/wood/wood pickaxe with the modifier */
@@ -550,11 +556,15 @@ public class HookParityGameTests {
 
   /* Spawns */
 
-  /** Tinkers monster spawns over all biomes (entry -> number of biomes) and the spawn overrides of the Tinkers structures */
+  /**
+   * Tinkers monster spawns over all biomes (entry -> number of biomes) and the spawn overrides of the Tinkers structures. 26.3 adds the vanilla
+   * {@code minecraft:dappled_forest} to {@code #minecraft:is_overworld} (56 biomes, 55 on 26.2), so sky slimes and terracubes spawn in one
+   * biome more than on 26.2; the entries themselves are unchanged.
+   */
   private static final String SPAWNS = """
     biome count monster tconstruct:ender_slime 10 2-4: 5
-    biome count monster tconstruct:sky_slime 100 2-4: 55
-    biome count monster tconstruct:terracube 10 2-4: 53
+    biome count monster tconstruct:sky_slime 100 2-4: 56
+    biome count monster tconstruct:terracube 10 2-4: 54
     biome minecraft:deep_dark: monster tconstruct:sky_slime 100 2-4
     biome minecraft:end_highlands: monster tconstruct:ender_slime 10 2-4
     biome minecraft:mushroom_fields: monster tconstruct:sky_slime 100 2-4

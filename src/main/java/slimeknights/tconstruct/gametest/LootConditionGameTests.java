@@ -67,8 +67,9 @@ import java.util.stream.Collectors;
  *   <li>functions and entries: decoded with a never-true {@code minecraft:random_chance} condition next to an always-true one;</li>
  *   <li>global loot modifiers: the loaded ones, applied to crafted loot in contexts failing each of their conditions.</li>
  * </ul>
- * The JSON in this class is written in the 26.2 shape on purpose: on 26.3 a case whose condition is silently dropped turns red and shows the
- * shape change.
+ * The JSON in this class is in the 26.3 shape (single {@code condition} / {@code modifier} holders, dispatch key {@code type}). Written in the
+ * 26.2 shape ({@code conditions} / {@code functions} lists, keys {@code condition} / {@code function}), every condition, function and entry case
+ * turned red on 26.3: the old keys load without an error and the drop becomes unconditional (Phase 3, S3 confirmed).
  */
 public class LootConditionGameTests {
   /** Context parameter set allowing every parameter, so a case can build any context */
@@ -82,10 +83,10 @@ public class LootConditionGameTests {
     }
     ANY = builder.build();
   }
-  /** Condition that never passes, in the 26.2 list shape */
-  private static final String NEVER = "[{\"condition\":\"minecraft:random_chance\",\"chance\":0.0}]";
-  /** Condition that always passes, in the 26.2 list shape */
-  private static final String ALWAYS = "[{\"condition\":\"minecraft:random_chance\",\"chance\":1.0}]";
+  /** Condition that never passes */
+  private static final String NEVER = "{\"type\":\"minecraft:random_chance\",\"chance\":0.0}";
+  /** Condition that always passes */
+  private static final String ALWAYS = "{\"type\":\"minecraft:random_chance\",\"chance\":1.0}";
   /** Rolls of a random function before deciding it never or sometimes changes the stack */
   private static final int RANDOM_ROLLS = 40;
   /** Namespaces whose loot types must have a case */
@@ -142,7 +143,7 @@ public class LootConditionGameTests {
 
   /* Loot tables */
 
-  /** Decodes a loot table written in the 26.2 shape */
+  /** Decodes a loot table */
   private static LootTable table(GameTestHelper helper, String json) {
     return LootTable.DIRECT_CODEC.parse(helper.getLevel().registryAccess().createSerializationContext(JsonOps.INSTANCE), JsonParser.parseString(json)).getOrThrow();
   }
@@ -178,7 +179,7 @@ public class LootConditionGameTests {
 
   /** A table whose only pool drops a stone, guarded by the condition */
   private static String guardedPool(String condition) {
-    return "{\"pools\":[{\"rolls\":1,\"entries\":[{\"type\":\"minecraft:item\",\"name\":\"minecraft:stone\"}],\"conditions\":[" + condition + "]}]}";
+    return "{\"pools\":[{\"rolls\":1,\"entries\":[{\"type\":\"minecraft:item\",\"name\":\"minecraft:stone\"}],\"condition\":" + condition + "}]}";
   }
 
   /** Adds a failure unless the pool guarded by the false condition drops nothing and the one guarded by the true condition drops the stone */
@@ -207,32 +208,32 @@ public class LootConditionGameTests {
     for (String id : List.of("mantle:tag_filled", "tconstruct:tag_not_empty")) {
       covered.add(id);
       checkCondition(helper, problems, id,
-        "{\"condition\":\"" + id + "\",\"registry\":\"minecraft:item\",\"tag\":\"tconstruct:gametest/missing_tag\"}", origin(helper),
-        "{\"condition\":\"" + id + "\",\"registry\":\"minecraft:item\",\"tag\":\"c:nuggets/iron\"}", origin(helper));
+        "{\"type\":\"" + id + "\",\"registry\":\"minecraft:item\",\"tag\":\"tconstruct:gametest/missing_tag\"}", origin(helper),
+        "{\"type\":\"" + id + "\",\"registry\":\"minecraft:item\",\"tag\":\"c:nuggets/iron\"}", origin(helper));
     }
     covered.add("mantle:tag_empty");
     checkCondition(helper, problems, "mantle:tag_empty",
-      "{\"condition\":\"mantle:tag_empty\",\"registry\":\"minecraft:item\",\"tag\":\"c:nuggets/iron\"}", origin(helper),
-      "{\"condition\":\"mantle:tag_empty\",\"registry\":\"minecraft:item\",\"tag\":\"tconstruct:gametest/missing_tag\"}", origin(helper));
+      "{\"type\":\"mantle:tag_empty\",\"registry\":\"minecraft:item\",\"tag\":\"c:nuggets/iron\"}", origin(helper),
+      "{\"type\":\"mantle:tag_empty\",\"registry\":\"minecraft:item\",\"tag\":\"tconstruct:gametest/missing_tag\"}", origin(helper));
     covered.add("mantle:block_tag");
-    String logs = "{\"condition\":\"mantle:block_tag\",\"tag\":\"minecraft:logs\"}";
+    String logs = "{\"type\":\"mantle:block_tag\",\"tag\":\"minecraft:logs\"}";
     checkCondition(helper, problems, "mantle:block_tag", logs, block(helper, stone, plain), logs, block(helper, log, plain));
     for (String id : List.of("mantle:has_context_set", "tconstruct:has_context_set")) {
       covered.add(id);
-      String entitySet = "{\"condition\":\"" + id + "\",\"set\":\"minecraft:entity\"}";
+      String entitySet = "{\"type\":\"" + id + "\",\"set\":\"minecraft:entity\"}";
       checkCondition(helper, problems, id, entitySet, block(helper, stone, plain), entitySet, entity(helper, pig, plain));
     }
     covered.add("tconstruct:block_or_entity");
-    String blockOrEntity = "{\"condition\":\"tconstruct:block_or_entity\"}";
+    String blockOrEntity = "{\"type\":\"tconstruct:block_or_entity\"}";
     checkCondition(helper, problems, "tconstruct:block_or_entity", blockOrEntity, origin(helper), blockOrEntity, block(helper, stone, plain));
     covered.add("tconstruct:has_modifier");
-    String hasLustrous = "{\"condition\":\"tconstruct:has_modifier\",\"modifier\":\"tconstruct:lustrous\"}";
+    String hasLustrous = "{\"type\":\"tconstruct:has_modifier\",\"modifier\":\"tconstruct:lustrous\"}";
     checkCondition(helper, problems, "tconstruct:has_modifier", hasLustrous, block(helper, stone, plain), hasLustrous, block(helper, stone, lustrous));
     covered.add("tconstruct:config");
     // wither_bone_conversion is always off, wither_bone_drop is on by default
     checkCondition(helper, problems, "tconstruct:config",
-      "{\"condition\":\"tconstruct:config\",\"prop\":\"wither_bone_conversion\"}", origin(helper),
-      "{\"condition\":\"tconstruct:config\",\"prop\":\"wither_bone_drop\"}", origin(helper));
+      "{\"type\":\"tconstruct:config\",\"prop\":\"wither_bone_conversion\"}", origin(helper),
+      "{\"type\":\"tconstruct:config\",\"prop\":\"wither_bone_drop\"}", origin(helper));
     // has_chrysophilite needs equipment change hooks to run: chrysophilite_loot_follows_the_equipment
     covered.add("tconstruct:has_chrysophilite");
 
@@ -248,10 +249,10 @@ public class LootConditionGameTests {
 
   /* Functions */
 
-  /** A table dropping the item through the function, which carries the conditions */
-  private static String functionTable(String item, String function, String conditions) {
-    String withConditions = conditions.isEmpty() ? function : function.substring(0, function.length() - 1) + ",\"conditions\":" + conditions + "}";
-    return "{\"pools\":[{\"rolls\":1,\"entries\":[{\"type\":\"minecraft:item\",\"name\":\"" + item + "\",\"functions\":[" + withConditions + "]}]}]}";
+  /** A table dropping the item through the function, which carries the condition */
+  private static String functionTable(String item, String function, String condition) {
+    String withCondition = condition.isEmpty() ? function : function.substring(0, function.length() - 1) + ",\"condition\":" + condition + "}";
+    return "{\"pools\":[{\"rolls\":1,\"entries\":[{\"type\":\"minecraft:item\",\"name\":\"" + item + "\",\"modifier\":" + withCondition + "}]}]}";
   }
 
   /**
@@ -287,15 +288,15 @@ public class LootConditionGameTests {
 
     covered.add("mantle:set_fluid");
     checkFunction(helper, problems, "mantle:set_fluid", "tconstruct:scorched_lantern",
-      "{\"function\":\"mantle:set_fluid\",\"fluid\":{\"id\":\"tconstruct:blazing_blood\",\"amount\":50}}", origin(helper));
+      "{\"type\":\"mantle:set_fluid\",\"fluid\":{\"id\":\"tconstruct:blazing_blood\",\"amount\":50}}", origin(helper));
     covered.add("tconstruct:add_tool_data");
     checkFunction(helper, problems, "tconstruct:add_tool_data", "tconstruct:battlesign",
-      "{\"function\":\"tconstruct:add_tool_data\",\"materials\":[{\"type\":\"tconstruct:ancient\"},{\"type\":\"tconstruct:ancient\"}]}", origin(helper));
+      "{\"type\":\"tconstruct:add_tool_data\",\"materials\":[{\"type\":\"tconstruct:ancient\"},{\"type\":\"tconstruct:ancient\"}]}", origin(helper));
     covered.add("tconstruct:ancient_tool_trade");
-    checkFunction(helper, problems, "tconstruct:ancient_tool_trade", "minecraft:emerald", "{\"function\":\"tconstruct:ancient_tool_trade\"}", origin(helper));
+    checkFunction(helper, problems, "tconstruct:ancient_tool_trade", "minecraft:emerald", "{\"type\":\"tconstruct:ancient_tool_trade\"}", origin(helper));
     covered.add("tconstruct:modifier_bonus");
     checkFunction(helper, problems, "tconstruct:modifier_bonus", "minecraft:iron_nugget",
-      "{\"function\":\"tconstruct:modifier_bonus\",\"formula\":\"minecraft:ore_drops\",\"include_base\":true,\"modifier\":\"tconstruct:lustrous\"}",
+      "{\"type\":\"tconstruct:modifier_bonus\",\"formula\":\"minecraft:ore_drops\",\"include_base\":true,\"modifier\":\"tconstruct:lustrous\"}",
       block(helper, Blocks.IRON_ORE.defaultBlockState(), pickaxe(ModifierIds.lustrous)));
 
     // retextured block entity for fill_retextured_block
@@ -306,7 +307,7 @@ public class LootConditionGameTests {
       station.updateTexture("minecraft:oak_planks");
       LootContext withStation = context(helper, null, params -> params.withParameter(LootContextParams.BLOCK_STATE, level.getBlockState(stationPos))
                                                                        .withParameter(LootContextParams.BLOCK_ENTITY, level.getBlockEntity(stationPos)));
-      checkFunction(helper, problems, "mantle:fill_retextured_block", "tconstruct:crafting_station", "{\"function\":\"mantle:fill_retextured_block\"}", withStation);
+      checkFunction(helper, problems, "mantle:fill_retextured_block", "tconstruct:crafting_station", "{\"type\":\"mantle:fill_retextured_block\"}", withStation);
     } else {
       problems.add("crafting station has no retextured block entity: " + level.getBlockEntity(stationPos));
     }
@@ -325,9 +326,9 @@ public class LootConditionGameTests {
 
   /* Pool entries */
 
-  /** A table whose only pool holds the entry, which carries the conditions */
-  private static String entryTable(String entry, String conditions) {
-    return "{\"pools\":[{\"rolls\":1,\"entries\":[" + entry.substring(0, entry.length() - 1) + ",\"conditions\":" + conditions + "}]}]}";
+  /** A table whose only pool holds the entry, which carries the condition */
+  private static String entryTable(String entry, String condition) {
+    return "{\"pools\":[{\"rolls\":1,\"entries\":[" + entry.substring(0, entry.length() - 1) + ",\"condition\":" + condition + "}]}]}";
   }
 
   /** Every custom pool entry drops nothing when its condition is false, and something when true */
@@ -503,10 +504,10 @@ public class LootConditionGameTests {
       BlockState goldOre = Blocks.GOLD_ORE.defaultBlockState();
       BlockState stone = Blocks.STONE.defaultBlockState();
 
-      String condition = "{\"condition\":\"tconstruct:has_chrysophilite\"}";
+      String condition = "{\"type\":\"tconstruct:has_chrysophilite\"}";
       checkCondition(helper, problems, "tconstruct:has_chrysophilite", condition, blockBy(helper, stone, plain, bare), condition, blockBy(helper, stone, plain, golden));
       checkFunction(helper, problems, "tconstruct:chrysophilite_bonus", "minecraft:gold_nugget",
-        "{\"function\":\"tconstruct:chrysophilite_bonus\",\"formula\":\"minecraft:ore_drops\",\"include_base\":true}", blockBy(helper, goldOre, plain, golden));
+        "{\"type\":\"tconstruct:chrysophilite_bonus\",\"formula\":\"minecraft:ore_drops\",\"include_base\":true}", blockBy(helper, goldOre, plain, golden));
 
       IGlobalLootModifier modifier = modifier(helper, "chrysophilite_modifier");
       ItemStack rawGold = new ItemStack(Items.RAW_GOLD);

@@ -23,9 +23,14 @@ import java.util.TreeMap;
 public class RecipeCountGameTests {
   /** Namespaces whose recipe types and recipe ids are counted */
   private static final Set<String> NAMESPACES = Set.of(TConstruct.MOD_ID, Mantle.modId);
-  /** Recipes loaded per type on 26.2 */
+  /**
+   * Recipes loaded per type on 26.2, updated for the port: 26.3 brewing is the {@code minecraft:brewing} recipe type, so the 7 Tinkers brewing
+   * mixes (registered through {@code RegisterBrewingRecipesEvent} on 26.2, not counted) are 7 recipes. On 26.3 JSON Things is not present
+   * (D-JSON); every other count is unchanged.
+   */
   private static final String EXPECTED = """
     minecraft:blasting=14
+    minecraft:brewing=7
     minecraft:crafting=337
     minecraft:smelting=8
     minecraft:stonecutting=20
