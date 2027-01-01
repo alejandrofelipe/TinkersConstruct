@@ -9,6 +9,7 @@ import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.ingredients.IIngredientRenderer;
 import mezz.jei.api.neoforge.NeoForgeTypes;
 import mezz.jei.api.recipe.IFocusGroup;
+import mezz.jei.api.recipe.IRecipeLookup;
 import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.types.IRecipeType;
@@ -305,16 +306,25 @@ public class TinkerUiTestScenarios {
 
   /** Result key of the final check for JEI entity ingredients that failed to draw outside the JEI category scenarios */
   static final Identifier JEI_ENTITY_CHECK = TConstruct.getResource("jei_entity_ingredients");
+  /** Result key of the final check for {@link #WITHOUT_MODS_PROPERTY} */
+  static final Identifier WITHOUT_MODS_CHECK = TConstruct.getResource("without_mods");
+  /** System property naming the optional mods the run goes without ({@code -PwithoutMods}, see build.gradle), comma separated */
+  private static final String WITHOUT_MODS_PROPERTY = "tconstruct.uitest.withoutMods";
 
   @SubscribeEvent
   static void clientSetup(FMLClientSetupEvent event) {
     if (!UiTestScenarios.isActive()) {
       return;
     }
-    registerAll(UiTestScenarios::register, ModList.get().isLoaded("craftingtweaks"));
-    // a JEI category scenario only blames the entity ingredients failing while it is open; one failing before any category opened, or in
-    // another scene, would fail nothing
-    UiTestScenarios.registerFinalCheck(JEI_ENTITY_CHECK, JeiCategoryScenario::unblamedEntityFailures);
+    boolean jei = ModList.get().isLoaded("jei");
+    registerAll(UiTestScenarios::register, jei, ModList.get().isLoaded("craftingtweaks"));
+    if (jei) {
+      // a JEI category scenario only blames the entity ingredients failing while it is open; one failing before any category opened, or in
+      // another scene, would fail nothing
+      UiTestScenarios.registerFinalCheck(JEI_ENTITY_CHECK, JeiCategoryScenario::unblamedEntityFailures);
+    }
+    // a run meant to go without some optional mods proves nothing when they load anyway
+    UiTestScenarios.registerFinalCheck(WITHOUT_MODS_CHECK, () -> presentMods(System.getProperty(WITHOUT_MODS_PROPERTY, ""), ModList.get()::isLoaded));
   }
 
   /**
@@ -338,8 +348,14 @@ public class TinkerUiTestScenarios {
     return unblamed.isEmpty() ? null : "JEI entity ingredients failed to draw (fallback egg shown) outside the JEI category scenarios: " + unblamed;
   }
 
+  /** The problem of mods that are loaded though the run is meant to go without them, null when there is none */
+  static @Nullable String presentMods(String without, Predicate<String> isLoaded) {
+    List<String> present = Arrays.stream(without.split(",")).filter(mod -> !mod.isEmpty() && isLoaded.test(mod)).toList();
+    return present.isEmpty() ? null : "loaded in a run meant to go without them: " + present;
+  }
+
   /** Hands every Tinkers scenario to the registry; separate from {@link #clientSetup} so unit tests can check the scenarios' tags. */
-  static void registerAll(Consumer<UiTestScenario> register, boolean craftingTweaks) {
+  static void registerAll(Consumer<UiTestScenario> register, boolean jei, boolean craftingTweaks) {
     register.accept(new BlockGuiScenario("tinker_station", SITE.offset(0, 0, 0), () -> TinkerTables.tinkerStation.get().defaultBlockState(), Set.of(GUI, STATION, SMOKE)));
     register.accept(new BlockGuiScenario("part_builder", SITE.offset(4, 0, 0), () -> TinkerTables.partBuilder.get().defaultBlockState(), Set.of(GUI, STATION)));
     // Crafting Tweaks pilot: opens the crafting station so its CT convenience buttons (rotate/balance/clear) render in the shot.
@@ -348,10 +364,12 @@ public class TinkerUiTestScenarios {
     register.accept(new MelterScenario());
     register.accept(new CastingPourScenario());
     register.accept(new BookScenario());
-    register.accept(JeiCategoryScenario.melting());
-    register.accept(new JeiItemListCleanupScenario());
-    register.accept(new JeiCategoryTooltipsScenario());
-    register.accept(new JeiMantleCookingScenario());
+    if (jei) {
+      register.accept(JeiCategoryScenario.melting());
+      register.accept(new JeiItemListCleanupScenario());
+      register.accept(new JeiCategoryTooltipsScenario());
+      register.accept(new JeiMantleCookingScenario());
+    }
     register.accept(new BookInteriorScenario());
     register.accept(new BookFontOptionsScenario());
     register.accept(new StationReflowScenario());
@@ -367,7 +385,9 @@ public class TinkerUiTestScenarios {
     register.accept(new WornArmorScenario());
     register.accept(new WornTrimsScenario());
     register.accept(new ItemAtlasGridScenario());
-    JeiCategoryScenario.registerOthers(register);
+    if (jei) {
+      JeiCategoryScenario.registerOthers(register);
+    }
     register.accept(new BookStructureScenario());
     register.accept(new FluidBlocksScenario());
     register.accept(new CastingCoolingScenario("casting_cooling", SITE.offset(120, 0, 0), false));
@@ -376,13 +396,16 @@ public class TinkerUiTestScenarios {
     register.accept(new AoeOutlineScenario("aoe_outline_high_contrast", SITE.offset(136, 0, 0), true, false, Blocks.STONE));
     register.accept(new AoeOutlineScenario("aoe_outline_translucent", SITE.offset(710, 0, 0), false, true, Blocks.ICE));
     register.accept(new StationCarriedClicksScenario());
-    register.accept(new JeiTankClickableScenario());
-    register.accept(new JeiRecipeTransferScenario());
-    register.accept(new JeiTinkerStationTransferScenario());
-    register.accept(new JeiToolInventoryTransferScenario());
-    register.accept(new JeiCraftingStationSlotScenario());
-    register.accept(new JeiSmelterySlotScenario());
-    register.accept(new JeiSmelteryTankScenario());
+    if (jei) {
+      register.accept(new JeiTankClickableScenario());
+      register.accept(new JeiRecipeTransferScenario());
+      register.accept(new JeiTinkerStationTransferScenario());
+      register.accept(new JeiToolInventoryTransferScenario());
+      register.accept(new JeiCraftingStationSlotScenario());
+      register.accept(new JeiSmelterySlotScenario());
+      register.accept(new JeiSmelteryTankScenario());
+      JeiRecipeScenarios.register(register);
+    }
     register.accept(new SmelteryTankWorldScenario());
     register.accept(new RenderLayerReviewScenario());
     register.accept(new RenderLayerReviewItemsScenario());
@@ -1045,7 +1068,7 @@ public class TinkerUiTestScenarios {
   /**
    * Opens the JEI recipes GUI on one Tinkers recipe category and captures its first page. Fails when the runtime is missing,
    * the category is not registered, no recipe of the type matches {@code mustShow} (any recipe by default), a recipe does not
-   * lay out (when {@code allMustLayOut}), or the recipes GUI did not open. The mouse is parked in the corner every tick while
+   * lay out, or the recipes GUI did not open. The mouse is parked in the corner every tick while
    * open, so no hover tooltip covers the recipes.
    * The JEI recipe types are only named in this class, not in {@link TinkerUiTestScenarios}: FML loads that {@code @EventBusSubscriber}
    * class without JEI installed too, and a JEI type in its methods fails mod construction ({@code OptionalModReferenceTest}).
@@ -1056,11 +1079,6 @@ public class TinkerUiTestScenarios {
     private final String mustShowDescription;
     /** A recipe JEI must list, e.g. one kind the category dropped before (JEI only logs recipes that fail to lay out) */
     private final Predicate<T> mustShow;
-    /**
-     * If true, every recipe of the category must lay out. JEI keeps a recipe whose setRecipe throws, but only logs
-     * "Found a broken recipe": its ingredients after the throw are never indexed and its layout fails, so the recipes GUI skips it.
-     */
-    private final boolean allMustLayOut;
     /**
      * Fluids of a casting recipe, to check the recipes JEI hides: since JEI 27 a recipe whose focus linked slots only show
      * hidden ingredients is hidden, so only recipes showing just {@link JEIPlugin#getRemovedFluids()} or fluids tagged
@@ -1079,27 +1097,22 @@ public class TinkerUiTestScenarios {
     /** Entity ingredients a category scenario failed for, the rest is left to the {@link #JEI_ENTITY_CHECK} final check */
     static final Set<EntityType<?>> BLAMED_ENTITIES = new HashSet<>();
 
-    private JeiCategoryScenario(String name, IRecipeType<T> type, String mustShowDescription, Predicate<T> mustShow, boolean allMustLayOut,
+    private JeiCategoryScenario(String name, IRecipeType<T> type, String mustShowDescription, Predicate<T> mustShow,
                                 @Nullable Function<T, List<FluidStack>> castingFluids, int minVisible) {
       this.name = name;
       this.type = type;
       this.mustShowDescription = mustShowDescription;
       this.mustShow = mustShow;
-      this.allMustLayOut = allMustLayOut;
       this.castingFluids = castingFluids;
       this.minVisible = minVisible;
     }
 
-    private JeiCategoryScenario(String name, IRecipeType<T> type, String mustShowDescription, Predicate<T> mustShow, boolean allMustLayOut) {
-      this(name, type, mustShowDescription, mustShow, allMustLayOut, null, 0);
-    }
-
     private JeiCategoryScenario(String name, IRecipeType<T> type, String mustShowDescription, Predicate<T> mustShow) {
-      this(name, type, mustShowDescription, mustShow, false);
+      this(name, type, mustShowDescription, mustShow, null, 0);
     }
 
     private JeiCategoryScenario(String name, IRecipeType<T> type, Function<T, List<FluidStack>> castingFluids, int minVisible) {
-      this(name, type, "any recipe", recipe -> true, false, castingFluids, minVisible);
+      this(name, type, "any recipe", recipe -> true, castingFluids, minVisible);
     }
 
     private JeiCategoryScenario(String name, IRecipeType<T> type) {
@@ -1127,12 +1140,10 @@ public class TinkerUiTestScenarios {
       register.accept(new JeiCategoryScenario<>("molding", TConstructJEIConstants.MOLDING, "a recipe without pattern", recipe -> recipe.getPattern() == null));
       register.accept(new JeiCategoryScenario<>("alloy", TConstructJEIConstants.ALLOY));
       // the generated default recipe is always there, so require a datapack recipe (synced to the client)
-      // entity melting and severing must also lay out every recipe: 1.21.11 broke the ones with an entity without spawn egg
-      // (e.g. the player) as JEI 27 checks the entity/egg focus link sizes
-      register.accept(new JeiCategoryScenario<>("entity_melting", TConstructJEIConstants.ENTITY_MELTING, "a datapack recipe", recipe -> !(recipe instanceof DefaultEntityMeltingRecipe), true));
+      register.accept(new JeiCategoryScenario<>("entity_melting", TConstructJEIConstants.ENTITY_MELTING, "a datapack recipe", recipe -> !(recipe instanceof DefaultEntityMeltingRecipe)));
       register.accept(new JeiCategoryScenario<>("foundry", TConstructJEIConstants.FOUNDRY));
       register.accept(new JeiCategoryScenario<>("modifiers", TConstructJEIConstants.MODIFIERS));
-      register.accept(new JeiCategoryScenario<>("severing", TConstructJEIConstants.SEVERING, "the player beheading recipe", recipe -> recipe instanceof PlayerBeheadingRecipe, true));
+      register.accept(new JeiCategoryScenario<>("severing", TConstructJEIConstants.SEVERING, "the player beheading recipe", recipe -> recipe instanceof PlayerBeheadingRecipe));
       register.accept(new JeiCategoryScenario<>("tool_building", TConstructJEIConstants.TOOL_BUILDING));
       register.accept(new JeiCategoryScenario<>("part_builder", TConstructJEIConstants.PART_BUILDER));
       register.accept(new JeiCategoryScenario<>("worktable", TConstructJEIConstants.MODIFIER_WORKTABLE));
@@ -1172,17 +1183,20 @@ public class TinkerUiTestScenarios {
       if (castingFluids != null) {
         checkHiddenRecipes(recipes, castingFluids);
       }
-      if (allMustLayOut) {
-        IRecipeCategory<T> category = recipes.getRecipeCategory(type);
-        IFocusGroup noFocus = runtime.getJeiHelpers().getFocusFactory().getEmptyFocusGroup();
-        List<T> broken = recipes.createRecipeLookup(type).includeHidden().get()
-          .filter(recipe -> recipes.createRecipeLayoutDrawable(category, recipe, noFocus).isEmpty())
-          .toList();
-        if (!broken.isEmpty()) {
-          throw new IllegalStateException("JEI could not lay out " + broken.size() + " " + type.getUid() + " recipe(s), see the log for a broken recipe, first: " + broken.get(0));
-        }
+      // JEI keeps a recipe whose setRecipe throws, but only logs "Found a broken recipe": its ingredients after the throw are never indexed and
+      // its layout fails, so the recipes GUI skips it. 1.21.11 broke the entity melting and severing recipes of an entity without spawn egg this
+      // way (e.g. the player), as JEI 27 checks the entity/egg focus link sizes
+      IRecipeCategory<T> category = recipes.getRecipeCategory(type);
+      IFocusGroup noFocus = runtime.getJeiHelpers().getFocusFactory().getEmptyFocusGroup();
+      // JEI gives no layout for a casting recipe of a removed fluid either, those are hidden (checkHiddenRecipes)
+      IRecipeLookup<T> lookup = recipes.createRecipeLookup(type);
+      List<T> broken = (castingFluids == null ? lookup.includeHidden() : lookup).get()
+        .filter(recipe -> recipes.createRecipeLayoutDrawable(category, recipe, noFocus).isEmpty())
+        .toList();
+      if (!broken.isEmpty()) {
+        throw new IllegalStateException("JEI could not lay out " + broken.size() + " " + type.getUid() + " recipe(s), see the log for a broken recipe, first: " + broken.get(0));
       }
-      runtime.getRecipesGui().showTypes(List.of(type));
+      runtime.getGuiRuntime().getRecipesGui().showTypes(List.of(type));
       ctx.parkMouse();
       NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, mouseParker);
     }

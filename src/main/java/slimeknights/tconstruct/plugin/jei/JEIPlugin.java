@@ -61,6 +61,7 @@ import slimeknights.tconstruct.library.recipe.casting.IDisplayableCastingRecipe;
 import slimeknights.tconstruct.library.recipe.entitymelting.EntityMeltingRecipe;
 import slimeknights.tconstruct.library.recipe.fuel.MeltingFuel;
 import slimeknights.tconstruct.library.recipe.material.ShapedMaterialRecipe;
+import slimeknights.tconstruct.library.recipe.material.MaterialsCraftingTableRecipe;
 import slimeknights.tconstruct.library.recipe.material.ShapedMaterialsRecipe;
 import slimeknights.tconstruct.library.recipe.material.ShapelessMaterialsRecipe;
 import slimeknights.tconstruct.library.recipe.melting.MeltingRecipe;
@@ -87,6 +88,7 @@ import slimeknights.tconstruct.plugin.jei.casting.CastingTableCategory;
 import slimeknights.tconstruct.plugin.jei.entity.DefaultEntityMeltingRecipe;
 import slimeknights.tconstruct.plugin.jei.entity.EntityMeltingRecipeCategory;
 import slimeknights.tconstruct.plugin.jei.entity.SeveringCategory;
+import slimeknights.tconstruct.plugin.jei.material.MaterialsCraftingExtension;
 import slimeknights.tconstruct.plugin.jei.material.ShapedMaterialsExtension;
 import slimeknights.tconstruct.plugin.jei.material.ShapelessMaterialsExtension;
 import slimeknights.tconstruct.plugin.jei.melting.FoundryCategory;
@@ -601,6 +603,13 @@ public class JEIPlugin implements IModPlugin {
       if (!easterEggs.isEmpty()) {
         jeiRuntime.getRecipeManager().hideRecipes(RecipeTypes.CRAFTING, easterEggs);
       }
+    }
+    // hide the recipes no material can craft
+    List<RecipeHolder<CraftingRecipe>> noMaterials = jeiRuntime.getRecipeManager().createRecipeLookup(RecipeTypes.CRAFTING).get()
+      .filter(holder -> holder.value() instanceof MaterialsCraftingTableRecipe recipe && !MaterialsCraftingExtension.canDisplay(recipe))
+      .toList();
+    if (!noMaterials.isEmpty()) {
+      jeiRuntime.getRecipeManager().hideRecipes(RecipeTypes.CRAFTING, noMaterials);
     }
 
     modIdHelper = jeiRuntime.getJeiHelpers().getModIdHelper();

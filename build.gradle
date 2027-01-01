@@ -78,6 +78,19 @@ sourceSets {
     }
 }
 
+// optional mods the dev runs load, with the libraries only they need. gradlew runClientUiTest "-PwithoutMods=jei,craftingtweaks" starts a run
+// without them, like a player who did not install them: a class FML always loads that names one then fails mod loading.
+// Only the run classpath changes, so everything still compiles and the unit tests keep both.
+def optionalRunMods = [jei: ['mezz.jei', 'net.mezzdev.config'], craftingtweaks: ['net.blay09.mods']]
+if (project.hasProperty('withoutMods')) {
+    project.property('withoutMods').toString().split(',').each { mod ->
+        if (!optionalRunMods.containsKey(mod)) {
+            throw new GradleException("-PwithoutMods: unknown mod '${mod}', known: ${optionalRunMods.keySet().join(', ')}")
+        }
+        optionalRunMods[mod].each { group -> configurations.runtimeClasspath.exclude group: group }
+    }
+}
+
 runs {
     configureEach {
         systemProperty 'forge.logging.markers', 'REGISTRIES'
@@ -112,6 +125,10 @@ runs {
         // combined with -PuitestOnly both filters apply. See UiTestSuite#select.
         if (project.hasProperty('uitestTags')) {
             systemProperty 'mantle.uitest.tags', project.property('uitestTags')
+        }
+        // TinkerUiTestScenarios fails a run where one of them is loaded anyway
+        if (project.hasProperty('withoutMods')) {
+            systemProperty 'tconstruct.uitest.withoutMods', project.property('withoutMods').toString()
         }
         arguments.addAll '--quickPlaySingleplayer', 'UITest', '--width', '1280', '--height', '720'
         // 26.2: gradlew runClientUiTest -PuitestBackend=vulkan forces the graphics backend (vanilla --graphicsBackend: default, opengl,
@@ -361,7 +378,7 @@ dependencies {
     // runtimeOnly so the compat actually loads in dev runs (smoke test / uitest); harmless in prod (dep only).
     runtimeOnly "net.blay09.mods:craftingtweaks-neoforge:${craftingtweaks_version}"
     runtimeOnly "net.blay09.mods:balm-neoforge:${balm_version}"
-    // Balm pulls kuma-api (26.2.0.9 -> kuma-api 26.2.0.1, which boots fine; M8 Phase 5). 26.1.2 needed a runtime pin to a newer kuma-api:
+    // Balm pulls kuma-api (26.3.0.4 -> kuma-api 26.3.0.4, which boots fine; M9 Phase 5). 26.1.2 needed a runtime pin to a newer kuma-api:
     // Balm 26.1.2.15's kuma-api 26.1.2.2 recursed in KeyMapping.kuma$getModifiers until the client crashed at startup
 
     // EXCLUDED since 26.3 (no JSON Things build for the current MC version; the maven directory ends at JsonThings-26.2); the

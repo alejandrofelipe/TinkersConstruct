@@ -20,7 +20,7 @@ class TinkerUiTestScenariosTest extends BaseMcTest {
   @BeforeAll
   static void registerScenarios() {
     // constructing the scenarios only builds their rigs' descriptions; nothing runs until the suite calls prepare
-    TinkerUiTestScenarios.registerAll(SCENARIOS::add, true);
+    TinkerUiTestScenarios.registerAll(SCENARIOS::add, true, true);
   }
 
   @Test
@@ -46,6 +46,22 @@ class TinkerUiTestScenariosTest extends BaseMcTest {
     // a station GUI, an in-world render, JEI and the book, and few enough to stay quick
     assertThat(tags).contains(TinkerUiTestScenarios.STATION, UiTestTags.WORLD, UiTestTags.JEI, UiTestTags.BOOK);
     assertThat(smoke).hasSizeLessThanOrEqualTo(6);
+  }
+
+  /** A client without JEI gets no scenario that needs it, and keeps all the others */
+  @Test
+  void withoutJeiOnlyItsScenariosAreMissing() {
+    List<UiTestScenario> withoutJei = new ArrayList<>();
+    TinkerUiTestScenarios.registerAll(withoutJei::add, false, true);
+    assertThat(withoutJei).extracting(scenario -> scenario.id().toString())
+      .containsExactlyElementsOf(SCENARIOS.stream().filter(scenario -> !scenario.tags().contains(UiTestTags.JEI)).map(scenario -> scenario.id().toString()).toList());
+  }
+
+  @Test
+  void withoutModsCheckFailsOnALoadedMod() {
+    assertThat(TinkerUiTestScenarios.presentMods("", mod -> true)).isNull();
+    assertThat(TinkerUiTestScenarios.presentMods("jei,craftingtweaks", mod -> false)).isNull();
+    assertThat(TinkerUiTestScenarios.presentMods("jei,craftingtweaks", "jei"::equals)).endsWith("[jei]");
   }
 
   /** The JEI entity ingredient final check fails on the failures no category scenario was failed for, and only on those */
