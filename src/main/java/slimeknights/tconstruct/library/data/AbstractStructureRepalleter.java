@@ -13,9 +13,12 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.datafix.DataFixTypes;
+import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import slimeknights.mantle.data.GenericDataProvider;
@@ -54,9 +57,11 @@ public abstract class AbstractStructureRepalleter extends GenericNBTProvider {
     // simply iterate the palette list and make adjustments
     for (int i = 0; i < palette.size(); i++) {
       CompoundTag block = palette.getCompoundOrEmpty(i);
-      String newName = repalette.get(block.getStringOr("Name", ""));
+      // 26.3 writes the block as "id", structures saved before it as "Name" (upgraded by the data fixer when loaded)
+      String key = block.contains("id") ? "id" : "Name";
+      String newName = repalette.get(block.getStringOr(key, ""));
       if (newName != null) {
-        block.putString("Name", newName);
+        block.putString(key, newName);
       }
     }
     return palette;
@@ -91,6 +96,9 @@ public abstract class AbstractStructureRepalleter extends GenericNBTProvider {
           }
           // if requested, run it through the structure template to cleanup NBT (e.g. compact palettes)
           if (task.reprocess) {
+            // upgrade the NBT first, as the game's template source does: 26.3 reads palette blocks only as "id"/"properties", so an older
+            // structure ("Name"/"Properties") loads as air, and the save stamps the current data version, so nothing upgrades it later
+            newStructure = DataFixTypes.STRUCTURE.updateToCurrentVersion(DataFixers.getDataFixer(), newStructure, NbtUtils.getDataVersion(newStructure, 500));
             StructureTemplate template = new StructureTemplate();
             template.load(BuiltInRegistries.BLOCK, newStructure);
             newStructure = template.save(new CompoundTag());
