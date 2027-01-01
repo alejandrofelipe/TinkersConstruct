@@ -44,8 +44,8 @@ public final class ToolActionTransforms {
   public static final ItemAbility AXE_WAX_OFF = ItemAbility.get("axe_wax_off");
   /** Turns dirt into paths */
   public static final ItemAbility SHOVEL_FLATTEN = ItemAbility.get("shovel_flatten");
-  /** Turns dirt into farmland */
-  public static final ItemAbility HOE_TILL = ItemAbility.get("hoe_till");
+  /** Turns dirt into farmland; named {@code till} like NeoForge 26.2's {@code ItemAbilities.HOE_TILL} */
+  public static final ItemAbility HOE_TILL = ItemAbility.get("till");
 
   /**
    * Transformer and particle (null for any) of the transformer entries performing an action
