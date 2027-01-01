@@ -22,6 +22,7 @@ import mezz.jei.api.runtime.IJeiRuntime;
 import mezz.jei.api.runtime.IRecipesGui;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.serialization.Lifecycle;
 import net.blay09.mods.craftingtweaks.client.GuiTweakButton;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -55,6 +56,7 @@ import net.minecraft.client.resources.model.geometry.QuadCollection;
 import net.minecraft.client.renderer.block.dispatch.BlockModelRotation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
@@ -177,6 +179,7 @@ import slimeknights.tconstruct.library.client.book.TinkerBook;
 import slimeknights.tconstruct.library.client.armor.texture.ArmorTextureSupplier.ArmorTexture;
 import slimeknights.tconstruct.library.client.armor.texture.ArmorTextureSupplier.TextureType;
 import slimeknights.tconstruct.library.client.armor.texture.TintedArmorTexture;
+import slimeknights.tconstruct.library.client.armor.texture.TrimArmorTextureSupplier;
 import slimeknights.tconstruct.library.client.armor.texture.TrimArmorTextureSupplier.TrimArmorTexture;
 import slimeknights.tconstruct.library.client.materials.MaterialRenderInfo;
 import slimeknights.tconstruct.library.client.materials.MaterialRenderInfoLoader;
@@ -203,6 +206,7 @@ import slimeknights.tconstruct.library.tools.nbt.MaterialNBT;
 import slimeknights.tconstruct.library.tools.item.armor.ModifiableArmorItem;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 import slimeknights.tconstruct.shared.TinkerCommons;
+import slimeknights.tconstruct.shared.block.SlimeType;
 import slimeknights.tconstruct.gametest.SmelteryRigs;
 import slimeknights.tconstruct.plugin.jei.JEIPlugin;
 import slimeknights.tconstruct.plugin.jei.TConstructJEIConstants;
@@ -361,13 +365,16 @@ public class TinkerUiTestScenarios {
     register.accept(new ToolInventoryScenario());
     register.accept(new TrimmedArmorScenario());
     register.accept(new WornArmorScenario());
+    register.accept(new WornTrimsScenario());
     register.accept(new ItemAtlasGridScenario());
     JeiCategoryScenario.registerOthers(register);
     register.accept(new BookStructureScenario());
     register.accept(new FluidBlocksScenario());
-    register.accept(new CastingCoolingScenario());
-    register.accept(new AoeOutlineScenario("aoe_outline", SITE.offset(130, 0, 0), false, true));
-    register.accept(new AoeOutlineScenario("aoe_outline_high_contrast", SITE.offset(136, 0, 0), true, false));
+    register.accept(new CastingCoolingScenario("casting_cooling", SITE.offset(120, 0, 0), false));
+    register.accept(new CastingCoolingScenario("casting_cooling_items", SITE.offset(720, 0, 0), true));
+    register.accept(new AoeOutlineScenario("aoe_outline", SITE.offset(130, 0, 0), false, true, Blocks.STONE));
+    register.accept(new AoeOutlineScenario("aoe_outline_high_contrast", SITE.offset(136, 0, 0), true, false, Blocks.STONE));
+    register.accept(new AoeOutlineScenario("aoe_outline_translucent", SITE.offset(710, 0, 0), false, true, Blocks.ICE));
     register.accept(new StationCarriedClicksScenario());
     register.accept(new JeiTankClickableScenario());
     register.accept(new JeiRecipeTransferScenario());
@@ -2341,6 +2348,137 @@ public class TinkerUiTestScenarios {
   }
 
   /**
+   * No menu: armor stands with the worn armor layers {@code trimmed_armor} and {@code worn_armor} leave out. From left to right: iron plate with the
+   * flow trim in amethyst, iron plate with the bolt trim in redstone, enchanted looking gold plate with the wild trim in Tinkers' cobalt, and
+   * enchanted looking travelers gear dyed blue. Asserts the trim or dye color on each chest, and that a trim material whose palette is missing
+   * tints the pattern texture in the color of its description ({@code TrimArmorTextureSupplier}).
+   */
+  private static class WornTrimsScenario implements UiTestScenario {
+    private static final String NAME = "worn_armor_trims";
+    private static final int DYE = 0x3060E0;
+    private final BlockPos origin = SITE.offset(730, 0, 0);
+    private final List<LivingEntity> spawned = new CopyOnWriteArrayList<>();
+
+    @Override
+    public Identifier id() {
+      return TConstruct.getResource(NAME);
+    }
+
+    @Override
+    public Set<String> tags() {
+      return Set.of(WORLD, ARMOR, RENDER);
+    }
+
+    /** Adds an armor stand facing the player with the four pieces of the armor set, each edited by the consumer */
+    private void spawn(ServerLevel level, int z, EnumObject<ArmorType, ModifiableArmorItem> set, MaterialId first, MaterialId second, Consumer<ToolStack> edit) {
+      ArmorStand stand = new ArmorStand(level, 0, 0, 0);
+      stand.setPos(origin.getX() + 0.5, origin.getY(), origin.getZ() + z + 0.5);
+      stand.setYRot(90);
+      stand.setYHeadRot(90);
+      stand.setYBodyRot(90);
+      for (ArmorType type : List.of(ArmorType.HELMET, ArmorType.CHESTPLATE, ArmorType.LEGGINGS, ArmorType.BOOTS)) {
+        ModifiableArmorItem item = set.get(type);
+        ToolStack tool = ToolStack.createTool(item, item.getToolDefinition(), MaterialNBT.of(MaterialVariant.of(first, ""), MaterialVariant.of(second, "")));
+        edit.accept(tool);
+        stand.setItemSlot(type.getSlot(), tool.createStack());
+      }
+      level.addFreshEntity(stand);
+      spawned.add(stand);
+    }
+
+    /** Adds the trim modifier with the given pattern and material */
+    private static void trim(ToolStack tool, String pattern, String material) {
+      ModifierId trim = TinkerModifiers.trim.getId();
+      tool.getPersistentData().putString(TrimModule.materialKey(trim), material);
+      tool.getPersistentData().putString(TrimModule.patternKey(trim), pattern);
+      tool.addModifier(trim, 1);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      ctx.setHudHidden(true);
+      ctx.sendCommand("tp @s " + (origin.getX() - 3.5) + " " + origin.getY() + " " + (origin.getZ() + 0.5));
+      ctx.runOnServer(() -> {
+        ServerLevel level = ctx.serverLevel();
+        spawn(level, -3, TinkerTools.plateArmor, MaterialIds.iron, MaterialIds.iron, tool -> trim(tool, "minecraft:flow", "minecraft:amethyst"));
+        spawn(level, -1, TinkerTools.plateArmor, MaterialIds.iron, MaterialIds.iron, tool -> trim(tool, "minecraft:bolt", "minecraft:redstone"));
+        spawn(level, 1, TinkerTools.plateArmor, MaterialIds.gold, MaterialIds.gold, tool -> {
+          trim(tool, "minecraft:wild", "tconstruct:cobalt");
+          tool.addModifier(ModifierIds.shiny, 1);
+        });
+        spawn(level, 3, TinkerTools.travelersGear, MaterialIds.copper, MaterialIds.leather, tool -> {
+          tool.getPersistentData().putInt(TinkerModifiers.dyed.getId().getLocation(), DYE);
+          tool.addModifier(TinkerModifiers.dyed.getId(), 1);
+          tool.addModifier(ModifierIds.shiny, 1);
+        });
+      });
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      return 20; // entity tracking sync
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.lookAt(origin.offset(0, 1, 0));
+      assertMissingPalette(ctx);
+    }
+
+    /** A trim material without palette, as a third party material missing its texture, must tint the pattern texture instead of drawing it grey */
+    private static void assertMissingPalette(UiTestContext ctx) {
+      Registry<TrimPattern> patterns = ctx.player().registryAccess().lookupOrThrow(Registries.TRIM_PATTERN);
+      MappedRegistry<TrimMaterial> materials = new MappedRegistry<>(Registries.TRIM_MATERIAL, Lifecycle.stable());
+      Identifier id = TConstruct.getResource("uitest_no_palette");
+      Registry.register(materials, id, new TrimMaterial(id, Component.literal("No palette").withColor(0x12AB34)));
+      ItemStack stack = new ItemStack(TinkerTools.plateArmor.get(ArmorType.CHESTPLATE));
+      ToolStack tool = ToolStack.from(stack);
+      trim(tool, "minecraft:flow", id.toString());
+      ArmorTexture texture = TrimArmorTextureSupplier.INSTANCE.getArmorTexture(tool.createStack(), TextureType.ARMOR, new RegistryAccess.ImmutableRegistryAccess(List.of(patterns, materials)));
+      if (!(texture instanceof TintedArmorTexture tinted) || tinted.color() != 0xFF12AB34 || ctx.mc().getResourceManager().getResource(tinted.texture()).isEmpty()) {
+        throw new IllegalStateException(NAME + ": a trim material without palette must tint an existing pattern texture with #12AB34, found "
+                                        + (texture instanceof TintedArmorTexture tinted ? tinted.texture() + " #" + Integer.toHexString(tinted.color()) : texture));
+      }
+    }
+
+    /** Chest of each stand as fractions of the frame, left to right */
+    private static final float[][] CHESTS = {
+      {0.10f, 0.45f, 0.25f, 0.75f}, {0.33f, 0.45f, 0.45f, 0.75f}, {0.55f, 0.45f, 0.67f, 0.75f}, {0.75f, 0.45f, 0.90f, 0.75f}};
+
+    @Override
+    public void close(UiTestContext ctx) {
+      try (NativeImage image = ctx.captureFrame()) {
+        List<String> problems = new ArrayList<>();
+        checkColor(image, 0, "amethyst flow trim", hued(260, 300, 0.3f, 60), problems);
+        checkColor(image, 1, "redstone bolt trim", hued(345, 360, 0.6f, 60).or(hued(0, 8, 0.6f, 60)), problems);
+        checkColor(image, 2, "cobalt wild trim on gold", hued(200, 245, 0.4f, 60), problems);
+        checkColor(image, 3, "blue dyed travelers gear", hued(210, 260, 0.4f, 40), problems);
+        if (!problems.isEmpty()) {
+          throw new IllegalStateException(NAME + ": " + String.join("; ", problems));
+        }
+      }
+    }
+
+    private static final int MIN_PIXELS = 300;
+
+    /** Counts the pixels of the color on the chest */
+    private static void checkColor(NativeImage image, int chest, String description, IntPredicate color, List<String> problems) {
+      int matching = countFrameRegion(image, CHESTS[chest], NAME + ": " + description, color);
+      if (matching < MIN_PIXELS) {
+        problems.add(description + " missing, " + matching + " pixels (expected at least " + MIN_PIXELS + ")");
+      }
+    }
+
+    @Override
+    public void cleanup(UiTestContext ctx) {
+      ctx.setHudHidden(false);
+      List<LivingEntity> entities = List.copyOf(spawned);
+      spawned.clear();
+      ctx.runOnServer(() -> entities.forEach(Entity::discard));
+    }
+  }
+
+  /**
    * Draws a grid of item models and modifier icons whose atlas lookups the 1.21.11 items/blocks atlas split changed: the copper can and a tank
    * (fluid container models, one layer per atlas), material-less parts (the base part texture), molten fluid buckets, and modifier icons made of
    * {@code minecraft:item/...} textures (now on the items atlas) over Tinkers {@code gui/modifiers} frames (blocks atlas). Asserts each icon
@@ -3657,16 +3795,32 @@ public class TinkerUiTestScenarios {
    * time, so the capture always shows the table mid fade (and the slower basin earlier in its fade).
    */
   private static class CastingCoolingScenario implements UiTestScenario {
-    private static final String NAME = "casting_cooling";
-    private final BlockPos origin = SITE.offset(120, 0, 0);
-    private final BlockPos table = origin.offset(0, 0, -1);
-    private final BlockPos basin = origin.offset(0, 0, 1);
+    private final String name;
+    private final BlockPos table;
+    private final BlockPos basin;
+    private final BlockPos origin;
+    /** If true, the outputs are an enchanted looking ingot and a slime block, whose own quads are translucent, instead of the gold ingot and block */
+    private final boolean special;
     private final Consumer<ClientTickEvent.Post> freezer = this::freezeWhenHalfCooled;
     private boolean frozen = false;
 
+    /** Top of the casting table, as fractions of the frame */
+    private static final float[] TABLE_REGION = {350 / 1280f, 266 / 720f, 560 / 1280f, 300 / 720f};
+    /** Purple glint over the orange tinted gold: blue close to or above green (about 900 pixels as captured, 0 without the glint) */
+    private static final IntPredicate GLINT = color -> ARGB.red(color) - ARGB.green(color) >= 40 && ARGB.blue(color) >= ARGB.green(color) - 29;
+    private static final int MIN_GLINT_PIXELS = 150;
+
+    private CastingCoolingScenario(String name, BlockPos origin, boolean special) {
+      this.name = name;
+      this.origin = origin;
+      this.table = origin.offset(0, 0, -1);
+      this.basin = origin.offset(0, 0, 1);
+      this.special = special;
+    }
+
     @Override
     public Identifier id() {
-      return TConstruct.getResource(NAME);
+      return TConstruct.getResource(name);
     }
 
     @Override
@@ -3690,6 +3844,9 @@ public class TinkerUiTestScenarios {
         } else {
           throw new IllegalStateException("Expected casting table at " + table + ", found " + level.getBlockEntity(table));
         }
+        if (special && level.getBlockEntity(basin) instanceof CastingBlockEntity basinCasting) {
+          basinCasting.setItem(CastingBlockEntity.INPUT, new ItemStack(TinkerWorld.congealedSlime.get(SlimeType.EARTH)));
+        }
       });
     }
 
@@ -3704,7 +3861,7 @@ public class TinkerUiTestScenarios {
         ServerLevel level = ctx.serverLevel();
         // a full fill starts the recipe on commit
         fillFluid(level, table, Direction.UP, new FluidStack(TinkerFluids.moltenGold.get(), FluidValues.INGOT));
-        fillFluid(level, basin, Direction.UP, new FluidStack(TinkerFluids.moltenGold.get(), FluidValues.METAL_BLOCK));
+        fillFluid(level, basin, Direction.UP, special ? new FluidStack(TinkerFluids.earthSlime.get(), FluidValues.SLIME_CONGEALED * 5) : new FluidStack(TinkerFluids.moltenGold.get(), FluidValues.METAL_BLOCK));
       });
       ctx.lookAt(origin);
       NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, freezer);
@@ -3717,6 +3874,10 @@ public class TinkerUiTestScenarios {
         return;
       }
       int coolingTime = casting.getCoolingTime();
+      if (special && coolingTime > 0) {
+        // the stack the renderer draws while cooling
+        casting.getRecipeOutput().set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+      }
       if (coolingTime > 0 && casting.getTimer() * 100 >= coolingTime * 55) {
         new UiTestContext(mc).sendCommand("tick freeze");
         frozen = true;
@@ -3732,14 +3893,22 @@ public class TinkerUiTestScenarios {
     @Override
     public void close(UiTestContext ctx) {
       if (!frozen) {
-        throw new IllegalStateException(NAME + ": the casting table never got past half its cooling time");
+        throw new IllegalStateException(name + ": the casting table never got past half its cooling time");
       }
       for (BlockPos pos : List.of(table, basin)) {
-        CastingBlockEntity casting = clientBlockEntity(ctx, pos, CastingBlockEntity.class, NAME);
+        CastingBlockEntity casting = clientBlockEntity(ctx, pos, CastingBlockEntity.class, name);
         if (casting.getCoolingTime() <= 0 || casting.getTimer() <= 0 || casting.getTimer() >= casting.getCoolingTime()
             || !casting.getItem(CastingBlockEntity.OUTPUT).isEmpty() || casting.getRecipeOutput().isEmpty()) {
-          throw new IllegalStateException(NAME + ": expected the casting at " + pos + " mid cooling, found timer " + casting.getTimer() + "/" + casting.getCoolingTime()
+          throw new IllegalStateException(name + ": expected the casting at " + pos + " mid cooling, found timer " + casting.getTimer() + "/" + casting.getCoolingTime()
                                           + ", output " + casting.getItem(CastingBlockEntity.OUTPUT) + ", recipe output " + casting.getRecipeOutput());
+        }
+      }
+      if (special) {
+        try (NativeImage image = ctx.captureFrame()) {
+          int glint = countFrameRegion(image, TABLE_REGION, name + ": glint on the cooling ingot", GLINT);
+          if (glint < MIN_GLINT_PIXELS) {
+            throw new IllegalStateException(name + ": no glint on the half transparent cooling ingot, " + glint + " pixels (expected at least " + MIN_GLINT_PIXELS + ")");
+          }
         }
       }
     }
@@ -3889,15 +4058,18 @@ public class TinkerUiTestScenarios {
     private final BlockPos center;
     private final boolean highContrast;
     private final boolean breaking;
+    /** Block of the wall */
+    private final Block block;
     private final Consumer<ClientTickEvent.Post> miner = this::mineTick;
     private boolean previousHighContrast;
     private boolean started;
 
-    private AoeOutlineScenario(String name, BlockPos center, boolean highContrast, boolean breaking) {
+    private AoeOutlineScenario(String name, BlockPos center, boolean highContrast, boolean breaking, Block block) {
       this.name = name;
       this.center = center.above();
       this.highContrast = highContrast;
       this.breaking = breaking;
+      this.block = block;
     }
 
     @Override
@@ -3922,11 +4094,11 @@ public class TinkerUiTestScenarios {
         ServerLevel level = ctx.serverLevel();
         for (int y = -1; y <= 1; y++) {
           for (int z = -1; z <= 1; z++) {
-            level.setBlockAndUpdate(center.offset(0, y, z), Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(center.offset(0, y, z), block.defaultBlockState());
           }
         }
-        // outside the 3x3: a stone face in the same light that no breaking overlay touches, the control for the crack asserts
-        level.setBlockAndUpdate(control(), breaking ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
+        // outside the 3x3: a face of the same block in the same light that no breaking overlay touches, the control for the crack asserts
+        level.setBlockAndUpdate(control(), breaking ? block.defaultBlockState() : Blocks.AIR.defaultBlockState());
         ToolStack hammer = ToolStack.createTool(TinkerTools.sledgeHammer.get(), TinkerTools.sledgeHammer.get().getToolDefinition(), MaterialNBT.of(
           MaterialVariant.of(MaterialIds.iron, ""), MaterialVariant.of(MaterialIds.wood, ""), MaterialVariant.of(MaterialIds.iron, ""), MaterialVariant.of(MaterialIds.iron, "")));
         Inventory inventory = level.getServer().getPlayerList().getPlayers().getFirst().getInventory();
@@ -3991,13 +4163,20 @@ public class TinkerUiTestScenarios {
       ctx.setScreen(null);
     }
 
-    /** Stone block left of the 3x3 wall, outside the hammer's area */
+    /** If true, the wall is see-through: its faces show the grass or the sky behind, so only the top row, in front of the sky, is measured */
+    private boolean translucent() {
+      return block == Blocks.ICE;
+    }
+
+    /** Block of the wall's material left of the 3x3 wall, outside the hammer's area */
     private BlockPos control() {
-      return center.offset(0, 0, -2);
+      return center.offset(0, translucent() ? 1 : 0, -2);
     }
 
     /** Crack pixels of the breaking overlay: the destroy stage texture multiplied onto stone, darker than any stone texel in this light */
     private static final IntPredicate CRACK = color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) < 55;
+    /** Crack pixels on ice in front of the sky: brightest channel 140-149 as captured (35 % of a face at stage 5), the clean ice 170-179 */
+    private static final IntPredicate ICE_CRACK = color -> Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))) < 158;
     /** Minimum share of crack pixels on a mined face (stage 5: about 28 %), and the most allowed on the untouched control face */
     private static final double MIN_CRACKS = 0.1, MAX_CONTROL_CRACKS = 0.03;
 
@@ -4007,16 +4186,17 @@ public class TinkerUiTestScenarios {
      * the middle of each west face (away from the outlines) in the top and middle rows; the bottom row sits behind the hotbar and hearts.
      */
     private void assertCracks(UiTestContext ctx) {
+      IntPredicate crack = translucent() ? ICE_CRACK : CRACK;
       try (NativeImage image = ctx.captureFrame()) {
         List<String> problems = new ArrayList<>();
-        double control = RenderPathScenarios.regionStats(image, RenderPathScenarios.westFaceRegion(ctx.mc(), control(), 0.25), name + ": control face outside the 3x3", CRACK).share();
+        double control = RenderPathScenarios.regionStats(image, RenderPathScenarios.westFaceRegion(ctx.mc(), control(), 0.25), name + ": control face outside the 3x3", crack).share();
         if (control > MAX_CONTROL_CRACKS) {
           problems.add(String.format(Locale.ROOT, "control face %.1f%% cracks", control * 100));
         }
-        for (int y = 0; y <= 1; y++) {
+        for (int y = translucent() ? 1 : 0; y <= 1; y++) {
           for (int z = -1; z <= 1; z++) {
             BlockPos pos = center.offset(0, y, z);
-            double cracks = RenderPathScenarios.regionStats(image, RenderPathScenarios.westFaceRegion(ctx.mc(), pos, 0.25), name + ": face at " + y + "," + z, CRACK).share();
+            double cracks = RenderPathScenarios.regionStats(image, RenderPathScenarios.westFaceRegion(ctx.mc(), pos, 0.25), name + ": face at " + y + "," + z, crack).share();
             if (cracks < MIN_CRACKS) {
               problems.add(String.format(Locale.ROOT, "%s face at %d,%d %.1f%% cracks", y == 0 && z == 0 ? "mined (vanilla)" : "extra", y, z, cracks * 100));
             }

@@ -17,6 +17,7 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.equipment.ArmorType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -29,6 +30,7 @@ import slimeknights.mantle.client.uitest.UiTestScenario;
 import slimeknights.tconstruct.TConstruct;
 import slimeknights.tconstruct.fluids.TinkerFluids;
 import slimeknights.tconstruct.gadgets.TinkerGadgets;
+import slimeknights.tconstruct.gametest.SmelteryRigs;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariant;
 import slimeknights.tconstruct.library.modifiers.hook.interaction.GeneralInteractionModifierHook;
 import slimeknights.tconstruct.library.tools.item.armor.ModifiableArmorItem;
@@ -45,6 +47,7 @@ import slimeknights.tconstruct.tools.data.material.MaterialIds;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -72,6 +75,7 @@ final class RenderPathScenarios {
 
   static void register(Consumer<UiTestScenario> register) {
     register.accept(new SmelteryErrorOutlineScenario());
+    register.accept(new SmelteryExpandOutlineScenario());
     register.accept(new TransparentOverlayScenario());
     register.accept(new FluidCameraOverlayScenario());
     register.accept(new EffectIconsHudScenario());
@@ -370,6 +374,99 @@ final class RenderPathScenarios {
     public void cleanup(UiTestContext ctx) {
       ctx.setHudHidden(false);
       ctx.runOnServer(() -> ctx.serverLevel().setBlockAndUpdate(controller, Blocks.AIR.defaultBlockState()));
+    }
+  }
+
+  /**
+   * No menu: a formed smeltery outlines the block that stops it from expanding in yellow, while the player holds a smeltery block and the error
+   * highlight is over ({@code HeatingStructureBlockEntityRenderer}, half transparent lines with a depth test, unlike the red error outline). The
+   * scenario points the client block entity at the empty block above the west wall, seen against the sky. Asserts yellow outline pixels there and
+   * that none is the pure line color: lines of a type without blending draw at full strength.
+   */
+  private static class SmelteryExpandOutlineScenario implements UiTestScenario {
+    private static final String NAME = "smeltery_expand_outline";
+    private final BlockPos origin = SITE.offset(700, 0, 0);
+    private final BlockPos controller = origin.offset(1, 1, 2);
+    private final BlockPos error = origin.offset(0, 3, 1);
+    /** Yellow line blended over the sky, the clouds or the bricks, or unblended */
+    private static final IntPredicate YELLOW_LINE = color -> {
+      int r = ARGB.red(color), g = ARGB.green(color);
+      return Math.min(r, g) >= 100 && Math.min(r, g) - ARGB.blue(color) >= 40 && Math.abs(r - g) <= 60;
+    };
+    private static final IntPredicate PURE_YELLOW = color -> ARGB.red(color) >= 250 && ARGB.green(color) >= 250 && ARGB.blue(color) <= 5;
+    /** Minimum yellow pixels around the block, see {@link SmelteryErrorOutlineScenario#MIN_LINE_PIXELS} */
+    private static final int MIN_LINE_PIXELS = 600;
+
+    @Override
+    public Identifier id() {
+      return TConstruct.getResource(NAME);
+    }
+
+    @Override
+    public Set<String> tags() {
+      return Set.of(WORLD, RENDER);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      ctx.setHudHidden(true);
+      ctx.sendCommand("tp @s " + (origin.getX() - 3.5) + " " + origin.getY() + " " + (origin.getZ() + 1.5) + " -90 0");
+      ctx.runOnServer(() -> {
+        ServerLevel level = ctx.serverLevel();
+        clear(level, origin, origin.offset(2, 4, 2));
+        SmelteryRigs.buildSmeltery(level, origin);
+        level.getServer().getPlayerList().getPlayers().getFirst().getInventory().setItem(0, new ItemStack(TinkerSmeltery.smelteryController));
+      });
+      ctx.player().getInventory().setSelectedSlot(0);
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      return 100; // ticks for the multiblock structure to finish forming, see SmelteryScenario
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      HeatingStructureBlockEntity smeltery = clientBlockEntity(ctx, controller, HeatingStructureBlockEntity.class, NAME);
+      smeltery.setErrorPos(error);
+      // the outline of a held smeltery block, after the 10 seconds in which the error shows through walls
+      try {
+        Field field = HeatingStructureBlockEntity.class.getDeclaredField("errorVisibleFor");
+        field.setAccessible(true);
+        field.setInt(smeltery, 0);
+      } catch (ReflectiveOperationException e) {
+        throw new IllegalStateException(NAME + ": cannot end the error highlight", e);
+      }
+      ctx.lookAt(error);
+    }
+
+    @Override
+    public int settleTicks() {
+      return 10;
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      HeatingStructureBlockEntity smeltery = clientBlockEntity(ctx, controller, HeatingStructureBlockEntity.class, NAME);
+      if (!error.equals(smeltery.getErrorPos()) || smeltery.isHighlightError() || smeltery.getStructure() == null || !smeltery.showDebugBlockBorder(ctx.player())) {
+        throw new IllegalStateException(NAME + ": expected a formed smeltery marking " + error + " for the held block, found error " + smeltery.getErrorPos()
+                                        + " highlighted " + smeltery.isHighlightError() + " structure " + smeltery.getStructure() + " holding " + ctx.player().getMainHandItem());
+      }
+      try (NativeImage image = ctx.captureFrame()) {
+        float[] region = blockRegion(ctx.mc(), error, -0.05);
+        RegionStats stats = regionStats(image, region, NAME + ": yellow outline around the block", YELLOW_LINE);
+        RegionStats pure = regionStats(image, region, NAME + ": unblended yellow", PURE_YELLOW);
+        if (stats.matching() < MIN_LINE_PIXELS || pure.matching() > 0) {
+          throw new IllegalStateException(NAME + ": expected a half transparent yellow outline, found " + stats + " (expected at least " + MIN_LINE_PIXELS + " yellow pixels), " + pure.matching() + " of them unblended");
+        }
+      }
+    }
+
+    @Override
+    public void cleanup(UiTestContext ctx) {
+      ctx.setHudHidden(false);
+      ctx.clearInventory();
+      ctx.runOnServer(() -> clear(ctx.serverLevel(), origin, origin.offset(2, 4, 2)));
     }
   }
 

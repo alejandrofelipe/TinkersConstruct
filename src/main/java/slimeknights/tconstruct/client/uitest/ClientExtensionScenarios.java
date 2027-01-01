@@ -176,6 +176,8 @@ final class ClientExtensionScenarios {
     register.accept(new ZoomHandsScenario("zoom_hands_after_replace", 610, ZoomInput.USE_REPLACED, null, ZoomAtCapture.NONE, () -> pickaxe(true),
                                           () -> ItemStack.EMPTY, null));
     register.accept(new ThrowUsePoseScenario());
+    register.accept(new EatUsePoseScenario());
+    register.accept(new EmptyOffhandArmScenario());
     register.accept(new ToolDataClientThreadScenario());
     // tool item models dispatching on use states (3.18.2): the used stack resolves to its use state model, an idle copy to the idle one
     for (UseState state : UseState.values()) {
@@ -1423,6 +1425,99 @@ final class ClientExtensionScenarios {
       if (!problems.isEmpty()) {
         throw new IllegalStateException(name + ": " + String.join("; ", problems));
       }
+    }
+  }
+
+  /**
+   * First person, in front of a black wall: the player eats a pickaxe with the tasty modifier. Tinkers' item extension draws the eating pose,
+   * vanilla's as well, from the use ticks and the use duration of the hand in the extracted player state: the tool comes to the middle of the view.
+   */
+  private static class EatUsePoseScenario extends UsePoseScenario {
+    /** Least pickaxe pixels in the middle of the view */
+    private static final int MIN_MIDDLE_PIXELS = 3000;
+
+    EatUsePoseScenario() {
+      super("eat_use_pose", SITE.offset(740, 0, 0));
+    }
+
+    @Override
+    protected ItemStack createStack() {
+      return modifiable(TinkerTools.pickaxe.get(), List.of(ModifierIds.tasty), MaterialIds.iron, MaterialIds.wood, MaterialIds.wood);
+    }
+
+    @Override
+    public int settleTicks() {
+      return 8; // half of the 16 ticks a bite takes
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      assertUsing(ctx, TinkerTools.pickaxe.get(), ItemUseAnimation.EAT);
+      try (NativeImage image = ctx.captureFrame()) {
+        logGrid(image, name, NOT_WALL);
+        int middle = RenderPathScenarios.regionStats(image, new float[] {3 / 8f, 1 / 4f, 5 / 8f, 7 / 8f}, name + ": middle of the view (eating pose)", NOT_WALL).matching();
+        if (middle < MIN_MIDDLE_PIXELS) {
+          throw new IllegalStateException(name + ": the eaten pickaxe is not in the middle of the view (" + middle + " pixels, expected at least " + MIN_MIDDLE_PIXELS
+                                          + "): the Tinkers item client extension must draw EAT from the use duration of the hand that eats");
+        }
+      }
+    }
+  }
+
+  /**
+   * First person, in front of a black wall: nothing held, and a chestplate with the shears modifier, which shows the empty off hand arm
+   * ({@code ModifierClientEvents#renderHand}). The arm must show at the left of the view like the vanilla main arm at the right, the control.
+   */
+  private static class EmptyOffhandArmScenario implements UiTestScenario {
+    private static final String NAME = "empty_offhand_arm";
+    private final BlockPos pos = SITE.offset(750, 0, 0);
+
+    @Override
+    public Identifier id() {
+      return TConstruct.getResource(NAME);
+    }
+
+    @Override
+    public Set<String> tags() {
+      return Set.of(WORLD, RENDER);
+    }
+
+    @Override
+    public void prepare(UiTestContext ctx) {
+      buildWall(ctx, pos);
+      ctx.clearInventory();
+      ctx.runOnServer(() -> ctx.serverLevel().getServer().getPlayerList().getPlayers().getFirst()
+        .setItemSlot(EquipmentSlot.CHEST, modifiable(TinkerTools.plateArmor.get(ArmorType.CHESTPLATE), List.of(ModifierIds.shears), MaterialIds.iron, MaterialIds.iron)));
+    }
+
+    @Override
+    public int prepareSettleTicks() {
+      return 40;
+    }
+
+    @Override
+    public void open(UiTestContext ctx) {
+      ctx.setScreen(null);
+      ctx.parkMouse();
+    }
+
+    @Override
+    public void close(UiTestContext ctx) {
+      int guiWidth = ctx.mc().getWindow().getGuiScaledWidth(), guiHeight = ctx.mc().getWindow().getGuiScaledHeight();
+      try (NativeImage image = ctx.captureFrame()) {
+        logGrid(image, NAME, NOT_WALL);
+        int left = pixels(ctx, image, 0, 0, guiWidth / 2 - 10, guiHeight - 42, NAME + ": off hand side above the hotbar", NOT_WALL);
+        int right = pixels(ctx, image, guiWidth / 2 + 10, 0, guiWidth, guiHeight - 42, NAME + ": control, main hand side above the hotbar", NOT_WALL);
+        if (right < ZoomHandsScenario.MIN_HAND_PIXELS || left < ZoomHandsScenario.MIN_HAND_PIXELS) {
+          throw new IllegalStateException(NAME + ": expected both empty arms, found " + left + " pixels at the off hand side and " + right + " at the main hand side (control), at least "
+                                          + ZoomHandsScenario.MIN_HAND_PIXELS + " each");
+        }
+      }
+    }
+
+    @Override
+    public void cleanup(UiTestContext ctx) {
+      ctx.clearInventory();
     }
   }
 
