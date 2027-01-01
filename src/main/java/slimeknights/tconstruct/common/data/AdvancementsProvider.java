@@ -21,14 +21,11 @@ import net.minecraft.advancements.triggers.PlayerInteractTrigger;
 import net.minecraft.advancements.triggers.PlayerTrigger;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.core.HolderGetter;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.advancements.AdvancementSubProvider;
 import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.RegistryDataLoader;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
@@ -45,7 +42,6 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.neoforged.neoforge.common.conditions.ICondition;
-import net.neoforged.neoforge.registries.DataPackRegistriesHooks;
 import slimeknights.mantle.data.DatagenComponents;
 import slimeknights.mantle.data.predicate.IJsonPredicate;
 import slimeknights.mantle.registration.object.ItemObject;
@@ -92,7 +88,6 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
-import java.util.stream.Stream;
 import net.minecraft.world.entity.EntityTypes;
 
 /**
@@ -123,21 +118,8 @@ public class AdvancementsProvider extends AdvancementSubProvider {
     this.items = output.lookup(Registries.ITEM);
     this.blocks = output.lookup(Registries.BLOCK);
     this.lootTables = output.lookup(Registries.LOOT_TABLE);
-    // the display stacks below need bound item components; registry bootstraps run before any GatherDataEvent listener could bind them
-    DatagenComponents.bind(bootstrapLookup(output));
-  }
-
-  /**
-   * Creates a lookup provider over every static and world registry visible to the bootstrap context, including Tinkers' own world entries
-   * (trim materials), for {@link DatagenComponents#bind(HolderLookup.Provider)}.
-   */
-  private static HolderLookup.Provider bootstrapLookup(BootstrapContext<?> context) {
-    return HolderLookup.Provider.create(
-      Stream.<ResourceKey<? extends Registry<?>>>concat(BuiltInRegistries.REGISTRY.registryKeySet().stream(), DataPackRegistriesHooks.getWorldRegistriesWithDimensions().map(RegistryDataLoader.RegistryData::key))
-            .distinct()
-            .flatMap(key -> context.holderLookup(key).stream())
-            // the bootstrap answers with the registry lookups of its build state
-            .map(lookup -> (HolderLookup.RegistryLookup<?>) lookup));
+    // the display stacks below need bound item components; registry bootstraps are not ordered against the GatherDataEvent bind
+    DatagenComponents.bind(output);
   }
 
   /** Generates and registers all advancements */
