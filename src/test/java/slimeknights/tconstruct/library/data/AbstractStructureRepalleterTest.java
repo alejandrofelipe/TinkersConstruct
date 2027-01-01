@@ -22,9 +22,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.nio.file.Path;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -103,7 +103,7 @@ class AbstractStructureRepalleterTest extends BaseMcTest {
         return "test repalleter";
       }
     };
-    Map<String, CompoundTag> written = new HashMap<>();
+    Map<String, CompoundTag> written = new ConcurrentHashMap<>(); // the files are saved on worker threads
     CachedOutput cache = (path, bytes, hash) -> written.put(path.getFileName().toString(), NbtIo.readCompressed(new ByteArrayInputStream(bytes), NbtAccounter.unlimitedHeap()));
     repalleter.run(cache).join();
 
