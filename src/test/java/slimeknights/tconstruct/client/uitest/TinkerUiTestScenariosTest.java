@@ -48,6 +48,13 @@ class TinkerUiTestScenariosTest extends BaseMcTest {
     assertThat(smoke).hasSizeLessThanOrEqualTo(6);
   }
 
+  /** A renamed scenario must not silently drop its run with improved transparency on */
+  @Test
+  void improvedTransparencyRepeatsEveryListedScenario() {
+    assertThat(SCENARIOS.stream().map(scenario -> scenario.id().getPath()).filter(name -> name.endsWith("_oit")))
+      .containsExactlyInAnyOrderElementsOf(ImprovedTransparencyScenarios.REPEATED.stream().map(name -> name + "_oit").toList());
+  }
+
   /** A client without JEI gets no scenario that needs it, and keeps all the others */
   @Test
   void withoutJeiOnlyItsScenariosAreMissing() {

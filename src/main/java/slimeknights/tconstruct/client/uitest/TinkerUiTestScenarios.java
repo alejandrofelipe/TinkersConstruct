@@ -132,6 +132,7 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
@@ -356,6 +357,14 @@ public class TinkerUiTestScenarios {
 
   /** Hands every Tinkers scenario to the registry; separate from {@link #clientSetup} so unit tests can check the scenarios' tags. */
   static void registerAll(Consumer<UiTestScenario> register, boolean jei, boolean craftingTweaks) {
+    List<UiTestScenario> scenarios = new ArrayList<>();
+    registerBase(scenarios::add, jei, craftingTweaks);
+    scenarios.forEach(register);
+    ImprovedTransparencyScenarios.register(register, scenarios);
+  }
+
+  /** Every scenario with the video options as they are */
+  private static void registerBase(Consumer<UiTestScenario> register, boolean jei, boolean craftingTweaks) {
     register.accept(new BlockGuiScenario("tinker_station", SITE.offset(0, 0, 0), () -> TinkerTables.tinkerStation.get().defaultBlockState(), Set.of(GUI, STATION, SMOKE)));
     register.accept(new BlockGuiScenario("part_builder", SITE.offset(4, 0, 0), () -> TinkerTables.partBuilder.get().defaultBlockState(), Set.of(GUI, STATION)));
     // Crafting Tweaks pilot: opens the crafting station so its CT convenience buttons (rotate/balance/clear) render in the shot.
@@ -416,6 +425,7 @@ public class TinkerUiTestScenarios {
     register.accept(new FluidDepthTestScenario());
     register.accept(new WoodSignsScenario());
     RenderPathScenarios.register(register);
+    FluidRenderScenarios.register(register);
     MouseClickScenarios.register(register);
     ClientExtensionScenarios.register(register);
     for (int i = 0; i < WoodSignsScenario.WOODS.size(); i++) {
@@ -545,7 +555,11 @@ public class TinkerUiTestScenarios {
     public void prepare(UiTestContext ctx) {
       BlockPos origin = SITE.offset(30, 0, 0);
       ctx.sendCommand("tp @s " + (origin.getX() - 3) + " " + origin.getY() + " " + origin.getZ());
-      ctx.runOnServer(() -> rig = SmelteryRigs.buildCastingRig(ctx.serverLevel(), origin));
+      ctx.runOnServer(() -> {
+        // an earlier run leaves its ingot on the table, which then takes no more metal
+        BlockPos.betweenClosed(origin, origin.offset(1, 1, 0)).forEach(pos -> ctx.serverLevel().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+        rig = SmelteryRigs.buildCastingRig(ctx.serverLevel(), origin);
+      });
     }
 
     @Override
@@ -2875,6 +2889,9 @@ public class TinkerUiTestScenarios {
       ctx.sendCommand("tp @s " + (tank.getX() + 0.5) + " " + tank.getY() + " " + (tank.getZ() - 3.5));
       ctx.runOnServer(() -> {
         ServerLevel level = ctx.serverLevel();
+        // the tanks of an earlier run are full
+        level.setBlockAndUpdate(tank, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(control, Blocks.AIR.defaultBlockState());
         level.setBlockAndUpdate(tank, TinkerSmeltery.searedTank.get(TankType.FUEL_TANK).defaultBlockState());
         SmelteryRigs.fillTank(level, tank, new FluidStack(TinkerFluids.honey.get(), TankType.FUEL_TANK.getCapacity()));
         level.setBlockAndUpdate(tank.north(), Blocks.STONE.defaultBlockState());
@@ -3800,6 +3817,12 @@ public class TinkerUiTestScenarios {
       int basinFluid = clientBlockEntity(ctx, basin, CastingBlockEntity.class, NAME).getTank().getFluid().getAmount();
       if (basinFluid <= 0 || basinFluid >= FluidValues.INGOT * 7) {
         throw new IllegalStateException(NAME + ": expected the basin partially filled through the channels at capture, found " + basinFluid + " mB");
+      }
+      // the stream from the faucet down to the channel
+      Vec3 stream = Vec3.atBottomCenterOf(faucet);
+      try (NativeImage image = ctx.captureFrame()) {
+        WornArmorScenario.assertFrameRegion(image, RenderPathScenarios.projectedRegion(ctx.mc(), 0, stream.add(0, 0.05, -0.05), stream.add(0, -0.3, 0.05)),
+          NAME + ": molten iron stream", color -> ARGB.red(color) >= 100 && ARGB.red(color) - Math.max(ARGB.green(color), ARGB.blue(color)) >= 60);
       }
     }
   }

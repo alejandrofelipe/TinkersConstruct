@@ -303,7 +303,8 @@ final class RenderPathScenarios {
    * No menu: {@code HeatingStructureBlockEntityRenderer} outlines the block that keeps a smeltery from forming, red through walls while the error
    * is highlighted (26.2: {@code SubmitNodeCollector#submitShapeOutline} with Tinkers' no depth test {@code ERROR_BLOCK} type, was
    * {@code ShapeRenderer}). A lone controller is not a structure; the scenario points its client block entity at an empty block beside it, as the
-   * server's error packet does, and asserts red outline pixels around that block.
+   * server's error packet does, and asserts red outline pixels around that block. A stone wall hides the block from the camera, so lines with a
+   * depth test fail.
    */
   private static class SmelteryErrorOutlineScenario implements UiTestScenario {
     private static final String NAME = "smeltery_error_outline";
@@ -335,6 +336,9 @@ final class RenderPathScenarios {
         ServerLevel level = ctx.serverLevel();
         clear(level, controller.offset(-1, 0, -1), error.offset(1, 2, 1));
         level.setBlockAndUpdate(controller, TinkerSmeltery.smelteryController.get().defaultBlockState().setValue(ControllerBlock.FACING, Direction.WEST));
+        for (BlockPos pos : BlockPos.betweenClosed(error.offset(-1, 0, -1), error.offset(-1, 2, 1))) {
+          level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+        }
       });
     }
 
