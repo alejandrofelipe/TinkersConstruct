@@ -625,9 +625,9 @@ public class TinkerUiTestScenarios {
     }
 
     /**
-     * 26.2 advances unifont glyphs by half pixels, which wrapped book lines earlier and cut long titles ("Materials & You" drew "Materials &").
-     * The book font must give the whole pixel advances the pages are laid out for: each printable ASCII glyph rounds the vanilla uniform
-     * advance down. Control: vanilla's uniform font still has half pixel advances, otherwise this check proves nothing.
+     * The book font must give the whole pixel advances the pages are laid out for: each printable ASCII glyph rounds the vanilla uniform advance
+     * down. Half pixel advances wrapped book lines earlier and cut long titles ("Materials & You" drew "Materials &"). Vanilla's uniform font has
+     * none now ({@code UnihexProvider}'s glyph advance), the rounding itself is covered by {@code WholePixelGlyphSourceTest}.
      */
     @Override
     public void close(UiTestContext ctx) {
@@ -647,9 +647,6 @@ public class TinkerUiTestScenarios {
         if (book != (float) Math.floor(raw)) {
           throw new IllegalStateException("book_interior: book font advances '" + Character.toString(codepoint) + "' by " + book + ", expected the whole pixel " + Math.floor(raw) + " (uniform font: " + raw + ")");
         }
-      }
-      if (halfPixel == 0) {
-        throw new IllegalStateException("book_interior: no half pixel advance in the vanilla uniform font, the whole pixel book font check proves nothing");
       }
       TConstruct.LOG.info("book_interior: book font advances are whole pixels ({} of 94 ASCII glyphs have half pixel advances in the uniform font)", halfPixel);
       ctx.setScreen(null);
