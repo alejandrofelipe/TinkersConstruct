@@ -1,5 +1,6 @@
 package slimeknights.tconstruct.tools.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -249,7 +250,7 @@ public class ToolContainerScreen extends AbstractContainerScreen<ToolContainerMe
     double mouseY = event.y();
     int button = event.button();
     assert minecraft != null && minecraft.player != null && minecraft.gameMode != null;
-    if (tank != null && (button == 0 || button == 1) && !menu.getCarried().isEmpty() && !minecraft.player.isSpectator()) {
+    if (tank != null && (button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT) && !menu.getCarried().isEmpty() && !minecraft.player.isSpectator()) {
       if (tank.tryClick((int)mouseX - leftPos, (int)mouseY - topPos, button, 0)) {
         return true;
       }

@@ -1,6 +1,7 @@
 package slimeknights.tconstruct.tables.client.inventory.widget;
 
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.network.chat.Component;
 
 import net.minecraft.client.gui.components.Button;
@@ -86,7 +87,7 @@ public class SideButtonsWidgetPaged<T extends Button> extends SideButtonsWidget<
 
     @Override
     public boolean handleMouseClicked(double mouseX, double mouseY, int mouseButton) {
-        if (mouseButton == 0) {
+        if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT) {
             int button_num = this.buttons.size();
             if (button_num > columns * MAX_ROWS) { // Page button shows
                 if (this.previousPageButton.mouseClicked(toEvent(mouseX, mouseY, mouseButton), false)) {

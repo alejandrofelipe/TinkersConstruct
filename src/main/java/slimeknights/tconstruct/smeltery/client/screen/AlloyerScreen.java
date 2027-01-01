@@ -1,5 +1,6 @@
 package slimeknights.tconstruct.smeltery.client.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -137,7 +138,7 @@ public class AlloyerScreen extends AbstractContainerScreen<AlloyerContainerMenu>
     double mouseY = event.y();
     int button = event.button();
     assert minecraft != null && minecraft.player != null && minecraft.gameMode != null;
-    if (!minecraft.player.isSpectator() && (button == 0 || button == 1) && !menu.getCarried().isEmpty()) {
+    if (!minecraft.player.isSpectator() && (button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT) && !menu.getCarried().isEmpty()) {
       int checkX = (int)mouseX - leftPos;
       int checkY = (int)mouseY - topPos;
 

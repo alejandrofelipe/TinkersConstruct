@@ -393,6 +393,7 @@ public class TinkerUiTestScenarios {
     register.accept(new FluidDepthTestScenario());
     register.accept(new WoodSignsScenario());
     RenderPathScenarios.register(register);
+    MouseClickScenarios.register(register);
     ClientExtensionScenarios.register(register);
     for (int i = 0; i < WoodSignsScenario.WOODS.size(); i++) {
       register.accept(new SignEditScreenScenario(i));
@@ -1378,7 +1379,7 @@ public class TinkerUiTestScenarios {
       for (GuiEventListener child : screen.children()) {
         if (child instanceof GuiTweakButton button && button.getTooltipComponents().stream().anyMatch(CraftingTweaksRotateScenario::isRotateTooltip)) {
           // 1.21.9: event based input; a plain left click at the button's corner, no modifiers
-          button.onClick(new MouseButtonEvent(button.getX(), button.getY(), new MouseButtonInfo(0, 0)), false);
+          button.onClick(new MouseButtonEvent(button.getX(), button.getY(), new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)), false);
           rotated = true;
           NeoForge.EVENT_BUS.unregister(poller);
           return;
@@ -4283,7 +4284,7 @@ public class TinkerUiTestScenarios {
 
     /** Presses and releases the left mouse button at the GUI position */
     private static void click(AbstractContainerScreen<?> screen, double x, double y, boolean doubleClick) {
-      MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(0, 0));
+      MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
       screen.mouseClicked(event, doubleClick);
       screen.mouseReleased(event);
     }

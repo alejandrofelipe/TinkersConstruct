@@ -1,5 +1,6 @@
 package slimeknights.tconstruct.smeltery.client.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -177,22 +178,22 @@ public class HeatingStructureScreen extends MultiModuleScreen<HeatingStructureCo
       int checkX = (int)mouseX - cornerX;
       int checkY = (int)mouseY - cornerY;
       // clicking the bucket button toggles its mode
-      if (button == 0 && bucketButtonHovered(checkX, checkY) && this.menu.clickMenuButton(minecraft.player, 0)) {
+      if (button == InputConstants.MOUSE_BUTTON_LEFT && bucketButtonHovered(checkX, checkY) && this.menu.clickMenuButton(minecraft.player, 0)) {
         minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, 0);
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
         return true;
       }
 
       // then try fuel, uses index 1 to indicate fill item and index 2 to indicate drain item
-      if ((button == 0 || button == 1) && fuel != null && fuel.tryClick(checkX, checkY, button, 1)) {
+      if ((button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT) && fuel != null && fuel.tryClick(checkX, checkY, button, 1)) {
         return true;
       }
 
       // index 3 means empty spot on smeltery tank
       // index 4+ means smeltery fluids, change order or dump
-      if (tank != null && (button == 0 || button == 1)) {
+      if (tank != null && (button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT)) {
         int index;
-        if (button == 1 && tank.withinTank(checkX, checkY)) {
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT && tank.withinTank(checkX, checkY)) {
           // right click always dumps
           index = 3;
         } else {

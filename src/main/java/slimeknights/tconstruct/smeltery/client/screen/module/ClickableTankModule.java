@@ -1,5 +1,6 @@
 package slimeknights.tconstruct.smeltery.client.screen.module;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 
@@ -14,11 +15,14 @@ public interface ClickableTankModule {
   /** Checks if the fluid is hovered. Assumes {@link #isHovered(int, int)} is true. */
   boolean isFluidHovered(int checkY);
 
-  /** Called when the tank module is clicked to determine if an action happened */
+  /**
+   * Called when the tank module is clicked with the left or right mouse button to determine if an action happened.
+   * The menu button is the index offset for left and the one after it for right.
+   */
   default boolean tryClick(int checkX, int checkY, int button, int indexOffset) {
     AbstractContainerMenu menu = getMenu();
     if (isHovered(checkX, checkY) && !menu.getCarried().isEmpty()) {
-      int index = button + indexOffset;
+      int index = indexOffset + (button == InputConstants.MOUSE_BUTTON_RIGHT ? 1 : 0);
       Minecraft minecraft = Minecraft.getInstance();
       assert minecraft.player != null && minecraft.gameMode != null;
       if (menu.clickMenuButton(minecraft.player, index)) {
