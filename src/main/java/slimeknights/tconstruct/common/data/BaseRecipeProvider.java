@@ -4,6 +4,7 @@ import net.minecraft.advancements.Advancement;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.world.item.crafting.Recipe;
+import slimeknights.mantle.data.DatagenComponents;
 import slimeknights.mantle.recipe.data.AbstractRecipeProvider;
 import slimeknights.mantle.recipe.data.IRecipeHelper;
 import slimeknights.tconstruct.TConstruct;
@@ -19,6 +20,9 @@ import slimeknights.tconstruct.TConstruct;
 public abstract class BaseRecipeProvider extends AbstractRecipeProvider implements IRecipeHelper {
   public BaseRecipeProvider(BootstrapContext<Recipe<?>> recipes, BootstrapContext<Advancement> advancements) {
     super(recipes, advancements);
+    // some recipe outputs are built from stacks (PotionFluidType#potionResult in the entity melting recipes); the recipe bootstraps are not
+    // ordered against the GatherDataEvent bind
+    DatagenComponents.bind(recipes);
     TConstruct.sealTinkersClass(this, "BaseRecipeProvider", "BaseRecipeProvider is trivial to recreate and directly extending can lead to addon recipes polluting our namespace.");
   }
 
