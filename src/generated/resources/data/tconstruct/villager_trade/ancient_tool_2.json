@@ -1,21 +1,19 @@
 {
-  "given_item_modifiers": [
-    {
-      "function": "tconstruct:ancient_tool_trade"
-    }
-  ],
+  "given_item_modifier": {
+    "type": "tconstruct:ancient_tool_trade"
+  },
   "gives": {
     "id": "tconstruct:war_pick"
   },
-  "max_uses": 1.0,
+  "max_uses": 1,
   "merchant_predicate": {
-    "condition": "tconstruct:config",
+    "type": "tconstruct:config",
     "prop": "wanderer_ancient_tool_2"
   },
   "reputation_discount": 1.0,
   "wants": {
-    "count": 0.0,
+    "count": 0,
     "id": "minecraft:emerald"
   },
-  "xp": 15.0
+  "xp": 15
 }
