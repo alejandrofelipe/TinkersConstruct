@@ -3,6 +3,7 @@ package slimeknights.tconstruct.smeltery.client.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -149,10 +150,12 @@ public class HeatingStructureBlockEntityRenderer implements BlockEntityRenderer<
       // 1.21.11: line width moved from the render type to the vertices; both types used the window scaled width
       float lineWidth = Minecraft.getInstance().getWindow().getAppropriateLineWidth();
       // 26.2: ShapeRenderer is gone, outlines go through the collector
-      // 26.3: plain lines lost their blending, the half transparent color needs the translucent lines (as vanilla's translucent outlines)
+      // 26.3: plain lines lost their blending, the half transparent color needs the translucent lines; under improved transparency those throw,
+      // vanilla switches its block outline to the no depth write variant
+      RenderType expandLines = Minecraft.getInstance().gameRenderer.useImprovedTransparency() ? RenderTypes.linesTranslucentNoDepthWrite() : RenderTypes.linesTranslucent();
       matrices.pushPose();
       matrices.translate(x, y, z);
-      collector.submitShapeOutline(matrices, Shapes.block(), state.highlightError ? TinkerRenderTypes.ERROR_BLOCK : RenderTypes.linesTranslucent(), color, lineWidth, false);
+      collector.submitShapeOutline(matrices, Shapes.block(), state.highlightError ? TinkerRenderTypes.ERROR_BLOCK : expandLines, color, lineWidth, false);
       matrices.popPose();
     }
 
