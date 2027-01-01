@@ -3862,7 +3862,7 @@ public class TinkerUiTestScenarios {
         ServerLevel level = ctx.serverLevel();
         // a full fill starts the recipe on commit
         fillFluid(level, table, Direction.UP, new FluidStack(TinkerFluids.moltenGold.get(), FluidValues.INGOT));
-        fillFluid(level, basin, Direction.UP, special ? new FluidStack(TinkerFluids.earthSlime.get(), FluidValues.SLIME_CONGEALED * 5) : new FluidStack(TinkerFluids.moltenGold.get(), FluidValues.METAL_BLOCK));
+        fillFluid(level, basin, Direction.UP, special ? new FluidStack(TinkerFluids.earthSlime.get(), FluidValues.SLIMEBALL * 5) : new FluidStack(TinkerFluids.moltenGold.get(), FluidValues.METAL_BLOCK));
       });
       ctx.lookAt(origin);
       NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, freezer);
