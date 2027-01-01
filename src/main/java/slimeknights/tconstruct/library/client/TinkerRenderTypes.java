@@ -4,6 +4,7 @@ import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.oit.OitPipelineSet;
 import net.minecraft.client.renderer.rendertype.LayeringTransform;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -32,6 +33,7 @@ public class TinkerRenderTypes {
   public static final RenderType ERROR_BLOCK = RenderType.create(
     TConstruct.resourceString("lines"),
     RenderSetup.builder(Pipelines.ERROR_BLOCK)
+               .setOitPipelines(Pipelines.ERROR_BLOCK_OIT)
                .setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
                .createRenderSetup());
 
@@ -55,9 +57,18 @@ public class TinkerRenderTypes {
       .withDepthStencilState(Optional.empty())
       .build();
 
+    /**
+     * {@link #ERROR_BLOCK} while improved transparency is on: vanilla's {@link RenderPipelines#OIT_LINES_TRANSLUCENT} without the depth test.
+     * 26.3: a render type drawn in the translucent phase without such a set crashes the game with that option.
+     */
+    public static final OitPipelineSet ERROR_BLOCK_OIT = OitPipelineSet.builder(TConstruct.getResource("error_block"), RenderPipeline.builder(RenderPipelines.OIT_LINES_SNIPPET))
+      .withoutDepthTest()
+      .build();
+
     @SubscribeEvent
     static void registerPipelines(RegisterRenderPipelinesEvent event) {
       event.registerPipeline(ERROR_BLOCK);
+      event.registerOitPipelineSet(ERROR_BLOCK_OIT);
     }
   }
 }
