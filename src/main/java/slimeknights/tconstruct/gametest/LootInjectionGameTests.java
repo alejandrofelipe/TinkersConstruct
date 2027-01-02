@@ -8,6 +8,7 @@ import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.LayeredRegistryAccess;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -216,7 +217,7 @@ public class LootInjectionGameTests {
     files.put(injector("loot_injection_test:config_off"), injection(igloo, "main", item("spawner"), "{'type': 'neoforge:not', 'value': " + slimyConfig + "}"));
     // entries naming datapack registry values: a loot table and an enchantment
     files.put(injector("loot_injection_test:registries"), injection(igloo, "pool1",
-      "{'type': 'minecraft:loot_table', 'value': 'minecraft:gameplay/fishing/junk'}, {'type': 'minecraft:item', 'name': 'minecraft:trident', 'modifier': {'type': 'minecraft:set_enchantments', 'enchantments': {'minecraft:impaling': 3}}}", null));
+      "{'type': 'minecraft:loot_table', 'value': 'minecraft:gameplay/fishing/junk'}, {'type': 'minecraft:item', 'name': 'minecraft:trident', 'functions': [{'function': 'minecraft:set_enchantments', 'enchantments': {'minecraft:impaling': 3}}]}", null));
     // a table no datapack has must not stop the others
     files.put(injector("loot_injection_test:missing_table"), injection("loot_injection_test:missing", "main", item("bedrock"), null));
 
@@ -342,11 +343,11 @@ public class LootInjectionGameTests {
    * others fill static managers, and a second load of those in the middle of the suite would hide from the other tests what only breaks on a first load.
    */
   private static HolderLookup.Provider load(MinecraftServer server, @Nullable PackResources extra) {
-    List<PackResources> packs = Stream.concat(server.getPackRepository().getSelectedPacks().stream().flatMap(Pack::open), Stream.ofNullable(extra)).toList();
+    List<PackResources> packs = Stream.concat(server.getPackRepository().getSelectedPacks().stream().map(Pack::open), Stream.ofNullable(extra)).toList();
     try (CloseableResourceManager resources = new MultiPackResourceManager(PackType.SERVER_DATA, packs)) {
       List<Registry.PendingTags<?>> tags = TagLoader.loadTagsForExistingRegistries(resources, server.registries().compositeAccess());
       ReloadableServerRegistries.LoadResult registries = ReloadableServerRegistries.reload(server.registries(), tags, resources, Util.backgroundExecutor()).join();
-      AddServerReloadListenersEvent event = NeoForge.EVENT_BUS.post(new AddServerReloadListenersEvent(serverResources(server, registries, tags), new IdentityHashMap<>()));
+      AddServerReloadListenersEvent event = NeoForge.EVENT_BUS.post(new AddServerReloadListenersEvent(serverResources(server, registries, tags), registries.layers().compositeAccess(), new IdentityHashMap<>()));
       PreparableReloadListener injector = Objects.requireNonNull(event.getRegistry().get(Mantle.getResource("loot_table_injector")), "the injector is not registered");
       SimpleReloadInstance.create(resources, List.of(injector), Util.backgroundExecutor(), Runnable::run, CompletableFuture.completedFuture(Unit.INSTANCE), false).done().join();
       return event.getServerResources().fullRegistries().lookup();
@@ -357,9 +358,9 @@ public class LootInjectionGameTests {
   private static ReloadableServerResources serverResources(MinecraftServer server, ReloadableServerRegistries.LoadResult registries, List<Registry.PendingTags<?>> tags) {
     try {
       Constructor<ReloadableServerResources> constructor = ReloadableServerResources.class.getDeclaredConstructor(
-        ReloadableServerRegistries.LoadResult.class, FeatureFlagSet.class, Commands.CommandSelection.class, List.class, PermissionSet.class, List.class);
+        LayeredRegistryAccess.class, HolderLookup.Provider.class, FeatureFlagSet.class, Commands.CommandSelection.class, List.class, PermissionSet.class, List.class);
       constructor.setAccessible(true);
-      return constructor.newInstance(registries, server.getWorldData().enabledFeatures(), Commands.CommandSelection.DEDICATED, tags, LevelBasedPermissionSet.OWNER, List.of());
+      return constructor.newInstance(registries.layers(), registries.lookupWithUpdatedTags(), server.getWorldData().enabledFeatures(), Commands.CommandSelection.DEDICATED, tags, LevelBasedPermissionSet.OWNER, List.of());
     } catch (ReflectiveOperationException e) {
       throw new IllegalStateException(e);
     }
