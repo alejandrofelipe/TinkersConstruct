@@ -20,6 +20,7 @@ import net.minecraft.server.packs.metadata.pack.PackFormat;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.storage.LevelResource;
@@ -32,7 +33,9 @@ import slimeknights.mantle.client.uitest.UiTestScenario;
 import slimeknights.mantle.recipe.crafting.ShapedRetexturedRecipe;
 import slimeknights.mantle.util.RetexturedHelper;
 import slimeknights.tconstruct.TConstruct;
+import slimeknights.tconstruct.library.materials.MaterialRegistry;
 import slimeknights.tconstruct.library.materials.definition.IMaterial;
+import slimeknights.tconstruct.library.recipe.material.MaterialRecipeCache;
 import slimeknights.tconstruct.library.recipe.material.ShapedMaterialsRecipe;
 import slimeknights.tconstruct.library.recipe.material.ShapelessMaterialsRecipe;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
@@ -49,9 +52,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static slimeknights.mantle.client.uitest.UiTestTags.GUI;
 import static slimeknights.mantle.client.uitest.UiTestTags.JEI;
@@ -80,7 +86,8 @@ final class JeiRecipeScenarios {
    * No GUI: the recipes our extensions ({@code ShapedMaterialsExtension}, {@code ShapelessMaterialsExtension}, Mantle's
    * {@code RetexturableRecipeExtension}) put in JEI's crafting category. JEI must list every one that can be crafted, each must lay out, and
    * the output must show a material or a texture: JEI itself only knows the blank result of the recipe, the extension replaces it, and does
-   * nothing when the recipe's display is not the type it expects. Also checks that the joke recipes stay hidden.
+   * nothing when the recipe's display is not the type it expects. Every cell must show the inputs its ingredient accepts, all and only those. Also
+   * checks that the joke recipes stay hidden.
    */
   private static class CraftingExtensions implements UiTestScenario {
     private static final String NAME = "jei_crafting_extensions";
@@ -170,11 +177,7 @@ final class JeiRecipeScenarios {
           .flatMap(IRecipeSlotView::getItemStacks).noneMatch(stack -> stack.getItem() instanceof IMaterialItem && hasMaterial(stack))) {
           throw new IllegalStateException(NAME + ": no input of " + holder.id().identifier() + " shows a material");
         }
-        List<String> refused = layout.getRecipeSlotsView().getSlotViews(RecipeIngredientRole.INPUT).stream().flatMap(IRecipeSlotView::getItemStacks)
-          .filter(stack -> holder.value().placementInfo().ingredients().stream().noneMatch(ingredient -> ingredient.test(stack))).map(CraftingExtensions::describe).distinct().toList();
-        if (!refused.isEmpty()) {
-          problems.add(holder.id().identifier() + " shows inputs it refuses: " + refused);
-        }
+        problems.addAll(inputProblems(holder, layout));
         List<String> blank = layout.getRecipeSlotsView().getSlotViews(RecipeIngredientRole.OUTPUT).stream().flatMap(IRecipeSlotView::getDisplayedIngredients)
           .flatMap(ingredient -> ingredient.getItemStack().stream()).filter(expected.negate()).map(CraftingExtensions::describe).distinct().toList();
         if (!blank.isEmpty()) {
@@ -187,6 +190,47 @@ final class JeiRecipeScenarios {
       if (!problems.isEmpty()) {
         throw new IllegalStateException(NAME + ": " + String.join("; ", problems));
       }
+    }
+
+    /** Compares every cell of the crafting grid with the ingredient it is for: the cell must show all inputs the ingredient accepts, and no other */
+    private static List<String> inputProblems(RecipeHolder<CraftingRecipe> holder, IRecipeLayoutDrawable<?> layout) {
+      // both are ordered left to right, top to bottom, and have no entry for the cells the recipe leaves empty
+      List<Ingredient> ingredients = holder.value().placementInfo().ingredients();
+      List<List<ItemStack>> cells = layout.getRecipeSlotsView().getSlotViews(RecipeIngredientRole.INPUT).stream()
+        .map(slot -> slot.getDisplayedIngredients().flatMap(ingredient -> ingredient.getItemStack().stream()).toList()).filter(cell -> !cell.isEmpty()).toList();
+      Identifier id = holder.id().identifier();
+      if (cells.size() != ingredients.size()) {
+        return List.of(id + " shows " + cells.size() + " cells with an input, but has " + ingredients.size() + " ingredients");
+      }
+      List<String> problems = new ArrayList<>();
+      for (int i = 0; i < cells.size(); i++) {
+        Ingredient ingredient = ingredients.get(i);
+        List<ItemStack> cell = cells.get(i);
+        List<String> refused = cell.stream().filter(ingredient.negate()).map(CraftingExtensions::describe).toList();
+        if (!refused.isEmpty()) {
+          problems.add(id + " shows inputs it refuses for ingredient " + i + ": " + refused);
+        }
+        List<ItemStack> accepted = acceptedInputs(ingredient);
+        List<String> missing = accepted.stream().filter(stack -> cell.stream().noneMatch(shown -> ItemStack.isSameItemSameComponents(shown, stack))).map(CraftingExtensions::describe).toList();
+        if (accepted.isEmpty() || !missing.isEmpty()) {
+          problems.add(id + " shows " + cell.size() + " of the " + accepted.size() + " inputs it accepts for ingredient " + i + ", missing " + missing);
+        }
+      }
+      return problems;
+    }
+
+    /**
+     * Inputs of an ingredient JEI must show: its items, the material items once for each material it accepts. By design
+     * ({@code MaterialsCraftingExtension#canDisplay}) JEI leaves out hidden materials and variants that are not registered, so exactly those are left out
+     * here; {@link MaterialRecipeCache#getVariants} has just the registered ones, or the plain material if it has none. A material the item can't have
+     * ({@link IMaterialItem#canUseMaterial}) is not left out by JEI: there is no such input.
+     */
+    private static List<ItemStack> acceptedInputs(Ingredient ingredient) {
+      return ingredient.items().map(ItemStack::new).flatMap(stack -> stack.getItem() instanceof IMaterialItem item
+        ? MaterialRegistry.getInstance().getAllMaterials().stream().filter(material -> !material.isHidden() && item.canUseMaterial(material))
+          .flatMap(material -> MaterialRecipeCache.getVariants(material.getIdentifier()).stream()).map(item::withMaterial)
+        : Stream.of(stack)
+      ).filter(ingredient).toList();
     }
 
     private static String describe(ItemStack stack) {
@@ -210,6 +254,9 @@ final class JeiRecipeScenarios {
       TConstructJEIConstants.CASTING_BASIN, TConstructJEIConstants.CASTING_TABLE, TConstructJEIConstants.MOLDING, TConstructJEIConstants.MELTING,
       TConstructJEIConstants.ENTITY_MELTING, TConstructJEIConstants.ALLOY, TConstructJEIConstants.FOUNDRY, TConstructJEIConstants.MODIFIERS,
       TConstructJEIConstants.SEVERING, TConstructJEIConstants.TOOL_BUILDING, TConstructJEIConstants.PART_BUILDER, TConstructJEIConstants.MODIFIER_WORKTABLE);
+
+    /** Upper bound on the wait for JEI in {@link #cleanup}, a reload takes a few seconds */
+    private static final long CLEANUP_TIMEOUT_SECONDS = 60;
 
     private enum Step { ADDED, REMOVED, DONE }
 
@@ -401,8 +448,27 @@ final class JeiRecipeScenarios {
       Path folder = packFolder(ctx);
       if (Files.exists(folder)) {
         FileUtils.deleteQuietly(folder.toFile());
-        ctx.sendCommand("reload");
+        reloadAndWait(ctx);
       }
+    }
+
+    /**
+     * Reloads and returns once JEI restarted without the datapack. The suite goes on with the next scenario a few ticks after the cleanup, less than a
+     * reload takes, so JEI would restart inside that one. JEI restarts while the client handles the recipes the server sends, which is work of this
+     * thread: handle the packets here, no client tick runs until the cleanup returns.
+     */
+    private static void reloadAndWait(UiTestContext ctx) {
+      IJeiRuntime old = JEIPlugin.runtime;
+      long start = System.nanoTime();
+      ctx.sendCommand("reload");
+      while (JEIPlugin.runtime == old || melts(requireRuntime())) {
+        if (System.nanoTime() - start > TimeUnit.SECONDS.toNanos(CLEANUP_TIMEOUT_SECONDS)) {
+          throw new IllegalStateException(NAME + ": JEI did not restart without the datapack within " + CLEANUP_TIMEOUT_SECONDS + "s of the cleanup");
+        }
+        LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(10));
+        ctx.mc().packetProcessor().processQueuedPackets();
+      }
+      TConstruct.LOG.info("uitest: {} cleanup: JEI restarted without the datapack after {} ms", NAME, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
     }
   }
 }
