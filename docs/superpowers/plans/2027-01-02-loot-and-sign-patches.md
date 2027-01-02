@@ -79,6 +79,17 @@ Simulated with `git merge-tree`, not built:
 - **1.21.10 and older:** `LootTableInjector` conflicts (`ResourceLocation`). `PermissionGameTests` does not exist (permission sets are 1.21.11): the sign tests need another class.
   1.21.8 and older have no `TypedEntityData`. 1.21.4 and 1.21.1 have no `TinkerGameTestRegistration` (they use `@GameTest`), and 1.21.1 no `ContextKey.OPS`.
 
+## Review: 26.2
+
+Fable, pass 1 (2027-01-02) over Mantle `15d97aa6..5002889d` and Tinkers `37e9dbe17e..4140ee0046`: **SHIP**, no blocker. Its one finding for this release (the 26.2
+guide did not name the changes addons see, and `utilities.md` called the class itself a listener) is fixed in a docs commit before the bump. Same text on the next lines.
+
 ## Deferred findings
 
-None yet.
+- **`LootInjectionGameTests#load` leaves static state of its fake load behind** (T2): it posts a real `AddServerReloadListenersEvent`, so the handlers of other managers
+  (`ModifierManager`, `MaterialRegistry`, `FluidEffectManager`, ...) keep the condition context of that load. Nothing reads it outside a reload today. Restore it, or correct the
+  javadoc ("Only Mantle's injector runs" is true for the listeners, not for the handlers). Also on 26.3.
+- **Injected entries are not validated** (vanilla validates the tables before the listeners): a wrong id in an injected `minecraft:loot_table` entry gives no message.
+- `docs/boundary-contracts.md` lists `loot_injections_roll_usable_items` with the tests that prove the fix; it only guards the content.
+- **Loot balance, now that the injections apply** (data as generated, not changed): the lodestone of `bastion_bridge` drops from 100 % to 50 % with slimy loot on, the
+  `pillager_outpost` crossbow shares its pool with the war pick, and the swasher of `buried_treasure` is at 40 %, not the 50 % its comment says.
