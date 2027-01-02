@@ -4,12 +4,19 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.FilteredText;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.SlotAccess;
@@ -18,8 +25,20 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.TypedEntityData;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignText;
+import net.minecraft.world.level.block.entity.SignTextSlot;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import slimeknights.mantle.command.MantleCommand;
+import slimeknights.mantle.registration.MantleRegistrations;
 import slimeknights.tconstruct.common.config.Config;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariant;
 import slimeknights.tconstruct.library.modifiers.ModifierHooks;
@@ -31,13 +50,14 @@ import slimeknights.tconstruct.tools.data.ModifierIds;
 import slimeknights.tconstruct.tools.data.material.MaterialIds;
 import slimeknights.tconstruct.tools.item.CreativeSlotItem;
 import slimeknights.tconstruct.tools.item.ModifierCrystalItem;
+import slimeknights.tconstruct.world.TinkerWorld;
 
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.world.entity.EntityTypes;
 
 /**
- * Permission gates of the Mantle and Tinkers commands and of the op-only item clicks. 1.21.11 replaced the integer op levels
+ * Permission gates of the Mantle and Tinkers commands and of the op-only item clicks and block entity data. 1.21.11 replaced the integer op levels
  * ({@code CommandSourceStack#hasPermission(int)}, {@code Player#hasPermissions(int)}) with {@link PermissionSet}s; Mantle maps its stable int
  * constants onto the new permissions in {@link MantleCommand#hasPermission}. A wrong mapping compiles and only shows as a command that is
  * missing for operators or open to everyone, so each gate is checked from both sides: the level it needs passes, the level below is rejected.
@@ -216,6 +236,89 @@ public class PermissionGameTests {
     helper.assertTrue(crystal.getItem().overrideOtherStackedOnMe(crystal, opTool, crystalSlot, ClickAction.SECONDARY, op, carried(opTool)),
       Component.literal("crystal removal was not handled for survival op 2"));
     helper.assertTrue(ToolStack.from(opTool).getModifierLevel(ModifierIds.reinforced) == 0, Component.literal("crystal removal did not remove the modifier for survival op 2"));
+    helper.succeed();
+  }
+
+  /** Creative server player reporting the given permissions; a sign opens its editor only for a server player */
+  private static FakePlayer creativePlayer(GameTestHelper helper, PermissionSet permissions) {
+    FakePlayer player = new FakePlayer(helper.getLevel(), new GameProfile(UUID.randomUUID(), "test-fake-player")) {
+      @Override
+      public PermissionSet permissions() {
+        return permissions;
+      }
+    };
+    player.getAbilities().instabuild = true;
+    return player;
+  }
+
+  /**
+   * The sign item with a click action that places a gold block next to the sign, and the block entity data that allows it to run. The text and the
+   * wax are item components (they replace those of the block entity data on placement), which every player may set.
+   */
+  private static ItemStack signWithClickAction(Block sign, BlockEntityType<?> type) {
+    CompoundTag tag = new CompoundTag();
+    tag.putBoolean("allow_op_features", true);
+    ItemStack stack = new ItemStack(sign);
+    stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(type, tag));
+    stack.set(DataComponents.WAXED, Unit.INSTANCE);
+    stack.set(DataComponents.SIGN_TEXT_FRONT, SignText.EMPTY.asMutable()
+      .setLine(0, Component.literal("click").withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("setblock ~1 ~ ~ minecraft:gold_block")))).asImmutable());
+    return stack;
+  }
+
+  /** Places the sign through its item: a hanging sign below a block, a standing sign on top of one */
+  private static SignBlockEntity placeSign(GameTestHelper helper, Player player, ItemStack stack, Block sign) {
+    boolean hanging = sign == TinkerWorld.greenheart.getHangingSign();
+    BlockPos signPos = new BlockPos(2, 2, 2);
+    helper.setBlock(signPos, Blocks.AIR);
+    BlockPos support = hanging ? signPos.above() : signPos.below();
+    helper.setBlock(support, Blocks.STONE);
+    BlockPos clicked = helper.absolutePos(support);
+    Direction face = hanging ? Direction.DOWN : Direction.UP;
+    player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+    InteractionResult result = stack.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(clicked), face, clicked, false)));
+    helper.assertTrue(result.consumesAction(), Component.literal(sign + " was not placed: " + result));
+    helper.assertBlockPresent(sign, signPos);
+    return helper.getBlockEntity(signPos, SignBlockEntity.class);
+  }
+
+  /**
+   * Block entity data on an item of {@code mantle:sign} and {@code mantle:hanging_sign} applies only for an operator, like vanilla's signs: a click
+   * action on a sign runs with operator permissions. Vanilla lists its own types, Mantle's are registered with the flag.
+   */
+  @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 100)
+  public static void sign_item_data_needs_op_2(GameTestHelper helper) {
+    for (Block block : List.of(TinkerWorld.greenheart.getSign(), TinkerWorld.greenheart.getHangingSign())) {
+      BlockEntityType<?> type = block == TinkerWorld.greenheart.getSign() ? MantleRegistrations.SIGN : MantleRegistrations.HANGING_SIGN;
+      for (int level = 0; level < LEVELS.size(); level++) {
+        FakePlayer player = creativePlayer(helper, LEVELS.get(level));
+        SignBlockEntity sign = placeSign(helper, player, signWithClickAction(block, type), block);
+        String name = block + " of a creative player at op " + level;
+        helper.assertTrue(sign.getType() == type, Component.literal(name + " has block entity type " + sign.getType()));
+        boolean allowed = sign.saveWithoutMetadata(helper.getLevel().registryAccess()).getBooleanOr("allow_op_features", false);
+        helper.assertTrue(allowed == level >= 2, Component.literal(name + ": allow_op_features " + allowed));
+        // the player clicks the sign: the action is there for everyone, it runs only on the operator's sign
+        BlockPos target = new BlockPos(3, 2, 2);
+        helper.setBlock(target, Blocks.AIR);
+        helper.assertTrue(sign.executeClickCommandsIfPresent(helper.getLevel(), player, sign.getBlockPos(), SignTextSlot.FRONT), Component.literal(name + " has no click action"));
+        boolean ran = helper.getBlockState(target).is(Blocks.GOLD_BLOCK);
+        helper.assertTrue(ran == level >= 2, Component.literal(name + ": click action ran " + ran));
+      }
+    }
+    helper.succeed();
+  }
+
+  /** A sign item without block entity data still opens its editor for a player without permissions, whose text is kept. */
+  @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 100)
+  public static void plain_sign_placed_and_edited_without_op(GameTestHelper helper) {
+    for (Block block : List.of(TinkerWorld.greenheart.getSign(), TinkerWorld.greenheart.getHangingSign())) {
+      FakePlayer player = creativePlayer(helper, LEVELS.get(0));
+      SignBlockEntity sign = placeSign(helper, player, new ItemStack(block), block);
+      helper.assertTrue(player.getUUID().equals(sign.getPlayerWhoMayEdit()), Component.literal(block + " did not open its editor"));
+      sign.updateSignText(player, SignTextSlot.FRONT, List.of(FilteredText.passThrough("tinkers"), FilteredText.EMPTY, FilteredText.EMPTY, FilteredText.EMPTY));
+      String line = sign.getText(SignTextSlot.FRONT).getMessages(false).getFirst().getString();
+      helper.assertTrue(line.equals("tinkers"), Component.literal(block + " shows '" + line + "' after the edit"));
+    }
     helper.succeed();
   }
 
