@@ -8,13 +8,13 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.FilteredText;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.PermissionSet;
-import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
@@ -33,7 +33,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
-import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -252,17 +251,17 @@ public class PermissionGameTests {
   }
 
   /**
-   * The sign item with a click action that places a gold block next to the sign, and the block entity data that allows it to run. The text and the
-   * wax are item components (they replace those of the block entity data on placement), which every player may set.
+   * The sign item whose block entity data holds a waxed text with a click action that places a gold block next to the sign: a sign runs the actions
+   * of its text, if it is waxed, for everyone who clicks it.
    */
-  private static ItemStack signWithClickAction(Block sign, BlockEntityType<?> type) {
+  private static ItemStack signWithClickAction(GameTestHelper helper, Block sign, BlockEntityType<?> type) {
+    SignText text = new SignText()
+      .setMessage(0, Component.literal("click").withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("setblock ~1 ~ ~ minecraft:gold_block"))));
     CompoundTag tag = new CompoundTag();
-    tag.putBoolean("allow_op_features", true);
+    tag.store("front_text", SignText.DIRECT_CODEC, helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE), text);
+    tag.putBoolean("is_waxed", true);
     ItemStack stack = new ItemStack(sign);
     stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(type, tag));
-    stack.set(DataComponents.WAXED, Unit.INSTANCE);
-    stack.set(DataComponents.SIGN_TEXT_FRONT, SignText.EMPTY.asMutable()
-      .setLine(0, Component.literal("click").withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("setblock ~1 ~ ~ minecraft:gold_block")))).asImmutable());
     return stack;
   }
 
@@ -292,17 +291,19 @@ public class PermissionGameTests {
       BlockEntityType<?> type = block == TinkerWorld.greenheart.getSign() ? MantleRegistrations.SIGN : MantleRegistrations.HANGING_SIGN;
       for (int level = 0; level < LEVELS.size(); level++) {
         FakePlayer player = creativePlayer(helper, LEVELS.get(level));
-        SignBlockEntity sign = placeSign(helper, player, signWithClickAction(block, type), block);
+        SignBlockEntity sign = placeSign(helper, player, signWithClickAction(helper, block, type), block);
         String name = block + " of a creative player at op " + level;
         helper.assertTrue(sign.getType() == type, Component.literal(name + " has block entity type " + sign.getType()));
-        boolean allowed = sign.saveWithoutMetadata(helper.getLevel().registryAccess()).getBooleanOr("allow_op_features", false);
-        helper.assertTrue(allowed == level >= 2, Component.literal(name + ": allow_op_features " + allowed));
-        // the player clicks the sign: the action is there for everyone, it runs only on the operator's sign
+        // the player clicks the sign: only the operator's sign has the text, and with it the action
         BlockPos target = new BlockPos(3, 2, 2);
         helper.setBlock(target, Blocks.AIR);
-        helper.assertTrue(sign.executeClickCommandsIfPresent(helper.getLevel(), player, sign.getBlockPos(), SignTextSlot.FRONT), Component.literal(name + " has no click action"));
+        boolean clickable = sign.canExecuteClickCommands(true, player);
+        sign.executeClickCommandsIfPresent(helper.getLevel(), player, sign.getBlockPos(), true);
         boolean ran = helper.getBlockState(target).is(Blocks.GOLD_BLOCK);
-        helper.assertTrue(ran == level >= 2, Component.literal(name + ": click action ran " + ran));
+        String line = sign.getFrontText().getMessage(0, false).getString();
+        boolean allowed = level >= 2;
+        helper.assertTrue(line.equals(allowed ? "click" : "") && clickable == allowed && ran == allowed,
+          Component.literal(name + ": text '" + line + "', clickable " + clickable + ", click action ran " + ran));
       }
     }
     helper.succeed();
@@ -315,8 +316,8 @@ public class PermissionGameTests {
       FakePlayer player = creativePlayer(helper, LEVELS.get(0));
       SignBlockEntity sign = placeSign(helper, player, new ItemStack(block), block);
       helper.assertTrue(player.getUUID().equals(sign.getPlayerWhoMayEdit()), Component.literal(block + " did not open its editor"));
-      sign.updateSignText(player, SignTextSlot.FRONT, List.of(FilteredText.passThrough("tinkers"), FilteredText.EMPTY, FilteredText.EMPTY, FilteredText.EMPTY));
-      String line = sign.getText(SignTextSlot.FRONT).getMessages(false).getFirst().getString();
+      sign.updateSignText(player, true, List.of(FilteredText.passThrough("tinkers"), FilteredText.EMPTY, FilteredText.EMPTY, FilteredText.EMPTY));
+      String line = sign.getFrontText().getMessage(0, false).getString();
       helper.assertTrue(line.equals("tinkers"), Component.literal(block + " shows '" + line + "' after the edit"));
     }
     helper.succeed();
