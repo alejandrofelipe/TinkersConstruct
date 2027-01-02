@@ -14,6 +14,9 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ToolMaterial;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.LiquidBlockContainer;
+import net.minecraft.world.level.block.SkullBlock;
 import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -109,6 +112,7 @@ public class BlockTagProvider extends BlockTagsProvider {
     this.addFluids();
     this.addHarvest();
     this.addBlocksMotion();
+    this.addWashedAway();
   }
 
   /**
@@ -129,6 +133,23 @@ public class BlockTagProvider extends BlockTagsProvider {
           && !(block instanceof StandingSignBlock) && !(block instanceof WallSignBlock) && !leaves.contains(block)
           && block.getStateDefinition().getPossibleStates().stream().anyMatch(BlockState::isSolid)) {
         blocksMotion.add(block);
+      }
+    }
+  }
+
+  /**
+   * 26.3: fluids enter only blocks in {@code #minecraft:washed_away_by_fluids}; before, every block that did not block motion, except doors and
+   * signs (ours are solid). Same rule here, so the same Tinkers blocks are washed away. The fluid blocks are part of it, like vanilla's water and
+   * lava: a fluid must be able to cross its own flowing blocks. {@link LiquidBlockContainer}s decide for themselves and never ask the tag.
+   */
+  private void addWashedAway() {
+    IntrinsicTagAppender<Block> skulls = this.tag(BlockTags.SKULLS); // part of the tag; vanilla's wall heads are listed one by one
+    IntrinsicTagAppender<Block> washedAway = this.tag(BlockTags.WASHED_AWAY_BY_FLUIDS);
+    for (Block block : BuiltInRegistries.BLOCK) {
+      if (TConstruct.MOD_ID.equals(BuiltInRegistries.BLOCK.getKey(block).getNamespace())
+          && !(block instanceof LiquidBlockContainer) && !(block instanceof DoorBlock)
+          && block.getStateDefinition().getPossibleStates().stream().noneMatch(BlockState::isSolid)) {
+        (block instanceof SkullBlock ? skulls : washedAway).add(block);
       }
     }
   }
