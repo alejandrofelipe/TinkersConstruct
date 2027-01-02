@@ -17,6 +17,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.config.ModConfigs;
 import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.ItemCapability;
@@ -425,5 +427,15 @@ public class HandlerRegistrationGameTests {
 
   private static void assertNoFailures(GameTestHelper helper, String what, List<String> failures) {
     helper.assertTrue(failures.isEmpty(), Component.literal(failures.size() + " " + what + " failure(s):\n" + String.join("\n", failures)));
+  }
+
+  /** The config types were renamed in 26.3 and with them the default file names; both mods keep the old files, so the settings carry over */
+  @TinkerGameTest(template = "gametest/empty_5x5x5", timeoutTicks = 20)
+  public static void config_files_keep_their_names(GameTestHelper helper) {
+    List<String> synced = ModConfigs.getConfigFileNames("mantle", ModConfig.Type.SYNCED);
+    List<String> local = ModConfigs.getConfigFileNames(TConstruct.MOD_ID, ModConfig.Type.LOCAL);
+    helper.assertTrue(synced.equals(List.of("mantle-server.toml")) && local.equals(List.of("tconstruct-common.toml")),
+      Component.literal("config files: mantle synced " + synced + ", tconstruct local " + local));
+    helper.succeed();
   }
 }
